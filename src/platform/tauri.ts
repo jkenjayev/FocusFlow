@@ -1,0 +1,89 @@
+import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
+import { open as openDialog } from '@tauri-apps/plugin-dialog';
+import {
+  isPermissionGranted,
+  requestPermission,
+  sendNotification,
+} from '@tauri-apps/plugin-notification';
+import type { KeyValueStore } from '../storage/kv';
+import { TauriHttpClient } from '../sync/tauriHttp';
+import type { Platform } from './ports';
+
+class TauriKv implements KeyValueStore {
+  get(key: string) {
+    return invoke<string | null>('storage_get', { name: key });
+  }
+  set(key: string, value: string) {
+    return invoke<void>('storage_set', { name: key, value });
+  }
+  remove(key: string) {
+    return invoke<void>('storage_remove', { name: key });
+  }
+}
+
+export function createTauriPlatform(): Platform {
+  return {
+    name: 'tauri',
+    features: { desktopShell: true, focusControl: true, obsidian: true, backgroundAlerts: false, mobileLayout: false },
+    kv: new TauriKv(),
+    http: new TauriHttpClient(),
+    sound: {
+      play: (sound, volume) => (sound === 'none' ? Promise.resolve() : invoke('sound_play', { name: sound, volume })),
+      say: (text, volume) => invoke('sound_say', { text, volume }),
+    },
+    secrets: {
+      set: (token) => invoke('secret_set', { token }),
+      get: () => invoke('secret_get'),
+      remove: () => invoke('secret_delete'),
+    },
+    focus: {
+      dndEnable: (on, off) => invoke('focus_dnd_enable', { on, off }),
+      dndDisable: () => invoke('focus_dnd_disable'),
+      audioSilence: () => invoke('focus_audio_silence'),
+      audioRestore: () => invoke('focus_audio_restore'),
+      mediaPause: () => invoke('focus_media_pause'),
+      appsHide: (names, quit) => invoke('focus_apps_hide', { names, quit }),
+      appsRunning: () => invoke('focus_apps_running'),
+      shortcutsList: () => invoke('focus_shortcuts_list'),
+    },
+    overlay: {
+      show: (request) => invoke('overlay_show', { request }),
+      hide: () => invoke('overlay_hide'),
+    },
+    tray: {
+      setTitle: (title) => invoke('tray_set_title', { title }),
+      setClickMode: (mode) => invoke('tray_set_click_mode', { mode }),
+    },
+    island: {
+      configure: (mode) => invoke<'off' | 'notch' | 'float' | 'unavailable'>('island_configure', { mode }),
+      update: (state) => invoke('island_update', { state: JSON.stringify(state) }),
+    },
+    vault: {
+      check: (root) => invoke('vault_check', { root }),
+      list: (root, dir) => invoke('vault_list', { root, dir }),
+      read: (root, rel) => invoke('vault_read', { root, rel }),
+      write: (root, rel, content) => invoke('vault_write', { root, rel, content }),
+    },
+    async pickFolder() {
+      const chosen = await openDialog({ directory: true, multiple: false, title: 'Choose your Obsidian vault folder' });
+      return typeof chosen === 'string' ? chosen : null;
+    },
+    app: { setDockVisible: (visible) => invoke('app_set_dock_visible', { visible }) },
+    notifier: {
+      async notify(title, body) {
+        let granted = await isPermissionGranted();
+        if (!granted) granted = (await requestPermission()) === 'granted';
+        if (granted) sendNotification({ title, body });
+      },
+      schedule: async () => undefined, // desktop alerts fire from the running app
+      cancelScheduled: async () => undefined,
+    },
+    events: {
+      onTrayAction: (handler) => listen<string>('tray-action', (e) => handler(e.payload)),
+      onOverlaySkip: (handler) => listen('overlay-skip', () => handler()),
+      onHeartbeat: (handler) => listen('heartbeat', () => handler()),
+    },
+    openNotion: (pageId) => invoke('open_notion_page', { pageId }),
+  };
+}

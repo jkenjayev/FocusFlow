@@ -1,0 +1,91 @@
+# FocusFlow
+
+A free focus timer (Pomodoro and beyond) that protects your attention and keeps your data in **Notion**.
+Starts on **macOS (Intel and Apple Silicon, one universal app)**. iOS, Android, Windows and Linux follow from the same codebase.
+
+No email, no password, no purchase. A profile is just a title.
+
+## What it does
+
+- **Fully configurable rhythm** – focus length, short break, long break, how many focus blocks before the long break, daily goal, auto-start. Nothing is hard-coded. Default: 25 min focus, 5 min short break, long break (15 min) after every 4th block.
+- **Quiet screen while you focus** – optionally turns on *Do Not Disturb*, pauses Music/Spotify, mutes sound, and hides or quits distracting apps (re-hidden if you reopen them).
+- **Break overlay** – covers *every* monitor (built-in and external; a display plugged in mid-break is covered too) with a countdown and a tip.
+- **Flexible or Firm breaks** – *Flexible*: you may skip, but every skipped break is counted and shown prominently (health alert on the dashboard, banner on the Focus screen, highlighted in History, and a `SKIPPED` marker in the Notion row). *Firm*: the skip button does not exist anywhere (window, overlay, menu bar, notch island); pause and reset are blocked during a break. In flexible mode a break is skipped only by a mouse or trackpad click on the button: there is no keyboard shortcut (Esc does nothing).
+- **Signals** – a different sound for *focus time is up* and *break time is up* (macOS system sounds, per-device volume 0-100, a Test button for each), plus an optional spoken announcement. Played natively, so they work while the window is hidden. The Mac's own volume must be above 0.
+- **Cycle goal and block goal** – optional titles, e.g. cycle goal "Focus on grammar", block goal "Dynamic programming exercises, slow practice". The cycle goal is set once and cleared when the cycle ends; the block title is prefilled from the previous block. Shown on the Focus screen, popover, island and break screen, saved with every session (Notion columns *Cycle goal* / *Block goal*, Obsidian properties), History can be grouped and filtered by goal, and the Dashboard shows focus time per cycle goal and per block goal. "Redo cycle" keeps the goals.
+- **Quotes** – 197 motivational quotes (classic attributed sayings and original lines). After a break that ran to its end you get a fresh one as a card and, by default, a full-screen quote on every display for a few seconds with a ♡ Like button and a Start button. The **Quotes** tab lists liked quotes and the whole library with search. Likes sync through Notion (and a *Liked quotes* note in Obsidian). A skipped break gets no quote.
+- **Obsidian sync (two-way)** – pick your vault folder (Settings → Obsidian). Each session becomes a Markdown note `FocusFlow/Sessions/<day>/<time> <type> <id>.md` with YAML properties (Dataview-friendly), plus `Daily/<day>.md` and `Liked quotes.md`. Edit a goal or type `deleted: true` in a note and the app picks it up; notes from other devices (Obsidian Sync, iCloud, Git) merge in. Your own text below the properties is kept. Works together with Notion, or alone. A missing file is never treated as a deletion.
+- **Menu-bar only** – no Dock icon by default (Settings → Show in the Dock). A click on the menu-bar timer opens the screen and resumes a paused timer; right-click or a two-finger tap shows the classic menu. An opt-in mode makes one finger start/resume/pause and two fingers open the screen.
+- **Notch island** – a small pill around the camera notch of M-series MacBooks (14"/16" Pro, 15" Air and newer) with the phase and countdown; hover for controls. On Macs without a notch it can show as a floating pill under the menu bar (Settings → Breaks → Notch island → Always). Macs have no Dynamic Island (an iPhone feature): this is the notch equivalent.
+- **Themes** – six professional palettes (Aurora, Ocean, Forest, Sunset, Rose, Graphite), each in light, dark or follow-system.
+- **Dashboard** – focus time, completed sessions, short/long breaks taken, interruptions, streaks, daily goal, 14-day chart, best hours of the day.
+- **Menu-bar timer + popover** – the countdown stays in the menu bar when the window is closed. Click it to open a card at the highest window level (above the break overlay and the island) with the phase, big countdown, cycle dots, a round play/pause button and today's summary (focus time, sessions vs goal, breaks taken and skipped, streak, sessions until the long break). Hover it, or click the three dots, for the toolbar: close, **redo cycle**, **open dashboard**, and a menu (open app, settings, skip, quit). In firm mode during a break, redo and skip are hidden. Right-click the menu-bar item for the classic menu.
+- **Notion sync** – local-first: everything is saved on the device immediately, queued, and synced when online, after each session, on a schedule (15 min / hour / day / week) or manually. Several devices converge on the same data.
+
+## Install on this Mac
+
+```bash
+npm install
+npm run build:mac      # universal build (Intel + Apple Silicon); needs Rust, see below
+npm run install:mac    # copies FocusFlow.app to /Applications and opens it
+```
+
+Requirements: Node 20+, Rust (`rustup`) with targets `aarch64-apple-darwin` and `x86_64-apple-darwin`, Xcode command line tools.
+
+The app is **not notarised** (that needs a paid Apple Developer account). On your own Mac the install script works as is. If you copy the app to another Mac, right-click → Open the first time.
+
+## Connect Notion (one time per device)
+
+1. Notion → **Settings → Connections → Develop or manage integrations** → create an **internal** integration (free). Copy its secret.
+2. Create or open a Notion page → **••• → Connections** → add your integration. Copy the page link.
+3. FocusFlow → **Settings → Notion & sync** → paste the link and the secret → **Connect & sync**.
+
+FocusFlow creates two databases inside that page: *FocusFlow Sessions* and *FocusFlow Settings*. On another device, paste the **same page link** and a token: the app finds the existing databases and pulls everything.
+
+The secret is stored in the macOS Keychain and never written to a file, a log or Notion.
+
+## Do Not Disturb setup (macOS)
+
+macOS has no public switch for Focus modes, so FocusFlow runs two Shortcuts you create once:
+Shortcuts app → new shortcut → **Set Focus** → *Turn Do Not Disturb On* (name it `FocusFlow Focus On`), and another with *Turn Do Not Disturb Off* (`FocusFlow Focus Off`).
+Settings → Focus protection → **Check my shortcuts** verifies them.
+
+## Develop
+
+```bash
+npm run dev            # UI in a browser (uses a browser fallback for OS features)
+npm run tauri dev      # full desktop app with hot reload
+npm test               # TypeScript tests (Vitest)
+(cd src-tauri && cargo test)   # Rust tests
+npm run typecheck
+```
+
+## Architecture
+
+```
+src/core      pure logic: timer engine, scheduler, settings, stats      (no I/O)
+src/sync      Notion API client, schema mapping, sync engine, scheduler (HTTP behind a port)
+src/storage   key-value port + LocalStore (records + outbox)
+src/platform  OS ports (focus, overlay, tray, secrets...) + Tauri/browser adapters
+src/app       orchestrator, focus environment, controller (composition root)
+src/ui        React screens
+src-tauri     Rust: atomic storage, Keychain, focus controls, signals (afplay/say), overlay windows, notch island, tray
+```
+
+Design decisions are in [docs/adr](docs/adr). Per-change notes are in [docs/changes](docs/changes).
+
+## Roadmap
+
+| Phase | Platform | Notes |
+|---|---|---|
+| 1 ✅ | macOS Intel + Apple Silicon | this release |
+| 2 | Windows, Linux (Ubuntu) | needs Windows Credential Manager / libsecret and OS-specific focus controls |
+| 3 | Android | Tauri 2 mobile; Do Not Disturb via notification-policy access |
+| 4 | iOS | Tauri 2 mobile; iOS cannot silence other apps programmatically: uses Focus filters / Shortcuts. Installing on a real iPhone needs an Apple ID (free profile expires after 7 days) or a paid developer account |
+
+## Known limits (honest list)
+
+- **Notch island is untested on real notch hardware** by its author (developed on an Intel MacBook Pro without a notch). Placement, detection and sizing are unit-tested; the look on a real notch may need small tweaks. Detection is "built-in display whose menu bar is taller than classic": if the menu bar is auto-hidden, use mode *Always*.
+- **Multi-monitor overlay** is unit-tested for window planning; real multi-display behaviour (mixed Retina, fullscreen apps in other Spaces) should be checked on your setup. The overlay does not cover the menu bar or Dock.
+- **Firm mode cannot stop you quitting the app** (⌘Q, Force Quit). It removes every in-app way to skip.
+- **Spoken announcements** use the Mac voice and follow the system volume; the signal-volume slider scales the sounds only.

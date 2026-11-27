@@ -1,0 +1,149 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { IslandState } from '../core/island';
+import { PopoverView } from './PopoverView';
+
+afterEach(cleanup);
+
+const NOW = 1_000_000;
+const base: IslandState = {
+  kind: 'focus', status: 'running', endsAt: NOW + 25_000, remainingMs: 0, plannedSeconds: 1500, theme: 'aurora', locked: false,
+  sessionsToday: 3, goal: 8, skippedToday: 0, cycleDone: 2, cycleLength: 4, focusMinutesToday: 100, breaksTakenToday: 3, streakDays: 4,
+  cycleGoal: '', blockGoal: '', quoteId: null, quoteLiked: false,
+};
+const view = (over: Partial<IslandState> = {}, onAction = vi.fn()) => {
+  render(<PopoverView state={{ ...base, ...over }} now={NOW} onAction={onAction} />);
+  return onAction;
+};
+
+describe('PopoverView', () => {
+  it('shows phase, big countdown and the day summary', () => {
+    view();
+    expect(screen.getByText('Focus')).toBeTruthy();
+    expect(screen.getByLabelText('Focus time left').textContent).toBe('00:25');
+    expect(screen.getByText('1h 40m')).toBeTruthy();
+    expect(screen.getByText('3/8')).toBeTruthy();
+    expect(screen.getByText('4 days')).toBeTruthy();
+    expect(screen.getByText('2 sessions')).toBeTruthy();
+    expect(screen.getByRole('progressbar', { name: 'Daily goal' }).getAttribute('aria-valuenow')).toBe('38');
+  });
+
+  it('draws one dot per focus session plus the long-break pill', () => {
+    view();
+    expect(screen.getByLabelText('2 of 4 focus sessions done').querySelectorAll('i')).toHaveLength(5);
+  });
+
+  it('the round button toggles and is labelled for its state', () => {
+    const onAction = view();
+    fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+    expect(onAction).toHaveBeenCalledWith('toggle');
+    cleanup();
+    view({ status: 'paused', endsAt: null, remainingMs: 60_000 });
+    expect(screen.getByRole('button', { name: 'Resume' })).toBeTruthy();
+    cleanup();
+    view({ status: 'idle', endsAt: null, remainingMs: 1_500_000 });
+    expect(screen.getByRole('button', { name: 'Start' })).toBeTruthy();
+  });
+
+  it('the ⋮ menu opens the app, settings, skips and quits, then closes', () => {
+    const onAction = view();
+    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Open FocusFlow' }));
+    expect(screen.queryByRole('menu')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Settings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Abandon session' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Quit FocusFlow' }));
+    expect(onAction.mock.calls.map((c) => c[0])).toEqual(['open', 'settings', 'skip', 'quit']);
+  });
+
+  it('toolbar buttons: close, redo cycle and open dashboard', () => {
+    const onAction = view();
+    fireEvent.click(screen.getByRole('button', { name: 'Redo cycle' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open dashboard' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(onAction.mock.calls.map((c) => c[0])).toEqual(['redo', 'dashboard', 'close']);
+  });
+
+  it('clicking the three dots pins the toolbar open and lists the same actions in the menu', () => {
+    view();
+    const tools = document.querySelector('.pop-tools') as HTMLElement;
+    expect(tools.getAttribute('data-open')).toBe('false');
+    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+    expect(tools.getAttribute('data-open')).toBe('true');
+    expect(screen.getByRole('menuitem', { name: 'Dashboard' })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'Redo cycle' })).toBeTruthy();
+  });
+
+  it('firm break: redo is hidden like skip, dashboard and close stay available', () => {
+    view({ kind: 'shortBreak', locked: true });
+    expect(screen.queryByRole('button', { name: 'Redo cycle' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Open dashboard' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+    expect(screen.queryByRole('menuitem', { name: 'Redo cycle' })).toBeNull();
+  });
+
+  it('flexible break: the menu offers Skip break', () => {
+    view({ kind: 'shortBreak' });
+    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+    expect(screen.getByRole('menuitem', { name: 'Skip break' })).toBeTruthy();
+  });
+
+  it('firm break: no play button, no skip entry, a lock note instead', () => {
+    view({ kind: 'longBreak', locked: true });
+    expect(screen.queryByRole('button', { name: /Pause|Resume|Start/ })).toBeNull();
+    expect(screen.getByText(/Firm break/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+    expect(screen.queryByRole('menuitem', { name: /Skip|Abandon/ })).toBeNull();
+    expect(screen.getByRole('menuitem', { name: 'Quit FocusFlow' })).toBeTruthy();
+  });
+
+  it('highlights skipped breaks only when there are some', () => {
+    view();
+    expect(screen.queryByText('Breaks skipped')).toBeNull();
+    cleanup();
+    view({ skippedToday: 2 });
+    expect(screen.getByText('Breaks skipped')).toBeTruthy();
+    expect(screen.getByText('2')).toBeTruthy();
+  });
+
+  it('long break countdown wording', () => {
+    view({ cycleDone: 3 });
+    expect(screen.getByText('next break')).toBeTruthy();
+    cleanup();
+    view({ kind: 'longBreak' });
+    expect(screen.getByText('now')).toBeTruthy();
+  });
+
+  it('shows the cycle goal and the block goal under the phase', () => {
+    view({ cycleGoal: 'Focus on grammar', blockGoal: 'Dynamic programming exercises' });
+    expect(screen.getByText('Dynamic programming exercises')).toBeTruthy();
+    expect(screen.getByText('Focus on grammar')).toBeTruthy();
+  });
+
+  it('shows no goal block when there are no goals', () => {
+    view();
+    expect(document.querySelector('.pop-goals')).toBeNull();
+  });
+
+  it('shows the quote after a break with a heart that reports the like', () => {
+    const onAction = view({ quoteId: 'q001', quoteLiked: false });
+    expect(screen.getByText(/It is not that we have a short time to live/)).toBeTruthy();
+    expect(screen.getByText('— Seneca')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Like this quote' }));
+    expect(onAction).toHaveBeenCalledWith('like');
+  });
+
+  it('a liked quote shows the filled, pressed heart', () => {
+    view({ quoteId: 'q001', quoteLiked: true });
+    expect(screen.getByRole('button', { name: 'Remove from liked quotes' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('an unknown quote id shows nothing instead of breaking', () => {
+    view({ quoteId: 'q99999' });
+    expect(document.querySelector('.pop-quote')).toBeNull();
+  });
+});

@@ -1,0 +1,22 @@
+# Changelog
+
+## [0.1.0] - 2026-11-27
+### Added
+- Cycle goal and block goal (engine, Notion columns with automatic upgrade of older databases, History grouping/filter, Dashboard time per goal, popover/island/break screen).
+- 197 quotes with a no-repeat picker, quote card and full-screen quote after a completed break, likes (merged per quote with tombstones), Quotes tab; likes sync through Notion.
+- Obsidian two-way sync (note per session, daily note, liked quotes note), confined vault file access in Rust (no traversal, no symlink escape, atomic writes), native folder picker.
+- Menu-bar-only app (no Dock icon by default); menu-bar click resumes a paused timer and opens the popover; optional one-finger-toggle mode.
+- Skipped breaks are recorded (even if skipped instantly or before starting) and surfaced: break-health alert, KPI, 14-day chart, Focus banner, highlighted history rows, `SKIPPED` in Notion titles.
+- Flexible / Firm break mode. Firm hides the skip button everywhere and blocks pause/reset during a break. Esc no longer skips; only a mouse or trackpad click does (flexible mode).
+- Overlay on every monitor, placed in physical pixels, re-checked every 2 s (hot-plug), destroyed cleanly.
+- Separate signals for focus-end and break-end (macOS system sounds), per-device volume, test buttons, optional spoken announcement.
+- Six themes x light/dark/system.
+- Menu-bar popover (always on top) with day summary, hover toolbar (close, redo cycle, open dashboard) and a menu; closes when you click elsewhere.
+- Notch island (M-series MacBooks) with hover controls; floating pill option for other Macs.
+- Configurable focus / short break / long break timer with cycle length, daily goal and auto-start.
+- Focus protection on macOS: Do Not Disturb (Shortcuts), pause Music/Spotify, mute sound, hide or quit distracting apps.
+- Full-screen break overlay on every display; menu-bar countdown; native heartbeat for exact timing while hidden.
+- Dashboard (totals, streaks, goal, 14-day chart, best hours) and history with soft delete.
+- Local-first Notion sync (idempotent, last-write-wins, paginated, rate-limited) and shared settings across devices.
+- Notion token stored in the macOS Keychain.
+- Universal macOS build (Intel + Apple Silicon) and install script.

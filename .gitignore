@@ -1,0 +1,10 @@
+*.log
+.DS_Store
+.env
+.env.*
+dist
+node_modules
+scripts/out
+share/
+src-tauri/gen
+src-tauri/target

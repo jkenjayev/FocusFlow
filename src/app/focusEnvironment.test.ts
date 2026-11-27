@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_DEVICE } from '../core/settings';
+import { FocusEnvironment, REAPPLY_MS, type IntervalApi } from './focusEnvironment';
+import { fakePlatform } from './testPlatform';
+
+class FakeInterval implements IntervalApi {
+  fns = new Map<number, () => void>();
+  id = 0;
+  setInterval(fn: () => void) {
+    this.fns.set(++this.id, fn);
+    return this.id;
+  }
+  clearInterval(h: unknown) {
+    this.fns.delete(h as number);
+  }
+  fire() {
+    for (const f of this.fns.values()) f();
+  }
+}
+
+const features = (over = {}) => ({ ...DEFAULT_DEVICE, pauseMusicDuringFocus: false, ...over });
+
+describe('FocusEnvironment', () => {
+  it('does nothing when every protection is off', async () => {
+    const env = fakePlatform();
+    const f = new FocusEnvironment(env.platform.focus, new FakeInterval());
+    expect(await f.enter(features())).toEqual([]);
+    expect(env.calls).toEqual([]);
+  });
+
+  it('applies exactly the enabled protections', async () => {
+    const env = fakePlatform();
+    const f = new FocusEnvironment(env.platform.focus, new FakeInterval());
+    await f.enter(features({ dndDuringFocus: true, pauseMusicDuringFocus: true, muteAudioDuringFocus: true, blockedApps: ['Telegram'] }));
+    expect(env.calls).toEqual(['dnd:on(FocusFlow Focus On,FocusFlow Focus Off)', 'media:pause', 'audio:silence', 'apps:hide(Telegram)']);
+  });
+
+  it('leave restores sound and turns Do Not Disturb off, only if it was turned on', async () => {
+    const env = fakePlatform();
+    const f = new FocusEnvironment(env.platform.focus, new FakeInterval());
+    await f.enter(features({ dndDuringFocus: true, muteAudioDuringFocus: true }));
+    env.calls.length = 0;
+    await f.leave();
+    expect(env.calls).toEqual(['audio:restore', 'dnd:off']);
+
+    const env2 = fakePlatform();
+    const f2 = new FocusEnvironment(env2.platform.focus, new FakeInterval());
+    await f2.enter(features({ muteAudioDuringFocus: true }));
+    await f2.leave();
+    expect(env2.calls).not.toContain('dnd:off');
+  });
+
+  it('a failing feature becomes a warning and does not block the others', async () => {
+    const env = fakePlatform();
+    env.failing.add('dnd');
+    const f = new FocusEnvironment(env.platform.focus, new FakeInterval());
+    const warnings = await f.enter(features({ dndDuringFocus: true, muteAudioDuringFocus: true }));
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain("Couldn't find shortcut");
+    expect(env.calls).toContain('audio:silence');
+    // DND never came on, so leaving must not run the off shortcut.
+    env.calls.length = 0;
+    await f.leave();
+    expect(env.calls).not.toContain('dnd:off');
+  });
+
+  it('keeps hiding apps the user reopens, and stops after leaving', async () => {
+    const env = fakePlatform();
+    const timers = new FakeInterval();
+    const f = new FocusEnvironment(env.platform.focus, timers);
+    await f.enter(features({ blockedApps: ['Slack'], blockedAppsAction: 'quit' }));
+    timers.fire();
+    expect(env.calls.filter((c) => c === 'apps:quit(Slack)')).toHaveLength(2);
+    await f.leave();
+    expect(timers.fns.size).toBe(0);
+    expect(REAPPLY_MS).toBeGreaterThan(0);
+  });
+
+  it('entering twice is a no-op and leaving when inactive does nothing', async () => {
+    const env = fakePlatform();
+    const f = new FocusEnvironment(env.platform.focus, new FakeInterval());
+    expect(await f.leave()).toEqual([]);
+    await f.enter(features({ muteAudioDuringFocus: true }));
+    await f.enter(features({ muteAudioDuringFocus: true }));
+    expect(env.calls.filter((c) => c === 'audio:silence')).toHaveLength(1);
+    expect(f.isActive).toBe(true);
+  });
+
+  it('reports a failed restore', async () => {
+    const env = fakePlatform();
+    const f = new FocusEnvironment(env.platform.focus, new FakeInterval());
+    await f.enter(features({ muteAudioDuringFocus: true }));
+    env.failing.add('audio:restore');
+    const w = await f.leave();
+    expect(w[0]).toContain('Restore sound');
+  });
+});

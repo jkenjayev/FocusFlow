@@ -347,6 +347,19 @@ mod tests {
         assert!(["notDetermined", "restricted", "denied", "granted", "writeOnly"].contains(&s), "{s}");
     }
 
+    /// The app is signed with the hardened runtime: without these entitlements macOS never shows
+    /// the calendar / Apple Events prompts and silently denies access (seen in the tccd log).
+    #[test]
+    fn the_signed_app_declares_the_entitlements_macos_requires() {
+        let plist = include_str!("../Entitlements.plist");
+        for key in ["com.apple.security.personal-information.calendars", "com.apple.security.automation.apple-events"] {
+            let at = plist.find(key).unwrap_or_else(|| panic!("{key} missing from Entitlements.plist"));
+            assert!(plist[at..].contains("<true/>"), "{key} must be true");
+        }
+        let conf = include_str!("../tauri.conf.json");
+        assert!(conf.contains("\"entitlements\": \"Entitlements.plist\""), "tauri.conf.json must sign with Entitlements.plist");
+    }
+
     #[test]
     fn serialises_for_the_page_in_camel_case() {
         let e = EventInfo { id: "1".into(), title: "T".into(), starts_at: 5, ends_at: 6, all_day: false, calendar_id: "c".into(), calendar_title: "Work".into() };

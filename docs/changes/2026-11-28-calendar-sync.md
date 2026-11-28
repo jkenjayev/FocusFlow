@@ -21,6 +21,9 @@ Focus blocks belong on the calendar, and a meeting should never ambush a focus b
 ## Rollback
 Turn the switch off (stops all reads and writes). To remove the feature, revert this commit; events already written stay in the calendar (delete them by hand). No data format changed.
 
+## Fix after first install: the permission prompt never appeared
+The app is signed with the hardened runtime. macOS then requires the entitlement `com.apple.security.personal-information.calendars` before it will even show the calendar prompt (tccd log: "requires entitlement ... but it is missing"; result: "Calendar access has not been allowed yet"). Added `src-tauri/Entitlements.plist` (calendars, plus `com.apple.security.automation.apple-events`, which the same log showed missing for pausing Music/Spotify and hiding apps) and referenced it from `tauri.conf.json`. A Rust test guards both.
+
 ## Risks
 - The EventKit layer was not run against a real calendar in this session. First real use is the test.
 - Permission may be requested again after an app update (ad-hoc signature).

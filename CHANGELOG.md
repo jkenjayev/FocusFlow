@@ -2,6 +2,8 @@
 
 ## [0.1.0] - 2026-11-27
 ### Fixed
+- Each page of the main window keeps its own scroll position; scrolling Settings no longer scrolls Dashboard, History and the others.
+- The calendar permission prompt (and the Apple Events prompt for pausing Music/Spotify and hiding apps) never appeared because the signed app lacked the entitlements macOS requires; they are now declared.
 - The full-screen quote after a break no longer disappears after a few seconds: it waits for **Start focus** (or Close).
 - The menu-bar popover resizes to its content, so the quote card and day summary are never cut off.
 

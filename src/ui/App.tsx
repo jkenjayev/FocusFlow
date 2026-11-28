@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Tab } from '../state/appStore';
 import { relativeTime } from '../core/cycle';
 import { DashboardView } from './DashboardView';
@@ -6,6 +6,7 @@ import { FocusView } from './FocusView';
 import { HistoryView } from './HistoryView';
 import { IconChart, IconCloud, IconGear, IconHeart, IconList, IconTimer, LogoMark } from './Icons';
 import { QuotesView } from './QuotesView';
+import { ScrollMemory } from './scrollMemory';
 import { SettingsView } from './SettingsView';
 import { Welcome } from './Welcome';
 import { useApp, useController } from './context';
@@ -39,6 +40,14 @@ export function App() {
   // The welcome flow (profile, then optional Notion) stays up until the user finishes it.
   const [welcoming, setWelcoming] = useState(false);
 
+  // All pages share one scrolling area: give every page its own scroll position.
+  const mainRef = useRef<HTMLElement>(null);
+  const scrolls = useRef(new ScrollMemory<Tab>()).current;
+  const showingMain = ready && profile !== null && !welcoming;
+  useLayoutEffect(() => {
+    if (mainRef.current) mainRef.current.scrollTop = scrolls.positionFor(tab);
+  }, [tab, showingMain, scrolls]);
+
   if (!ready) return null;
   if (!profile || welcoming) return <Welcome onStarted={() => setWelcoming(true)} onDone={() => setWelcoming(false)} />;
 
@@ -60,7 +69,7 @@ export function App() {
           <div className="profile-chip"><span className="avatar" aria-hidden="true">{profile.title.slice(0, 1).toUpperCase()}</span><div><b>{profile.title}</b><span>Free profile</span></div></div>
         </div>
       </nav>
-      <main className="content">
+      <main className="content" ref={mainRef} onScroll={(e) => scrolls.save(tab, e.currentTarget.scrollTop)}>
         {tab === 'focus' && <FocusView />}
         {tab === 'dashboard' && <DashboardView />}
         {tab === 'history' && <HistoryView />}

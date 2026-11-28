@@ -526,4 +526,27 @@ describe('App', () => {
     await openSettings();
     expect(screen.queryByLabelText('Calendar')).toBeNull();
   });
+
+  it('every page keeps its own scroll position (they share one scrolling area)', async () => {
+    await mount();
+    await openSettings();
+    const main = document.querySelector('main.content') as HTMLElement;
+    const goTo = async (name: string) => {
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name }));
+      });
+    };
+    main.scrollTop = 640;
+    fireEvent.scroll(main);
+    await goTo('Dashboard');
+    expect(main.scrollTop).toBe(0); // a page not visited yet starts at the top
+    main.scrollTop = 90;
+    fireEvent.scroll(main);
+    await goTo('Settings');
+    expect(main.scrollTop).toBe(640);
+    await goTo('Dashboard');
+    expect(main.scrollTop).toBe(90);
+    await goTo('History');
+    expect(main.scrollTop).toBe(0);
+  });
 });

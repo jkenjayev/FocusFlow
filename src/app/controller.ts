@@ -19,6 +19,8 @@ import { ensureDatabases } from '../sync/notionSetup';
 import { parseNotionPageId } from '../sync/notionUrl';
 import { SyncEngine, classify } from '../sync/syncEngine';
 import { ObsidianSync } from '../sync/obsidianSync';
+import { CalendarSync } from './calendarSync';
+import { nextEvent } from '../core/calendar';
 import { SyncScheduler } from '../sync/syncScheduler';
 import type { AppState, Tab } from '../state/appStore';
 import { FocusEnvironment } from './focusEnvironment';
@@ -27,8 +29,6 @@ import { Orchestrator } from './orchestrator';
 const PROFILE_KEY = 'profile.json';
 const DEVICE_KEY = 'device.json';
 const ENGINE_KEY = 'engine.json';
-/** How long the full-screen quote stays after a break (the Start button closes it sooner). */
-const QUOTE_SCREEN_MS = 12_000;
 
 interface DeviceFile {
   deviceId: string;
@@ -36,6 +36,11 @@ interface DeviceFile {
 }
 
 export type ActionResult = { ok: true } | { ok: false; message: string };
+
+/** The settings that decide what the calendar reads or writes: a change re-reads the calendar. */
+function calendarKey(d: DeviceSettings): string {
+  return JSON.stringify([d.calendarEnabled, d.calendarShowNext, d.calendarReadIds, d.calendarLogEnabled, d.calendarLogId]);
+}
 
 function newId(): string {
   return globalThis.crypto.randomUUID();
@@ -46,6 +51,7 @@ export class AppController {
   readonly engine: TimerEngine;
   private readonly sync: SyncEngine;
   private readonly obsidian: ObsidianSync;
+  private readonly calendar: CalendarSync;
   private readonly scheduler: SyncScheduler;
   private readonly orchestrator: Orchestrator;
   private ticker: ReturnType<typeof setInterval> | null = null;
@@ -76,6 +82,17 @@ export class AppController {
         vaultPath: this.device.settings.obsidianVaultPath,
         folder: this.device.settings.obsidianFolder,
       }),
+    });
+
+    this.calendar = new CalendarSync({
+      port: platform.calendar,
+      kv: platform.kv,
+      now: () => clock.now(),
+      getSettings: () => this.device.settings,
+      onChange: (view) => {
+        this.store.setState({ calendar: view });
+        this.pushIsland();
+      },
     });
 
     this.engine = new TimerEngine(
@@ -151,6 +168,8 @@ export class AppController {
     }
     this.orchestrator.start();
     this.scheduler.start();
+    await this.calendar.load();
+    void this.calendar.refresh();
     await this.platform.app.setDockVisible(this.device.settings.showInDock).catch(() => undefined);
     await this.platform.tray.setClickMode(this.device.settings.menuBarClick).catch(() => undefined);
     await this.configureIsland();
@@ -196,7 +215,7 @@ export class AppController {
 
   /** Waits for queued side effects (used on shutdown and in tests). */
   idle(): Promise<void> {
-    return this.orchestrator.idle().then(() => this.local.flush());
+    return Promise.all([this.orchestrator.idle(), this.calendar.idle()]).then(() => this.local.flush());
   }
 
   // ---- derived -----------------------------------------------------------
@@ -293,6 +312,7 @@ export class AppController {
 
   tick(): void {
     this.engine.tick();
+    this.calendar.refreshIfStale();
     const snap = this.engine.getSnapshot();
     const key = `${snap.kind}|${snap.status}|${Math.ceil(snap.remainingMs / 1000)}|${snap.focusCountInCycle}|${snap.plannedSeconds}|${snap.cycleGoal}|${snap.blockGoal}`;
     if (key === this.lastTick) return;
@@ -315,6 +335,7 @@ export class AppController {
 
   private saveRecord(r: SessionRecord): void {
     this.local.saveLocal(r);
+    void this.calendar.logSession(r);
   }
 
   // ---- settings ----------------------------------------------------------
@@ -352,11 +373,28 @@ export class AppController {
       }
       this.refreshObsidianView();
     }
+    if (calendarKey(nextDevice) !== calendarKey(current)) void this.calendar.refresh();
     await this.applyMusicSettings(current, nextDevice);
     if (nextDevice.menuBarClick !== current.menuBarClick) await this.platform.tray.setClickMode(nextDevice.menuBarClick).catch(() => undefined);
     if (nextDevice.showInDock !== current.showInDock) await this.platform.app.setDockVisible(nextDevice.showInDock).catch(() => undefined);
     this.pushIsland();
   }
+
+  // ---- calendar ----------------------------------------------------------
+
+  /** Settings > Calendar switch: asks macOS for permission if needed, then turns the feature on. */
+  async enableCalendar(): Promise<ActionResult> {
+    const r = await this.calendar.enable();
+    if (!r.ok) return r;
+    await this.updateSettings({ calendarEnabled: true });
+    return { ok: true };
+  }
+
+  async disableCalendar(): Promise<void> {
+    await this.updateSettings({ calendarEnabled: false });
+  }
+
+  refreshCalendar = (): void => void this.calendar.refresh();
 
   // ---- focus music -------------------------------------------------------
 
@@ -416,7 +454,13 @@ export class AppController {
     // Sent even with the island off: the menu-bar popover shows the same summary.
     const s = this.store.getState();
     const qid = s.quote.id;
-    const state = buildIslandState(this.engine.getSnapshot(), s.settings, s.records, this.clock.now(), { id: qid, liked: isLiked(s.likes, qid) });
+    const now = this.clock.now();
+    const next = s.settings.calendarEnabled && s.settings.calendarShowNext ? nextEvent(s.calendar.events, now) : null;
+    const state = buildIslandState(
+      this.engine.getSnapshot(), s.settings, s.records, now,
+      { id: qid, liked: isLiked(s.likes, qid) },
+      next ? { title: next.title, startsAt: next.startsAt, endsAt: next.endsAt } : null,
+    );
     const key = JSON.stringify(state);
     if (key === this.lastIsland) return;
     this.lastIsland = key;
@@ -549,7 +593,8 @@ export class AppController {
       await this.platform.overlay
         .show({
           kind: 'quote',
-          endsAt: this.clock.now() + QUOTE_SCREEN_MS,
+          // The quote screen has no timer: it stays until the user starts focusing or closes it.
+          endsAt: this.clock.now(),
           allowSkip: false,
           nextLabel: 'Focus',
           theme: s.theme,

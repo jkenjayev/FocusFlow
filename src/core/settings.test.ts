@@ -180,3 +180,34 @@ describe('focus audio settings (YouTube + macOS Background Sounds)', () => {
     for (const k of ['focusMusicEnabled', 'focusMusicUrl', 'focusMusicVolume', 'bgSoundsDuringFocus', 'bgSoundsShortcutOn', 'bgSoundsShortcutOff']) expect(shared).not.toHaveProperty(k);
   });
 });
+
+describe('calendar settings', () => {
+  it('are off by default, with logging ready once a calendar is chosen', () => {
+    expect(sanitizeDevice({})).toMatchObject({ calendarEnabled: false, calendarLogEnabled: true, calendarLogId: '', calendarReadIds: [], calendarShowNext: true, calendarWarnMinutes: 10 });
+  });
+
+  it('keep valid values', () => {
+    const d = sanitizeDevice({ calendarEnabled: true, calendarLogId: 'ABC:123', calendarReadIds: ['a', 'b'], calendarWarnMinutes: 30, calendarShowNext: false, calendarLogEnabled: false });
+    expect(d).toMatchObject({ calendarEnabled: true, calendarLogId: 'ABC:123', calendarReadIds: ['a', 'b'], calendarWarnMinutes: 30, calendarShowNext: false, calendarLogEnabled: false });
+  });
+
+  it('reject bad ids: control characters, too long, wrong types, duplicates', () => {
+    expect(sanitizeDevice({ calendarLogId: 'a\nb' }).calendarLogId).toBe('ab');
+    expect(sanitizeDevice({ calendarLogId: 'x'.repeat(201) }).calendarLogId).toBe('');
+    expect(sanitizeDevice({ calendarLogId: 42 }).calendarLogId).toBe('');
+    expect(sanitizeDevice({ calendarReadIds: 'nope' }).calendarReadIds).toEqual([]);
+    expect(sanitizeDevice({ calendarReadIds: ['a', 'a', '', 5, 'b'] }).calendarReadIds).toEqual(['a', 'b']);
+    expect(sanitizeDevice({ calendarReadIds: Array.from({ length: 50 }, (_, i) => `c${i}`) }).calendarReadIds).toHaveLength(30);
+  });
+
+  it('clamp the warning minutes', () => {
+    expect(sanitizeDevice({ calendarWarnMinutes: -5 }).calendarWarnMinutes).toBe(0);
+    expect(sanitizeDevice({ calendarWarnMinutes: 500 }).calendarWarnMinutes).toBe(60);
+    expect(sanitizeDevice({ calendarWarnMinutes: 'x' }).calendarWarnMinutes).toBe(10);
+  });
+
+  it('are never synced to Notion (calendar ids and titles stay on this Mac)', () => {
+    const shared = extractShared(DEFAULT_SETTINGS);
+    for (const k of ['calendarEnabled', 'calendarLogEnabled', 'calendarLogId', 'calendarReadIds', 'calendarShowNext', 'calendarWarnMinutes']) expect(shared).not.toHaveProperty(k);
+  });
+});

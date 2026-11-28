@@ -1,5 +1,7 @@
 // Desktop-only modules (menu bar, popover, island, overlay, focus controls, vault, sounds).
 #[cfg(desktop)]
+mod calendar;
+#[cfg(desktop)]
 mod desktop;
 #[cfg(desktop)]
 mod focus;
@@ -117,6 +119,12 @@ pub fn run() {
         desktop::island_action,
         desktop::island_last_state,
         desktop::popover_action,
+        desktop::popover_fit,
+        desktop::calendar_status,
+        desktop::calendar_request_access,
+        desktop::calendar_list,
+        desktop::calendar_upcoming,
+        desktop::calendar_log,
     ]);
 
     // Phones: the same storage and secret commands; links open through the opener plugin.

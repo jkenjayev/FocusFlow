@@ -1,7 +1,12 @@
 # Changelog
 
 ## [0.1.0] - 2026-11-27
+### Fixed
+- The full-screen quote after a break no longer disappears after a few seconds: it waits for **Start focus** (or Close).
+- The menu-bar popover resizes to its content, so the quote card and day summary are never cut off.
+
 ### Added
+- Calendar sync (macOS): next meeting in the popover with a warning when a focus block would run into it, and finished focus blocks written to a calendar you choose. Works with Mac Calendar, iCloud, Google and Exchange through the Mac's own accounts (no sign-in, no tokens).
 - GitHub release packaging: checksum-verified one-line Mac installer (`scripts/install.sh`, 12 offline tests) and a release assembler; fixed asset names so `releases/latest/download` always works.
 - Focus music: a YouTube video or playlist plays during focus blocks (pauses for breaks, resumes next block), with volume and a "Try it now" check. macOS only.
 - Background Sounds (macOS Hearing) switched on for focus and off for breaks through two Shortcuts, with in-app setup and a shortcut check.

@@ -9,7 +9,7 @@ const NOW = 1_000_000;
 const base: IslandState = {
   kind: 'focus', status: 'running', endsAt: NOW + 25_000, remainingMs: 0, plannedSeconds: 1500, theme: 'aurora', locked: false,
   sessionsToday: 3, goal: 8, skippedToday: 0, cycleDone: 2, cycleLength: 4, focusMinutesToday: 100, breaksTakenToday: 3, streakDays: 4,
-  cycleGoal: '', blockGoal: '', quoteId: null, quoteLiked: false,
+  cycleGoal: '', blockGoal: '', quoteId: null, quoteLiked: false, nextEvent: null, calendarWarnMinutes: 10,
 };
 const view = (over: Partial<IslandState> = {}, onAction = vi.fn()) => {
   render(<PopoverView state={{ ...base, ...over }} now={NOW} onAction={onAction} />);
@@ -164,5 +164,61 @@ describe('PopoverView', () => {
     view({ kind: 'shortBreak', cycleDone: 1 });
     const dots = Array.from(screen.getByLabelText('1 of 4 focus sessions done').querySelectorAll('i'));
     expect(dots.some((d) => d.className === 'now')).toBe(false);
+  });
+});
+
+describe('PopoverView calendar line', () => {
+  const MIN = 60_000;
+  const ev = (title: string, startMin: number) => ({ title, startsAt: NOW + startMin * MIN, endsAt: NOW + (startMin + 30) * MIN });
+
+  it('shows nothing without an event', () => {
+    view();
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('shows the next event and how long until it', () => {
+    view({ nextEvent: ev('Standup', 45) });
+    const line = screen.getByRole('status');
+    expect(line.textContent).toContain('Standup');
+    expect(line.textContent).toContain('in 45 min');
+    expect(line.className).not.toContain('soon');
+    expect(line.className).not.toContain('conflict');
+  });
+
+  it('highlights an event inside the warning window', () => {
+    view({ nextEvent: ev('Standup', 8) });
+    expect(screen.getByRole('status').className).toContain('soon');
+  });
+
+  it('warns when the running focus block would run into the event', () => {
+    view({ endsAt: NOW + 25 * MIN, nextEvent: ev('Standup', 20) });
+    const line = screen.getByRole('status');
+    expect(line.className).toContain('conflict');
+    expect(line.textContent).toContain('Focus runs into it');
+  });
+
+  it('does not warn during a break', () => {
+    view({ kind: 'shortBreak', endsAt: NOW + 5 * MIN, nextEvent: ev('Standup', 3) });
+    expect(screen.getByRole('status').textContent).not.toContain('Focus runs into it');
+  });
+
+  it('an idle focus block counts its full length', () => {
+    view({ status: 'idle', endsAt: null, remainingMs: 25 * MIN, nextEvent: ev('Standup', 20) });
+    expect(screen.getByRole('status').className).toContain('conflict');
+  });
+
+  it('hides an event that is already over', () => {
+    view({ nextEvent: { title: 'Old', startsAt: NOW - 40 * MIN, endsAt: NOW - 10 * MIN } });
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('says "now" for an event in progress', () => {
+    view({ nextEvent: { title: 'Workshop', startsAt: NOW - 5 * MIN, endsAt: NOW + 25 * MIN } });
+    expect(screen.getByRole('status').textContent).toContain('now');
+  });
+
+  it('never warns ahead when the warning is off', () => {
+    view({ calendarWarnMinutes: 0, nextEvent: ev('Standup', 3) });
+    expect(screen.getByRole('status').className).not.toContain('soon');
   });
 });

@@ -44,7 +44,7 @@ export function createAndroidPlatform(): Platform {
   const noop = async () => undefined;
   return {
     name: 'android',
-    features: { desktopShell: false, focusControl: false, obsidian: false, backgroundAlerts: true, mobileLayout: true },
+    features: { desktopShell: false, focusControl: false, obsidian: false, backgroundAlerts: true, mobileLayout: true, calendar: false },
     kv: new AndroidKv(),
     http: new TauriHttpClient(),
     sound: new WebAudioSound(),
@@ -66,6 +66,7 @@ export function createAndroidPlatform(): Platform {
       bgSoundsDisable: noop,
     },
     player: { start: noop, pause: noop, setVolume: noop, stop: noop },
+    calendar: { status: async () => 'unavailable', requestAccess: async () => false, calendars: async () => [], upcoming: async () => [], logSession: async () => '' },
     overlay: { show: noop, hide: noop },
     tray: { setTitle: noop, setClickMode: noop },
     island: { configure: async () => 'unavailable', update: noop },

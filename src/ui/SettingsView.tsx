@@ -6,6 +6,7 @@ import { SIGNAL_SOUNDS, type IslandMode, type SignalSoundId, type ThemeId } from
 import type { IslandStatus } from '../platform/ports';
 import { Stepper, SettingRow, Toggle } from './components';
 import { IconCloud, IconExternal, IconVolume } from './Icons';
+import { CalendarRows } from './CalendarRows';
 import { FocusSoundRows } from './FocusSoundRows';
 import { NotionForm } from './NotionForm';
 import { useApp, useController } from './context';
@@ -55,7 +56,7 @@ export function SettingsView() {
         {f.desktopShell && (
           <SettingRow name="Full-screen break overlay" desc="Covers every screen, including external monitors, with a countdown and a tip. A monitor plugged in during a break is covered too."><Toggle label="Break overlay" checked={s.breakOverlayEnabled} onChange={(v) => set({ breakOverlayEnabled: v })} /></SettingRow>
         )}
-        <SettingRow name="Quote after a break" desc={f.desktopShell ? 'A motivational quote when a break ends. Card: on the Focus screen and in the menu-bar popover. Full screen: also covers every display for a few seconds (with a Start button).' : 'A motivational quote card when a break ends, with a Like button.'}>
+        <SettingRow name="Quote after a break" desc={f.desktopShell ? 'A motivational quote when a break ends. Card: on the Focus screen and in the menu-bar popover. Full screen: also covers every display and stays until you press Start focus.' : 'A motivational quote card when a break ends, with a Like button.'}>
           <div className="seg" role="group" aria-label="Quote after a break">
             <button aria-pressed={s.quotesAfterBreak === 'off'} onClick={() => set({ quotesAfterBreak: 'off' })}>Off</button>
             <button aria-pressed={s.quotesAfterBreak === 'card'} onClick={() => set({ quotesAfterBreak: 'card' })}>Card</button>
@@ -255,6 +256,7 @@ function FocusControlCard() {
       <SettingRow name="Pause music" desc="Pauses Music and Spotify when a focus block starts."><Toggle label="Pause music" checked={s.pauseMusicDuringFocus} onChange={(v) => set({ pauseMusicDuringFocus: v })} /></SettingRow>
       <SettingRow name="Mute all sound" desc="Mutes the Mac during focus and restores it afterwards. Sound you muted yourself stays muted."><Toggle label="Mute all sound" checked={s.muteAudioDuringFocus} onChange={(v) => set({ muteAudioDuringFocus: v })} /></SettingRow>
       <FocusSoundRows />
+      <CalendarRows />
 
       <SettingRow name="Distracting apps" desc="Hidden (or quit) when a focus block starts, and kept hidden while it runs.">
         <div className="seg" role="group" aria-label="Blocked apps action">

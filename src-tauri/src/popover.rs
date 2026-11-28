@@ -6,11 +6,13 @@
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder};
 
 pub const LABEL: &str = "popover";
 /// Logical points.
 pub const SIZE: (f64, f64) = (310.0, 500.0);
+/// The page reports how tall its content is; the window never gets smaller than this.
+const MIN_HEIGHT: f64 = 300.0;
 const MARGIN: f64 = 8.0;
 /// A click on the tray icon right after the popover closed itself (focus loss) is the same
 /// click that closed it: do not reopen.
@@ -19,6 +21,36 @@ const REOPEN_GUARD: Duration = Duration::from_millis(300);
 #[derive(Default)]
 pub struct PopoverState {
     pub hidden_at: Mutex<Option<Instant>>,
+    /// Last height (logical points) the page asked for; 0 until it has asked.
+    pub fitted_height: Mutex<f64>,
+}
+
+/// Height the window should get for content of `requested` points when `available` points are
+/// free below its top edge. Never trusts the number: NaN/infinite fall back to the default.
+pub fn fit_height(requested: f64, available: f64) -> f64 {
+    if !requested.is_finite() {
+        return SIZE.1;
+    }
+    let max = if available.is_finite() { available.max(MIN_HEIGHT) } else { SIZE.1 };
+    requested.clamp(MIN_HEIGHT, max)
+}
+
+/// The page grew or shrank (a quote card appeared, goals were added): resize the window to fit,
+/// keeping its top edge under the tray icon, so nothing is cut off.
+pub fn fit(app: &AppHandle, requested: f64) -> Result<(), String> {
+    let win = app.get_webview_window(LABEL).ok_or("popover not created")?;
+    let monitor = win.current_monitor().map_err(|e| e.to_string())?.ok_or("no monitor")?;
+    let scale = monitor.scale_factor();
+    let top = win.outer_position().map_err(|e| e.to_string())?.y as f64;
+    let bottom = f64::from(monitor.position().y) + f64::from(monitor.size().height);
+    let available = (bottom - top) / scale - MARGIN;
+    let height = fit_height(requested, available);
+    if let Some(state) = app.try_state::<PopoverState>() {
+        if let Ok(mut g) = state.fitted_height.lock() {
+            *g = height;
+        }
+    }
+    win.set_size(LogicalSize::new(SIZE.0, height)).map_err(|e| e.to_string())
 }
 
 /// Where the popover goes: centred under the tray icon, kept fully on the monitor.
@@ -101,7 +133,12 @@ fn show(app: &AppHandle, rect: &tauri::Rect) -> Result<(), String> {
         .ok_or("no monitor")?;
     let scale = monitor.scale_factor();
     let anchor = anchor_px(rect, scale);
-    let win_px = (SIZE.0 * scale, SIZE.1 * scale);
+    let height = app
+        .try_state::<PopoverState>()
+        .and_then(|st| st.fitted_height.lock().ok().map(|g| *g))
+        .filter(|h| *h >= MIN_HEIGHT)
+        .unwrap_or(SIZE.1);
+    let win_px = (SIZE.0 * scale, height * scale);
     let mon = (
         f64::from(monitor.position().x),
         f64::from(monitor.position().y),
@@ -169,6 +206,22 @@ mod tests {
     use super::*;
 
     const MON: (f64, f64, f64, f64) = (0.0, 0.0, 3024.0, 1964.0);
+
+    #[test]
+    fn fit_height_follows_the_content_within_limits() {
+        assert_eq!(fit_height(560.0, 900.0), 560.0);
+        assert_eq!(fit_height(100.0, 900.0), MIN_HEIGHT, "never smaller than the minimum");
+        assert_eq!(fit_height(2000.0, 700.0), 700.0, "never taller than the screen below the tray");
+        assert_eq!(fit_height(500.0, 100.0), MIN_HEIGHT, "a tiny screen still gets the minimum");
+    }
+
+    #[test]
+    fn fit_height_never_trusts_bad_numbers() {
+        assert_eq!(fit_height(f64::NAN, 900.0), SIZE.1);
+        assert_eq!(fit_height(f64::INFINITY, 900.0), SIZE.1);
+        assert_eq!(fit_height(-5.0, 900.0), MIN_HEIGHT);
+        assert_eq!(fit_height(560.0, f64::NAN), 500.0_f64.max(MIN_HEIGHT).min(560.0));
+    }
 
     #[test]
     fn opens_centred_under_the_tray_icon() {

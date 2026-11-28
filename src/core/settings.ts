@@ -51,6 +51,12 @@ export const DEFAULT_DEVICE: DeviceSettings = {
   bgSoundsShortcutOn: 'FocusFlow Sounds On',
   bgSoundsShortcutOff: 'FocusFlow Sounds Off',
   menuBarClick: 'popover',
+  calendarEnabled: false,
+  calendarLogEnabled: true,
+  calendarLogId: '',
+  calendarReadIds: [],
+  calendarShowNext: true,
+  calendarWarnMinutes: 10,
   showInDock: false,
   obsidianEnabled: false,
   obsidianVaultPath: '',
@@ -81,12 +87,32 @@ export const LIMITS = {
   dailyGoalSessions: { min: 1, max: 24 },
   syncIntervalMinutes: { min: 0, max: 43200 },
   signalVolume: { min: 0, max: 100 },
+  calendarWarnMinutes: { min: 0, max: 60 },
 } as const satisfies Record<string, Range>;
 
 function clampInt(value: unknown, range: Range, fallback: number): number {
   const n = typeof value === 'number' ? value : Number(value);
   if (!Number.isFinite(n)) return fallback;
   return Math.min(range.max, Math.max(range.min, Math.round(n)));
+}
+
+/** An EventKit calendar id: one printable line, bounded. Anything else becomes ''. */
+function calendarId(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  // eslint-disable-next-line no-control-regex
+  const v = value.replace(/[\u0000-\u001f\u007f]/g, '').trim();
+  return v.length > 0 && v.length <= 200 ? v : '';
+}
+
+function calendarIds(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  for (const v of value) {
+    const id = calendarId(v);
+    if (id && !out.includes(id)) out.push(id);
+    if (out.length >= 30) break;
+  }
+  return out;
 }
 
 function bool(value: unknown, fallback: boolean): boolean {
@@ -175,6 +201,12 @@ export function sanitizeDevice(input: unknown): DeviceSettings {
     bgSoundsShortcutOn: str(raw.bgSoundsShortcutOn, d.bgSoundsShortcutOn),
     bgSoundsShortcutOff: str(raw.bgSoundsShortcutOff, d.bgSoundsShortcutOff),
     menuBarClick: oneOf<MenuBarClick>(raw.menuBarClick, ['popover', 'quick'], d.menuBarClick),
+    calendarEnabled: bool(raw.calendarEnabled, d.calendarEnabled),
+    calendarLogEnabled: bool(raw.calendarLogEnabled, d.calendarLogEnabled),
+    calendarLogId: calendarId(raw.calendarLogId),
+    calendarReadIds: calendarIds(raw.calendarReadIds),
+    calendarShowNext: bool(raw.calendarShowNext, d.calendarShowNext),
+    calendarWarnMinutes: clampInt(raw.calendarWarnMinutes, LIMITS.calendarWarnMinutes, d.calendarWarnMinutes),
     quotesAfterBreak: oneOf<QuoteMode>(raw.quotesAfterBreak, ['off', 'card', 'screen'], d.quotesAfterBreak),
     showInDock: bool(raw.showInDock, d.showInDock),
     obsidianEnabled: bool(raw.obsidianEnabled, d.obsidianEnabled),

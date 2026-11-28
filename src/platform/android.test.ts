@@ -36,7 +36,7 @@ describe('Android platform', () => {
   it('reports a phone: no desktop shell, no focus control, no Obsidian, background alerts on', () => {
     const p = createAndroidPlatform();
     expect(p.name).toBe('android');
-    expect(p.features).toEqual({ desktopShell: false, focusControl: false, obsidian: false, backgroundAlerts: true, mobileLayout: true });
+    expect(p.features).toEqual({ desktopShell: false, focusControl: false, obsidian: false, backgroundAlerts: true, mobileLayout: true, calendar: false });
   });
 
   it('desktop-only features are harmless no-ops', async () => {

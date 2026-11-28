@@ -26,6 +26,9 @@ export interface IslandState {
   /** Quote shown after the last break (id into the bundled library) and whether it is liked. */
   quoteId: string | null;
   quoteLiked: boolean;
+  /** The next calendar event (Mac Calendar), or null: off, none, or nothing left today. */
+  nextEvent: { title: string; startsAt: number; endsAt: number } | null;
+  calendarWarnMinutes: number;
 }
 
 export function buildIslandState(
@@ -34,6 +37,7 @@ export function buildIslandState(
   records: readonly SessionRecord[],
   now: number,
   quote: { id: string | null; liked: boolean } = { id: null, liked: false },
+  nextEvent: IslandState['nextEvent'] = null,
 ): IslandState {
   const dash = computeDashboard(records, now, settings.dailyGoalSessions, 1);
   const today = dash.today;
@@ -58,5 +62,7 @@ export function buildIslandState(
     blockGoal: snap.blockGoal,
     quoteId: quote.id,
     quoteLiked: quote.liked,
+    nextEvent,
+    calendarWarnMinutes: settings.calendarWarnMinutes,
   };
 }

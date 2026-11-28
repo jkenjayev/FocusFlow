@@ -52,7 +52,7 @@ export { playerQuery };
 export function createTauriPlatform(): Platform {
   return {
     name: 'tauri',
-    features: { desktopShell: true, focusControl: true, obsidian: true, backgroundAlerts: false, mobileLayout: false },
+    features: { desktopShell: true, focusControl: true, obsidian: true, backgroundAlerts: false, mobileLayout: false, calendar: true },
     kv: new TauriKv(),
     http: new TauriHttpClient(),
     sound: {
@@ -77,6 +77,13 @@ export function createTauriPlatform(): Platform {
       bgSoundsDisable: () => invoke('focus_bgsounds_disable'),
     },
     player: createPlayerPort(),
+    calendar: {
+      status: () => invoke('calendar_status'),
+      requestAccess: () => invoke('calendar_request_access'),
+      calendars: () => invoke('calendar_list'),
+      upcoming: (from, to, calendarIds) => invoke('calendar_upcoming', { from, to, calendarIds }),
+      logSession: (r) => invoke('calendar_log', { calendarId: r.calendarId, uid: r.uid, title: r.title, startsAt: r.startsAt, endsAt: r.endsAt }),
+    },
     overlay: {
       show: (request) => invoke('overlay_show', { request }),
       hide: () => invoke('overlay_hide'),

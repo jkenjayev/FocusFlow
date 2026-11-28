@@ -91,6 +91,17 @@ export interface DeviceSettings {
   bgSoundsShortcutOn: string;
   bgSoundsShortcutOff: string;
   menuBarClick: MenuBarClick;
+  /** macOS Calendar (iCloud, Google, Exchange... whatever the Mac has): show the next event and log focus blocks. */
+  calendarEnabled: boolean;
+  /** Write each finished focus block as an event into `calendarLogId`. */
+  calendarLogEnabled: boolean;
+  /** EventKit calendar id to log into; '' = none chosen yet. */
+  calendarLogId: string;
+  /** Calendars the "next event" comes from; empty = all of them. */
+  calendarReadIds: string[];
+  calendarShowNext: boolean;
+  /** Highlight the next event this many minutes ahead (0 = never). */
+  calendarWarnMinutes: number;
   /** false (default): runs in the menu bar only, no Dock icon. */
   showInDock: boolean;
   obsidianEnabled: boolean;

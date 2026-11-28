@@ -40,4 +40,12 @@ describe('buildIslandState', () => {
     expect(s).toMatchObject({ sessionsToday: 1, skippedToday: 1, goal: 6, theme: 'ocean', cycleDone: 1, cycleLength: 4, breaksTakenToday: 0, focusMinutesToday: 25 });
     expect(s.streakDays).toBeGreaterThanOrEqual(1);
   });
+
+  it('carries the next event and the warning window, and is stable between ticks', () => {
+    const next = { title: 'Standup', startsAt: NOW + 60_000, endsAt: NOW + 120_000 };
+    const a = buildIslandState(snap(), { ...DEFAULT_SETTINGS, calendarWarnMinutes: 15 }, [], NOW, undefined, next);
+    expect(a.nextEvent).toEqual(next);
+    expect(a.calendarWarnMinutes).toBe(15);
+    expect(buildIslandState(snap(), DEFAULT_SETTINGS, [], NOW).nextEvent).toBeNull();
+  });
 });

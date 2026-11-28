@@ -4,6 +4,10 @@
 <dict>
   <key>NSAppleEventsUsageDescription</key>
   <string>FocusFlow pauses your music, mutes sound and hides distracting apps while you focus.</string>
+  <key>NSCalendarsFullAccessUsageDescription</key>
+  <string>FocusFlow shows your next meeting and, if you choose, writes finished focus blocks to a calendar you pick.</string>
+  <key>NSCalendarsUsageDescription</key>
+  <string>FocusFlow shows your next meeting and, if you choose, writes finished focus blocks to a calendar you pick.</string>
   <key>NSAppSleepDisabled</key>
   <true/>
   <key>LSUIElement</key>

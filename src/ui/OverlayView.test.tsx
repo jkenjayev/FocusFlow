@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { BREAK_TIPS, OverlayView, parseOverlayParams, tipFor } from './OverlayView';
+import { BREAK_TIPS, OverlayView, overlayShouldAutoClose, parseOverlayParams, tipFor } from './OverlayView';
 
 afterEach(cleanup);
 
@@ -102,7 +102,7 @@ describe('quote screen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Like this quote' }));
     expect(onLike).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'Remove from liked quotes' }).getAttribute('aria-pressed')).toBe('true');
-    fireEvent.click(screen.getByRole('button', { name: 'Start focusing' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start focus' }));
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(onStart).toHaveBeenCalledTimes(1);
@@ -112,5 +112,21 @@ describe('quote screen', () => {
   it('starts liked when the quote already is', () => {
     render(<OverlayView params={{ ...quote, liked: true }} clock="" onSkip={() => undefined} />);
     expect(screen.getByRole('button', { name: 'Remove from liked quotes' })).toBeTruthy();
+  });
+});
+
+describe('overlayShouldAutoClose', () => {
+  it('never closes the quote screen by itself, however long it stays open', () => {
+    const q = { kind: 'quote' as const, endsAt: 1_000 };
+    expect(overlayShouldAutoClose(q, 1_000)).toBe(false);
+    expect(overlayShouldAutoClose(q, 1_000 + 12_000)).toBe(false);
+    expect(overlayShouldAutoClose(q, 1_000 + 24 * 3_600_000)).toBe(false);
+  });
+
+  it('closes a break only well after its end, as a safety net', () => {
+    const b = { kind: 'shortBreak' as const, endsAt: 1_000 };
+    expect(overlayShouldAutoClose(b, 1_000)).toBe(false);
+    expect(overlayShouldAutoClose(b, 1_000 + 15_000)).toBe(false);
+    expect(overlayShouldAutoClose(b, 1_000 + 15_001)).toBe(true);
   });
 });

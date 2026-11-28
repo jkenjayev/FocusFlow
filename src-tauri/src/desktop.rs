@@ -2,7 +2,7 @@
 //! focus controls, Obsidian vault, Dock. Compiled out on Android/iOS.
 
 use crate::focus::{self, FocusController, SystemRunner};
-use crate::{island, level, opener, overlay, player, popover, sound, trayclick, vault};
+use crate::{calendar, island, level, opener, overlay, player, popover, sound, trayclick, vault};
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -194,6 +194,42 @@ pub fn island_last_state(app: AppHandle) -> Option<String> {
 #[tauri::command]
 pub fn popover_action(app: AppHandle, id: String) -> Result<(), String> {
     popover::action(&app, &id, show_main)
+}
+
+/// EventKit calls can block (the permission prompt, a slow calendar account), so they run on a
+/// worker thread, never on the main thread that has to answer the prompt.
+async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(f).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn calendar_status() -> Result<String, String> {
+    blocking(|| Ok(calendar::status().to_string())).await
+}
+
+#[tauri::command]
+pub async fn calendar_request_access() -> Result<bool, String> {
+    blocking(calendar::request_access).await
+}
+
+#[tauri::command]
+pub async fn calendar_list() -> Result<Vec<calendar::CalendarInfo>, String> {
+    blocking(calendar::calendars).await
+}
+
+#[tauri::command]
+pub async fn calendar_upcoming(from: i64, to: i64, calendar_ids: Vec<String>) -> Result<Vec<calendar::EventInfo>, String> {
+    blocking(move || calendar::upcoming(from, to, &calendar_ids)).await
+}
+
+#[tauri::command]
+pub async fn calendar_log(calendar_id: String, uid: String, title: String, starts_at: i64, ends_at: i64) -> Result<String, String> {
+    blocking(move || calendar::add_event(&calendar_id, &uid, &title, starts_at, ends_at)).await
+}
+
+#[tauri::command]
+pub fn popover_fit(app: AppHandle, height: f64) -> Result<(), String> {
+    popover::fit(&app, height)
 }
 
 #[tauri::command]

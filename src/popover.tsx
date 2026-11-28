@@ -1,10 +1,11 @@
-import { StrictMode, useEffect, useState } from 'react';
+import { StrictMode, useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import type { IslandState } from './core/island';
 import { THEMES } from './core/types';
 import { PopoverView, type PopoverAction } from './ui/PopoverView';
+import { useFitHeight } from './ui/useFitHeight';
 import './styles.css';
 
 function parse(payload: string): IslandState | null {
@@ -31,6 +32,10 @@ function Popover() {
       void un.then((f) => f());
     };
   }, []);
+
+  // The window follows the card's height: a quote card or goal never gets cut off.
+  const fit = useCallback((height: number) => void invoke('popover_fit', { height }).catch(() => undefined), []);
+  useFitHeight('.pop', state !== null, fit);
 
   if (!state) return null;
   return <PopoverView state={state} now={now} onAction={(id: PopoverAction) => void invoke('popover_action', { id }).catch(() => undefined)} />;

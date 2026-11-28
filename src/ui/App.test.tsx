@@ -449,4 +449,81 @@ describe('App', () => {
     expect(screen.queryByLabelText('Focus music')).toBeNull();
     expect(screen.queryByLabelText('Background Sounds')).toBeNull();
   });
+
+  async function openSettings() {
+    await createProfile();
+    fireEvent.click(await screen.findByRole('button', { name: /Skip for now/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+  }
+
+  it('Settings: turning the calendar on asks for permission, then lists calendars and saves the choices', async () => {
+    const { env } = await mount();
+    await openSettings();
+    expect(screen.queryByLabelText('Show next event')).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText('Calendar'));
+    });
+    expect(env.calls).toContain('calendar:request');
+    expect(await screen.findByLabelText('Show next event')).toBeTruthy();
+    // Writable calendars only, with their account.
+    const select = (await screen.findByLabelText('Calendar for focus blocks')) as HTMLSelectElement;
+    const options = Array.from(select.options).map((o) => o.textContent);
+    expect(options).toContain('Work · Google');
+    expect(options).toContain('Home · iCloud');
+    expect(options.join('|')).not.toContain('Holidays');
+    await act(async () => {
+      fireEvent.change(select, { target: { value: 'cal-google' } });
+    });
+    await waitFor(() => expect(controller.store.getState().settings.calendarLogId).toBe('cal-google'));
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Warn before an event'), { target: { value: '15' } });
+    });
+    await waitFor(() => expect(controller.store.getState().settings.calendarWarnMinutes).toBe(15));
+  });
+
+  it('Settings: a refused permission shows how to fix it and leaves the switch off', async () => {
+    const { env } = await mount();
+    env.cal.grant = false;
+    await openSettings();
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText('Calendar'));
+    });
+    expect((await screen.findByRole('alert')).textContent).toContain('System Settings');
+    expect(screen.getByLabelText('Calendar').getAttribute('aria-checked')).toBe('false');
+    expect(screen.queryByLabelText('Show next event')).toBeNull();
+  });
+
+  it('Settings: calendars to read can be toggled, but never all off', async () => {
+    await mount();
+    await openSettings();
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText('Calendar'));
+    });
+    const group = await screen.findByRole('group', { name: 'Calendars to read' });
+    const chip = (name: string) => Array.from(group.querySelectorAll('button')).find((b) => b.textContent?.startsWith(name)) as HTMLElement;
+    expect(chip('Work').getAttribute('aria-pressed')).toBe('true');
+    await act(async () => {
+      fireEvent.click(chip('Home'));
+    });
+    await waitFor(() => expect(controller.store.getState().settings.calendarReadIds).not.toContain('cal-icloud'));
+    expect(controller.store.getState().settings.calendarReadIds.length).toBeGreaterThan(0);
+    // Turn everything but one off, then try to turn off the last one: it stays on.
+    for (const name of ['Holidays']) {
+      await act(async () => {
+        fireEvent.click(chip(name));
+      });
+    }
+    const left = controller.store.getState().settings.calendarReadIds;
+    expect(left).toEqual(['cal-google']);
+    await act(async () => {
+      fireEvent.click(chip('Work'));
+    });
+    expect(controller.store.getState().settings.calendarReadIds).toEqual(['cal-google']);
+  });
+
+  it('phone layout has no calendar controls', async () => {
+    await mount(undefined, PHONE_FEATURES);
+    await openSettings();
+    expect(screen.queryByLabelText('Calendar')).toBeNull();
+  });
 });

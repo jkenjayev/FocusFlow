@@ -1161,3 +1161,138 @@ describe('focus music and Background Sounds', () => {
     expect(env.calls).not.toContain('player:stop');
   });
 });
+
+describe('calendar', () => {
+  const event = (title: string, startMin: number, lenMin: number, calendarId = 'cal-google') => ({
+    id: `e-${title}`, title, startsAt: clock.now() + startMin * MIN, endsAt: clock.now() + (startMin + lenMin) * MIN, allDay: false, calendarId, calendarTitle: 'Work',
+  });
+
+  async function enable(): Promise<void> {
+    await c.createProfile('Me');
+    expect(await c.enableCalendar()).toEqual({ ok: true });
+    await c.idle();
+  }
+
+  it('is off by default and touches no calendar until asked', async () => {
+    await c.createProfile('Me');
+    await c.idle();
+    expect(store.getState().settings.calendarEnabled).toBe(false);
+    expect(env.calls.filter((x) => x.startsWith('calendar:'))).toEqual([]);
+    expect(env.islandStates.at(-1)?.nextEvent).toBeNull();
+  });
+
+  it('turning it on asks macOS once, loads calendars and shows the next event to the popover', async () => {
+    env.cal.events = [event('Later', 90, 30), event('Standup', 20, 15)];
+    await enable();
+    expect(env.calls.filter((x) => x === 'calendar:request')).toHaveLength(1);
+    expect(store.getState().settings.calendarEnabled).toBe(true);
+    expect(store.getState().calendar.calendars.map((x) => x.id)).toContain('cal-google');
+    const next = env.islandStates.at(-1)?.nextEvent;
+    expect(next).toEqual({ title: 'Standup', startsAt: clock.now() + 20 * MIN, endsAt: clock.now() + 35 * MIN });
+    expect(env.islandStates.at(-1)?.calendarWarnMinutes).toBe(10);
+  });
+
+  it('a refused permission leaves it off and says how to fix it', async () => {
+    env.cal.grant = false;
+    await c.createProfile('Me');
+    const r = await c.enableCalendar();
+    expect(r).toMatchObject({ ok: false });
+    expect(store.getState().settings.calendarEnabled).toBe(false);
+    expect(store.getState().calendar.message).toContain('System Settings');
+  });
+
+  it('hides the event again when "show next event" is switched off, or the feature is', async () => {
+    env.cal.events = [event('Standup', 20, 15)];
+    await enable();
+    expect(env.islandStates.at(-1)?.nextEvent).not.toBeNull();
+    await c.updateSettings({ calendarShowNext: false });
+    await c.idle();
+    expect(env.islandStates.at(-1)?.nextEvent).toBeNull();
+    await c.updateSettings({ calendarShowNext: true });
+    await c.idle();
+    expect(env.islandStates.at(-1)?.nextEvent?.title).toBe('Standup');
+    await c.disableCalendar();
+    await c.idle();
+    expect(env.islandStates.at(-1)?.nextEvent).toBeNull();
+    expect(store.getState().calendar.events).toEqual([]);
+  });
+
+  it('reads only the calendars the user picked', async () => {
+    env.cal.events = [event('Home thing', 10, 30, 'cal-icloud'), event('Work thing', 40, 30, 'cal-google')];
+    await enable();
+    await c.updateSettings({ calendarReadIds: ['cal-google'] });
+    await c.idle();
+    expect(env.cal.queries.at(-1)?.ids).toEqual(['cal-google']);
+    expect(env.islandStates.at(-1)?.nextEvent?.title).toBe('Work thing');
+  });
+
+  it('writes a finished focus block to the chosen calendar, named after its goal', async () => {
+    await enable();
+    await c.updateSettings({ calendarLogId: 'cal-google' });
+    c.setGoals({ blockGoal: 'Genitive case' });
+    c.start();
+    clock.advance(25 * MIN);
+    c.tick();
+    await c.idle();
+    expect(env.cal.logged).toHaveLength(1);
+    expect(env.cal.logged[0]).toMatchObject({ calendarId: 'cal-google', title: 'Focus: Genitive case', endsAt: clock.now() });
+    expect(env.cal.logged[0]!.endsAt - env.cal.logged[0]!.startsAt).toBe(25 * MIN);
+  });
+
+  it('does not log breaks, and does not log until a calendar is chosen', async () => {
+    await enable();
+    c.start();
+    clock.advance(25 * MIN);
+    c.tick();
+    await c.idle();
+    expect(env.cal.logged).toHaveLength(0); // focus finished, but no calendar chosen
+    await c.updateSettings({ calendarLogId: 'cal-google' });
+    c.start(); // the short break
+    clock.advance(5 * MIN);
+    c.tick();
+    await c.idle();
+    expect(env.cal.logged).toHaveLength(0);
+  });
+
+  it('keeps a block when the calendar write fails and retries it later without duplicates', async () => {
+    await enable();
+    await c.updateSettings({ calendarLogId: 'cal-google' });
+    env.failing.add('calendar:log');
+    c.start();
+    clock.advance(25 * MIN);
+    c.tick();
+    await c.idle();
+    expect(env.cal.logged).toHaveLength(0);
+    expect(store.getState().calendar.message).toContain('Could not add');
+    env.failing.delete('calendar:log');
+    c.refreshCalendar();
+    await c.idle();
+    c.refreshCalendar();
+    await c.idle();
+    expect(env.cal.logged).toHaveLength(1);
+    expect(store.getState().calendar.message).toBeNull();
+  });
+
+  it('re-reads events when five minutes have passed', async () => {
+    await enable();
+    const reads = () => env.calls.filter((x) => x === 'calendar:upcoming').length;
+    const before = reads();
+    clock.advance(6 * MIN);
+    c.tick();
+    await c.idle();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(reads()).toBe(before + 1);
+  });
+
+  it('picks the feature back up after a restart without asking again', async () => {
+    env.cal.events = [event('Standup', 20, 15)];
+    await enable();
+    const requests = env.calls.filter((x) => x === 'calendar:request').length;
+    c.dispose();
+    c = await boot();
+    await c.idle();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(env.calls.filter((x) => x === 'calendar:request')).toHaveLength(requests);
+    expect(store.getState().calendar.events.map((e) => e.title)).toEqual(['Standup']);
+  });
+});

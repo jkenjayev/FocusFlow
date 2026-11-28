@@ -3,8 +3,9 @@ import { formatClock, formatMinutes } from '../core/format';
 import type { IslandState } from '../core/island';
 import { PHASE_LABEL } from '../core/types';
 import { authorOf, quoteById } from '../core/quotes';
+import { untilLabel, upcomingNote } from '../core/calendar';
 import { islandSeconds } from './IslandView';
-import { IconAlert, IconChart, IconHeart, IconFlame, IconLock, IconPause, IconPlay, IconReset } from './Icons';
+import { IconAlert, IconCalendar, IconChart, IconHeart, IconFlame, IconLock, IconPause, IconPlay, IconReset } from './Icons';
 
 export type PopoverAction = 'toggle' | 'skip' | 'open' | 'settings' | 'dashboard' | 'redo' | 'close' | 'like' | 'quit';
 
@@ -27,6 +28,11 @@ export function PopoverView({ state, now, onAction }: PopoverViewProps) {
   const label = PHASE_LABEL[state.kind];
   const untilLong = Math.max(0, state.cycleLength - state.cycleDone);
   const quote = quoteById(state.quoteId);
+  // The next meeting, and whether this focus block would still be running when it starts.
+  const focusEndsAt = state.kind === 'focus' ? (state.endsAt ?? now + state.remainingMs) : null;
+  const next = state.nextEvent
+    ? upcomingNote([{ ...state.nextEvent, allDay: false }], now, { focusEndsAt, warnMinutes: state.calendarWarnMinutes })
+    : null;
   const goalPct = state.goal > 0 ? Math.min(100, Math.round((state.sessionsToday / state.goal) * 100)) : 0;
   const act = (id: PopoverAction) => {
     setMenu(false);
@@ -79,6 +85,16 @@ export function PopoverView({ state, now, onAction }: PopoverViewProps) {
         <button className="pop-play" aria-label={running ? 'Pause' : state.status === 'paused' ? 'Resume' : 'Start'} onClick={() => act('toggle')}>
           {running ? <IconPause width={22} height={22} /> : <IconPlay width={22} height={22} />}
         </button>
+      )}
+
+      {next && (
+        <div className={`pop-next${next.conflict ? ' conflict' : next.soon ? ' soon' : ''}`} role="status">
+          <IconCalendar width={15} height={15} />
+          <span className="pop-next-text">
+            <b>{next.title || 'Event'}</b> · {untilLabel(next.minutes, next.ongoing)}
+          </span>
+          {next.conflict && <em>Focus runs into it</em>}
+        </div>
       )}
 
       {quote && (

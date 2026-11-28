@@ -5,6 +5,7 @@ import type { EngineSnapshot } from '../core/engine';
 import type { Profile, SessionRecord, Settings } from '../core/types';
 import type { IslandStatus, PlatformFeatures, PlayerStatus } from '../platform/ports';
 import type { QuoteLikes } from '../core/quotes';
+import { EMPTY_CALENDAR_VIEW, type CalendarView } from '../app/calendarSync';
 
 export type Tab = 'focus' | 'dashboard' | 'history' | 'quotes' | 'settings';
 
@@ -37,6 +38,8 @@ export interface AppState {
   likes: QuoteLikes;
   /** What the focus-music player reports; null while it is not running. */
   music: PlayerStatus | null;
+  /** The Mac calendar: permission, calendars, upcoming events. */
+  calendar: CalendarView;
 }
 
 export const initialSnapshot: EngineSnapshot = {
@@ -55,7 +58,7 @@ export function createAppStore(): StoreApi<AppState> {
   return createStore<AppState>(() => ({
     ready: false,
     platform: 'browser',
-    features: { desktopShell: true, focusControl: true, obsidian: true, backgroundAlerts: false, mobileLayout: false },
+    features: { desktopShell: true, focusControl: true, obsidian: true, backgroundAlerts: false, mobileLayout: false, calendar: true },
     profile: null,
     hasToken: false,
     settings: DEFAULT_SETTINGS,
@@ -69,6 +72,7 @@ export function createAppStore(): StoreApi<AppState> {
     quote: { id: null },
     likes: {},
     music: null,
+    calendar: EMPTY_CALENDAR_VIEW,
   }));
 }
 

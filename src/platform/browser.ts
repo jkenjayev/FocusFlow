@@ -41,7 +41,7 @@ export function createBrowserPlatform(): Platform {
   const noop = async () => undefined;
   return {
     name: 'browser',
-    features: { desktopShell: true, focusControl: true, obsidian: true, backgroundAlerts: false, mobileLayout: false },
+    features: { desktopShell: true, focusControl: true, obsidian: true, backgroundAlerts: false, mobileLayout: false, calendar: false },
     kv: new LocalStorageKv(),
     http: new BrowserHttp(),
     sound: new WebAudioSound(),
@@ -67,6 +67,7 @@ export function createBrowserPlatform(): Platform {
       bgSoundsDisable: noop,
     },
     player: { start: noop, pause: noop, setVolume: noop, stop: noop },
+    calendar: { status: async () => 'unavailable', requestAccess: async () => false, calendars: async () => [], upcoming: async () => [], logSession: async () => '' },
     overlay: { show: noop, hide: noop },
     tray: { setTitle: noop, setClickMode: noop },
     island: { configure: async () => 'browser', update: noop },

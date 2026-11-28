@@ -10,7 +10,7 @@ const base: IslandState = {
   kind: 'focus', status: 'running', endsAt: NOW + 754_000, remainingMs: 0, plannedSeconds: 1500, theme: 'aurora',
   locked: false, sessionsToday: 3, goal: 8, skippedToday: 0, cycleDone: 1, cycleLength: 4,
   focusMinutesToday: 75, breaksTakenToday: 2, streakDays: 3,
-  cycleGoal: '', blockGoal: '', quoteId: null, quoteLiked: false,
+  cycleGoal: '', blockGoal: '', quoteId: null, quoteLiked: false, nextEvent: null, calendarWarnMinutes: 10,
 };
 const view = (over: Partial<IslandState> = {}, expanded = false, onAction = vi.fn()) =>
   render(<IslandView state={{ ...base, ...over }} now={NOW} shape="notch" expanded={expanded} onAction={onAction} />);

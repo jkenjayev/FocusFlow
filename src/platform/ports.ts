@@ -31,6 +31,18 @@ export interface PlayerPort {
   stop(): Promise<void>;
 }
 
+/** The Mac's calendar store: iCloud, Google, Exchange... whatever accounts the Mac already has. */
+export interface CalendarPort {
+  status(): Promise<import('../core/calendar').CalendarAccess>;
+  /** Shows the system permission prompt (once). true = allowed. */
+  requestAccess(): Promise<boolean>;
+  calendars(): Promise<import('../core/calendar').CalendarInfo[]>;
+  /** Events that overlap [fromMs, toMs]; `calendarIds` empty = every calendar. */
+  upcoming(fromMs: number, toMs: number, calendarIds: string[]): Promise<import('../core/calendar').CalendarEvent[]>;
+  /** Writes one finished focus block. Logging the same `uid` twice creates one event. Returns the event id. */
+  logSession(req: { calendarId: string; uid: string; title: string; startsAt: number; endsAt: number }): Promise<string>;
+}
+
 export interface OverlayRequest {
   /** A break, or "quote": the full-screen quote shown right after a break. */
   kind: Exclude<PhaseKind, 'focus'> | 'quote';
@@ -130,6 +142,8 @@ export interface PlatformFeatures {
   backgroundAlerts: boolean;
   /** Phone-sized layout with a bottom tab bar. */
   mobileLayout: boolean;
+  /** The Mac's calendars can be read and written. */
+  calendar: boolean;
 }
 
 export interface Platform {
@@ -137,6 +151,7 @@ export interface Platform {
   readonly features: PlatformFeatures;
   focus: FocusPort;
   player: PlayerPort;
+  calendar: CalendarPort;
   overlay: OverlayPort;
   tray: TrayPort;
   island: IslandPort;

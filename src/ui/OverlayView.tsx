@@ -50,6 +50,15 @@ export function parseOverlayParams(search: string): OverlayParams | null {
   };
 }
 
+/**
+ * Whether the app should take the overlay down by itself. A break closes only as a safety net
+ * (the main window is gone). The quote screen NEVER closes on its own: it waits for the user.
+ */
+export function overlayShouldAutoClose(params: Pick<OverlayParams, 'kind' | 'endsAt'>, now: number): boolean {
+  if (params.kind === 'quote') return false;
+  return now > params.endsAt + 15_000;
+}
+
 export function tipFor(endsAt: number): string {
   return BREAK_TIPS[Math.floor(endsAt / 60_000) % BREAK_TIPS.length] as string;
 }
@@ -107,7 +116,7 @@ function QuoteScreen({ params, onLike, onStart, onClose }: Pick<OverlayViewProps
           <button className={`btn like${liked ? ' on' : ''}`} aria-pressed={liked} aria-label={liked ? 'Remove from liked quotes' : 'Like this quote'} onClick={() => { setLiked(!liked); onLike?.(); }}>
             <IconHeart width={18} height={18} fill={liked ? 'currentColor' : 'none'} /> {liked ? 'Liked' : 'Like'}
           </button>
-          <button className="btn" onClick={onStart}>Start focusing</button>
+          <button className="btn primary" autoFocus onClick={onStart}>Start focus</button>
           <button className="btn" aria-label="Close" onClick={onClose}>Close</button>
         </div>
       </div>

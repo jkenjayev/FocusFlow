@@ -3,6 +3,7 @@ import { MemoryKv } from '../storage/kv';
 import type { Platform, PlatformFeatures } from '../platform/ports';
 import type { IslandState } from '../core/island';
 import { MemoryVault } from '../sync/vault';
+import type { CalendarAccess, CalendarEvent, CalendarInfo } from '../core/calendar';
 
 export interface FakeEnv {
   platform: Platform;
@@ -29,10 +30,20 @@ export interface FakeEnv {
   trayHandlers: Array<(id: string) => void>;
   skipHandlers: Array<() => void>;
   playerHandlers: Array<(s: import('../platform/ports').PlayerStatus) => void>;
+  /** The fake Mac calendar store. `logged` holds one entry per distinct session uid (like the real marker check). */
+  cal: {
+    access: CalendarAccess;
+    /** What the permission prompt answers. */
+    grant: boolean;
+    calendars: CalendarInfo[];
+    events: CalendarEvent[];
+    logged: Array<{ calendarId: string; uid: string; title: string; startsAt: number; endsAt: number }>;
+    queries: Array<{ from: number; to: number; ids: string[] }>;
+  };
 }
 
 /** A complete in-memory Platform: records every OS call so tests can assert on them. */
-export const PHONE_FEATURES: PlatformFeatures = { desktopShell: false, focusControl: false, obsidian: false, backgroundAlerts: true, mobileLayout: true };
+export const PHONE_FEATURES: PlatformFeatures = { desktopShell: false, focusControl: false, obsidian: false, backgroundAlerts: true, mobileLayout: true, calendar: false };
 
 export function fakePlatform(features?: PlatformFeatures): FakeEnv {
   const calls: string[] = [];
@@ -57,6 +68,19 @@ export function fakePlatform(features?: PlatformFeatures): FakeEnv {
   const skipHandlers: Array<() => void> = [];
   const playerHandlers: Array<(s: import('../platform/ports').PlayerStatus) => void> = [];
 
+  const cal: FakeEnv['cal'] = {
+    access: 'notDetermined',
+    grant: true,
+    calendars: [
+      { id: 'cal-icloud', title: 'Home', account: 'iCloud', writable: true },
+      { id: 'cal-google', title: 'Work', account: 'Google', writable: true },
+      { id: 'cal-holidays', title: 'Holidays', account: 'Subscribed', writable: false },
+    ],
+    events: [],
+    logged: [],
+    queries: [],
+  };
+
   const rec = (name: string, value?: unknown) => async () => {
     calls.push(name);
     if (failing.has(name)) throw new Error(`${name} failed`);
@@ -65,7 +89,7 @@ export function fakePlatform(features?: PlatformFeatures): FakeEnv {
 
   const platform: Platform = {
     name: features?.mobileLayout ? 'android' : 'browser',
-    features: features ?? { desktopShell: true, focusControl: true, obsidian: true, backgroundAlerts: false, mobileLayout: false },
+    features: features ?? { desktopShell: true, focusControl: true, obsidian: true, backgroundAlerts: false, mobileLayout: false, calendar: true },
     kv,
     http: notion,
     sound: {
@@ -112,6 +136,35 @@ export function fakePlatform(features?: PlatformFeatures): FakeEnv {
       setVolume: async (v) => void calls.push(`player:volume(${v})`),
       stop: rec('player:stop'),
     },
+    calendar: {
+      status: async () => {
+        calls.push('calendar:status');
+        if (failing.has('calendar:status')) throw new Error('status failed');
+        return cal.access;
+      },
+      requestAccess: async () => {
+        calls.push('calendar:request');
+        if (failing.has('calendar:request')) throw new Error('prompt failed');
+        cal.access = cal.grant ? 'granted' : 'denied';
+        return cal.grant;
+      },
+      calendars: async () => {
+        calls.push('calendar:list');
+        return cal.calendars;
+      },
+      upcoming: async (from, to, ids) => {
+        calls.push('calendar:upcoming');
+        if (failing.has('calendar:upcoming')) throw new Error('events failed');
+        cal.queries.push({ from, to, ids });
+        return cal.events.filter((e) => e.endsAt > from && e.startsAt < to && (ids.length === 0 || ids.includes(e.calendarId)));
+      },
+      logSession: async (r) => {
+        calls.push(`calendar:log(${r.uid})`);
+        if (failing.has('calendar:log')) throw new Error('save failed');
+        if (!cal.logged.some((x) => x.uid === r.uid)) cal.logged.push(r);
+        return `event-${r.uid}`;
+      },
+    },
     overlay: {
       show: async (r) => {
         overlays.push({ kind: r.kind, allowSkip: r.allowSkip, theme: r.theme, quoteId: r.quoteId, blockGoal: r.blockGoal, cycleGoal: r.cycleGoal, liked: r.liked });
@@ -153,5 +206,5 @@ export function fakePlatform(features?: PlatformFeatures): FakeEnv {
     },
     openNotion: async (id) => void calls.push(`open:${id}`),
   };
-  return { platform, calls, kv, notion, secret, failing, chimes, notifications, scheduled, notices, cancels, overlays, clickModes, dock, vault, picked, islandModes, islandStates, tray, trayHandlers, skipHandlers, playerHandlers };
+  return { platform, calls, kv, notion, secret, failing, chimes, notifications, scheduled, notices, cancels, overlays, clickModes, dock, vault, picked, islandModes, islandStates, tray, trayHandlers, skipHandlers, playerHandlers, cal };
 }

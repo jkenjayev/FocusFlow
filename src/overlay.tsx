@@ -2,7 +2,7 @@ import { StrictMode, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { invoke } from '@tauri-apps/api/core';
 import { formatClock } from './core/format';
-import { OverlayView, parseOverlayParams } from './ui/OverlayView';
+import { OverlayView, overlayShouldAutoClose, parseOverlayParams } from './ui/OverlayView';
 import './styles.css';
 
 function Overlay() {
@@ -20,14 +20,10 @@ function Overlay() {
   const like = () => params?.quoteId && void invoke('overlay_quote_like', { id: params.quoteId }).catch(() => undefined);
   const start = () => void invoke('overlay_quote_start').catch(() => undefined);
 
-  // The quote screen closes itself when its time is up.
+  // Safety net for break screens only: never leave a full-screen window behind if the main window
+  // is gone. The quote screen stays until the user starts focusing or closes it.
   useEffect(() => {
-    if (params?.kind === 'quote' && now >= params.endsAt) void invoke('overlay_hide').catch(() => undefined);
-  }, [now, params]);
-
-  // Safety net: never leave a full-screen window behind if the main window is gone.
-  useEffect(() => {
-    if (params && now > params.endsAt + 15_000) void invoke('overlay_hide').catch(() => undefined);
+    if (params && overlayShouldAutoClose(params, now)) void invoke('overlay_hide').catch(() => undefined);
   }, [now, params]);
 
   // Palette of the main app.

@@ -20,6 +20,8 @@ export interface FocusPort {
 export interface PlayerStatus {
   state: 'loading' | 'playing' | 'paused' | 'error';
   message?: string;
+  /** The video's title (cleaned by the app, at most 100 characters). */
+  title?: string;
 }
 
 export interface PlayerPort {

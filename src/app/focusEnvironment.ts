@@ -37,6 +37,14 @@ export class FocusEnvironment {
     return this.active;
   }
 
+  /**
+   * The user stopped the music themselves (the player is closed). Do not try to pause it when this
+   * focus block ends; the next block starts it again.
+   */
+  forgetMusic(): void {
+    this.musicOn = false;
+  }
+
   async enter(f: FocusFeatures): Promise<string[]> {
     if (this.active) return [];
     this.active = true;

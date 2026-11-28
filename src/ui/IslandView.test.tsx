@@ -10,7 +10,7 @@ const base: IslandState = {
   kind: 'focus', status: 'running', endsAt: NOW + 754_000, remainingMs: 0, plannedSeconds: 1500, theme: 'aurora',
   locked: false, sessionsToday: 3, goal: 8, skippedToday: 0, cycleDone: 1, cycleLength: 4,
   focusMinutesToday: 75, breaksTakenToday: 2, streakDays: 3,
-  cycleGoal: '', blockGoal: '', quoteId: null, quoteLiked: false, nextEvent: null, calendarWarnMinutes: 10,
+  cycleGoal: '', blockGoal: '', quoteId: null, quoteLiked: false, nextEvent: null, calendarWarnMinutes: 10, music: null,
 };
 const view = (over: Partial<IslandState> = {}, expanded = false, onAction = vi.fn()) =>
   render(<IslandView state={{ ...base, ...over }} now={NOW} shape="notch" expanded={expanded} onAction={onAction} />);
@@ -68,5 +68,39 @@ describe('IslandView', () => {
   it('shows Resume when paused and a pause marker', () => {
     view({ status: 'paused', endsAt: null, remainingMs: 60_000 }, true);
     expect(screen.getByRole('button', { name: 'Resume' })).toBeTruthy();
+  });
+});
+
+describe('IslandView music', () => {
+  const props = { now: NOW, shape: 'notch' as const };
+
+  it('swaps the status dot for dancing bars while music plays', () => {
+    render(<IslandView state={{ ...base, music: { state: 'playing', title: 'Rain' } }} {...props} expanded={false} onAction={() => undefined} />);
+    expect(document.querySelector('.bar .eq')?.getAttribute('data-active')).toBe('true');
+    expect(document.querySelector('.bar .pulse')).toBeNull();
+  });
+
+  it('keeps the dot when there is no music or it is paused', () => {
+    render(<IslandView state={{ ...base, music: { state: 'paused', title: 'Rain' } }} {...props} expanded={false} onAction={() => undefined} />);
+    expect(document.querySelector('.bar .pulse')).not.toBeNull();
+    expect(document.querySelector('.bar .eq')).toBeNull();
+  });
+
+  it('the open island shows the track and a pause/resume button', () => {
+    const onAction = vi.fn();
+    const { rerender } = render(<IslandView state={{ ...base, music: { state: 'playing', title: 'Lofi radio' } }} {...props} expanded onAction={onAction} />);
+    expect(screen.getByText('Lofi radio')).toBeTruthy();
+    expect(screen.getByText('Now playing')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Pause music' }));
+    expect(onAction).toHaveBeenCalledWith('music');
+    rerender(<IslandView state={{ ...base, music: { state: 'paused', title: 'Lofi radio' } }} {...props} expanded onAction={onAction} />);
+    expect(screen.getByText('Paused')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Resume music' }));
+    expect(onAction).toHaveBeenLastCalledWith('music');
+  });
+
+  it('shows no music row without music', () => {
+    render(<IslandView state={base} {...props} expanded onAction={() => undefined} />);
+    expect(screen.queryByRole('button', { name: /music/i })).toBeNull();
   });
 });

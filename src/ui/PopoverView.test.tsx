@@ -9,7 +9,7 @@ const NOW = 1_000_000;
 const base: IslandState = {
   kind: 'focus', status: 'running', endsAt: NOW + 25_000, remainingMs: 0, plannedSeconds: 1500, theme: 'aurora', locked: false,
   sessionsToday: 3, goal: 8, skippedToday: 0, cycleDone: 2, cycleLength: 4, focusMinutesToday: 100, breaksTakenToday: 3, streakDays: 4,
-  cycleGoal: '', blockGoal: '', quoteId: null, quoteLiked: false, nextEvent: null, calendarWarnMinutes: 10,
+  cycleGoal: '', blockGoal: '', quoteId: null, quoteLiked: false, nextEvent: null, calendarWarnMinutes: 10, music: null,
 };
 const view = (over: Partial<IslandState> = {}, onAction = vi.fn()) => {
   render(<PopoverView state={{ ...base, ...over }} now={NOW} onAction={onAction} />);
@@ -220,5 +220,41 @@ describe('PopoverView calendar line', () => {
   it('never warns ahead when the warning is off', () => {
     view({ calendarWarnMinutes: 0, nextEvent: ev('Standup', 3) });
     expect(screen.getByRole('status').className).not.toContain('soon');
+  });
+});
+
+describe('PopoverView now playing', () => {
+  it('shows nothing without music', () => {
+    view();
+    expect(screen.queryByRole('button', { name: /music/i })).toBeNull();
+  });
+
+  it('shows the title with animated bars and a pause button while playing', () => {
+    const onAction = view({ music: { state: 'playing', title: 'Lofi Hip Hop Radio' } });
+    expect(screen.getByText('Now playing')).toBeTruthy();
+    expect(screen.getByText('Lofi Hip Hop Radio')).toBeTruthy();
+    expect(document.querySelector('.eq')?.getAttribute('data-active')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Pause music' }));
+    expect(onAction).toHaveBeenCalledWith('music');
+  });
+
+  it('offers resume when paused, with calm bars', () => {
+    const onAction = view({ music: { state: 'paused', title: 'Rain' } });
+    expect(screen.getByText('Paused')).toBeTruthy();
+    expect(document.querySelector('.eq')?.getAttribute('data-active')).toBe('false');
+    fireEvent.click(screen.getByRole('button', { name: 'Resume music' }));
+    expect(onAction).toHaveBeenCalledWith('music');
+  });
+
+  it('says loading, and falls back to a generic name without a title', () => {
+    view({ music: { state: 'loading', title: '' } });
+    expect(screen.getByText('Loading…')).toBeTruthy();
+    expect(screen.getByText('YouTube')).toBeTruthy();
+  });
+
+  it('renders a hostile title as plain text', () => {
+    view({ music: { state: 'playing', title: '<img src=x onerror=alert(1)>' } });
+    expect(screen.getByText('<img src=x onerror=alert(1)>')).toBeTruthy();
+    expect(document.querySelector('.pop-music img')).toBeNull();
   });
 });

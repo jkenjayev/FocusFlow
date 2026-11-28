@@ -4,10 +4,11 @@ import type { IslandState } from '../core/island';
 import { PHASE_LABEL } from '../core/types';
 import { authorOf, quoteById } from '../core/quotes';
 import { untilLabel, upcomingNote } from '../core/calendar';
+import { Equalizer, musicLabel } from './Equalizer';
 import { islandSeconds } from './IslandView';
 import { IconAlert, IconCalendar, IconChart, IconHeart, IconFlame, IconLock, IconPause, IconPlay, IconReset } from './Icons';
 
-export type PopoverAction = 'toggle' | 'skip' | 'open' | 'settings' | 'dashboard' | 'redo' | 'close' | 'like' | 'quit';
+export type PopoverAction = 'toggle' | 'skip' | 'open' | 'settings' | 'dashboard' | 'redo' | 'close' | 'like' | 'music' | 'quit';
 
 export interface PopoverViewProps {
   state: IslandState;
@@ -85,6 +86,23 @@ export function PopoverView({ state, now, onAction }: PopoverViewProps) {
         <button className="pop-play" aria-label={running ? 'Pause' : state.status === 'paused' ? 'Resume' : 'Start'} onClick={() => act('toggle')}>
           {running ? <IconPause width={22} height={22} /> : <IconPlay width={22} height={22} />}
         </button>
+      )}
+
+      {state.music && (
+        <div className={`pop-music${state.music.state === 'playing' ? ' on' : ''}`}>
+          <Equalizer active={state.music.state === 'playing'} />
+          <span className="pop-music-text">
+            <small>{musicLabel(state.music.state)}</small>
+            <b title={state.music.title || undefined}>{state.music.title || 'YouTube'}</b>
+          </span>
+          <button
+            className="pop-music-btn"
+            aria-label={state.music.state === 'paused' ? 'Resume music' : 'Pause music'}
+            onClick={() => act('music')}
+          >
+            {state.music.state === 'paused' ? <IconPlay width={16} height={16} /> : <IconPause width={16} height={16} />}
+          </button>
+        </div>
       )}
 
       {next && (

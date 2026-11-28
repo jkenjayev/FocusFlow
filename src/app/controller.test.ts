@@ -1128,7 +1128,7 @@ describe('focus music and Background Sounds', () => {
     await c.testMusic();
     expect(env.calls).toContain('player:start(dQw4w9WgXcQ|@40)');
     expect(store.getState().music).toEqual({ state: 'loading' });
-    await c.stopMusicTest();
+    await c.stopMusic();
     expect(env.calls).toContain('player:stop');
     expect(store.getState().music).toBeNull();
   });
@@ -1152,13 +1152,78 @@ describe('focus music and Background Sounds', () => {
     expect(store.getState().music).toBeNull();
   });
 
-  it('closing the preview never cuts the music of a running focus block', async () => {
+  it('Stop really stops the music, also in the middle of a focus block', async () => {
     await c.createProfile('Me');
     await c.updateSettings({ focusMusicEnabled: true, focusMusicUrl: LINK });
     c.start();
     await c.idle();
-    await c.stopMusicTest();
+    env.playerHandlers.forEach((h) => h({ state: 'playing', title: 'Rain' }));
+    await c.stopMusic();
+    expect(env.calls).toContain('player:stop');
+    expect(store.getState().music).toBeNull();
+  });
+
+  it('after Stop the block ends quietly (nothing to pause) and the next block plays again', async () => {
+    await c.createProfile('Me');
+    await c.updateSettings({ focusMusicEnabled: true, focusMusicUrl: LINK });
+    c.start();
+    await c.idle();
+    await c.stopMusic();
+    env.calls.length = 0;
+    clock.advance(25 * MIN);
+    c.tick();
+    await c.idle();
+    expect(env.calls).not.toContain('player:pause');
+    expect(store.getState().warnings.join(' ')).not.toContain('Focus music');
+    clock.advance(5 * MIN);
+    c.tick(); // the break ends, focus can start again
+    c.start();
+    await c.idle();
+    expect(env.calls.some((x) => x.startsWith('player:start(dQw4w9WgXcQ'))).toBe(true);
+  });
+
+  it('pause and resume from the popover or island keep the track and the volume', async () => {
+    await c.createProfile('Me');
+    await c.updateSettings({ focusMusicEnabled: true, focusMusicUrl: LINK, focusMusicVolume: 55 });
+    env.playerHandlers.forEach((h) => h({ state: 'playing', title: 'Lofi radio' }));
+    env.trayHandlers.forEach((h) => h('music'));
+    await c.idle();
+    expect(env.calls).toContain('player:pause');
+    expect(store.getState().music).toEqual({ state: 'paused', title: 'Lofi radio' });
+    expect(env.islandStates.at(-1)?.music).toEqual({ state: 'paused', title: 'Lofi radio' });
+    env.trayHandlers.forEach((h) => h('music'));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(env.calls).toContain('player:start(dQw4w9WgXcQ|@55)');
+    expect(store.getState().music).toEqual({ state: 'loading', title: 'Lofi radio' });
     expect(env.calls).not.toContain('player:stop');
+  });
+
+  it('the music button does nothing without a loaded player, and never resumes an errored one', async () => {
+    await c.createProfile('Me');
+    await c.updateSettings({ focusMusicEnabled: true, focusMusicUrl: LINK });
+    await c.toggleMusic();
+    expect(env.calls).not.toContain('player:pause');
+    env.playerHandlers.forEach((h) => h({ state: 'error', message: 'blocked' }));
+    await c.toggleMusic();
+    expect(env.calls.some((x) => x.startsWith('player:start'))).toBe(false);
+  });
+
+  it('the island and popover get the playing title, and nothing for an error or no music', async () => {
+    await c.createProfile('Me');
+    expect(env.islandStates.at(-1)?.music).toBeNull();
+    env.playerHandlers.forEach((h) => h({ state: 'playing', title: 'Rain sounds' }));
+    expect(env.islandStates.at(-1)?.music).toEqual({ state: 'playing', title: 'Rain sounds' });
+    env.playerHandlers.forEach((h) => h({ state: 'error', message: 'blocked' }));
+    expect(env.islandStates.at(-1)?.music).toBeNull();
+  });
+
+  it('a failing resume shows the error instead of pretending to play', async () => {
+    await c.createProfile('Me');
+    await c.updateSettings({ focusMusicEnabled: true, focusMusicUrl: LINK });
+    env.playerHandlers.forEach((h) => h({ state: 'paused', title: 'Rain' }));
+    env.failing.add('player');
+    await c.toggleMusic();
+    expect(store.getState().music).toMatchObject({ state: 'error', message: 'player failed' });
   });
 });
 

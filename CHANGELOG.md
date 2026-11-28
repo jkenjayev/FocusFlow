@@ -2,12 +2,14 @@
 
 ## [0.1.0] - 2026-11-27
 ### Fixed
+- Stop in Settings now really stops the focus music, also during a focus block; and a pause stays paused even if YouTube reloads the page.
 - Each page of the main window keeps its own scroll position; scrolling Settings no longer scrolls Dashboard, History and the others.
 - The calendar permission prompt (and the Apple Events prompt for pausing Music/Spotify and hiding apps) never appeared because the signed app lacked the entitlements macOS requires; they are now declared.
 - The full-screen quote after a break no longer disappears after a few seconds: it waits for **Start focus** (or Close).
 - The menu-bar popover resizes to its content, so the quote card and day summary are never cut off.
 
 ### Added
+- "Now playing" for focus music: the video title, animated equalizer and a pause/resume button in the menu-bar popover and in the notch island.
 - Calendar sync (macOS): next meeting in the popover with a warning when a focus block would run into it, and finished focus blocks written to a calendar you choose. Works with Mac Calendar, iCloud, Google and Exchange through the Mac's own accounts (no sign-in, no tokens).
 - GitHub release packaging: checksum-verified one-line Mac installer (`scripts/install.sh`, 12 offline tests) and a release assembler; fixed asset names so `releases/latest/download` always works.
 - Focus music: a YouTube video or playlist plays during focus blocks (pauses for breaks, resumes next block), with volume and a "Try it now" check. macOS only.

@@ -13,6 +13,8 @@ pub const LABEL: &str = "island";
 /// Logical points: wide enough for the notch (about 190 pt) plus a readable wing on each side.
 pub const COLLAPSED: (f64, f64) = (340.0, 38.0);
 pub const EXPANDED: (f64, f64) = (440.0, 188.0);
+/// Taller when a "now playing" row is shown.
+pub const EXPANDED_MUSIC: (f64, f64) = (440.0, 238.0);
 /// Notch Macs have a menu bar of 32 pt or more; other Macs use about 24 pt.
 const NOTCH_MENU_BAR_PT: f64 = 30.0;
 const MAX_STATE_BYTES: usize = 4000;
@@ -85,9 +87,17 @@ pub fn is_paused(state_json: &str) -> bool {
         .unwrap_or(false)
 }
 
+/// True when the last summary says focus music is loaded (the island then needs room for its row).
+pub fn has_music(state_json: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(state_json)
+        .ok()
+        .and_then(|v| v.get("music").map(|m| m.is_object()))
+        .unwrap_or(false)
+}
+
 /// Only these ids may be sent from the island to the timer.
 pub fn valid_action(id: &str) -> bool {
-    matches!(id, "toggle" | "skip")
+    matches!(id, "toggle" | "skip" | "music")
 }
 
 pub fn valid_state(json: &str) -> bool {
@@ -130,8 +140,12 @@ fn find_target(app: &AppHandle, mode: Mode) -> Option<Target> {
     if mode == Mode::Always { best_float } else { None }
 }
 
-fn place(win: &tauri::WebviewWindow, t: &Target, expanded: bool) {
-    let size = if expanded { EXPANDED } else { COLLAPSED };
+fn place(win: &tauri::WebviewWindow, t: &Target, expanded: bool, music: bool) {
+    let size = match (expanded, music) {
+        (false, _) => COLLAPSED,
+        (true, false) => EXPANDED,
+        (true, true) => EXPANDED_MUSIC,
+    };
     let g = geometry(t.x, t.y, t.w, t.scale, size, t.shape, t.menu_bar_px);
     let _ = win.set_size(PhysicalSize::new(g.w, g.h));
     let _ = win.set_position(PhysicalPosition::new(g.x, g.y));
@@ -188,7 +202,8 @@ pub fn configure(app: &AppHandle, mode: Mode) -> Result<&'static str, String> {
             w
         }
     };
-    place(&win, &target, expanded);
+    let music = state.last_state.lock().ok().and_then(|g| g.as_deref().map(has_music)).unwrap_or(false);
+    place(&win, &target, expanded, music);
     let _ = win.show();
     *state.shape.lock().map_err(|e| e.to_string())? = Some(target.shape);
 
@@ -247,6 +262,21 @@ pub fn action(app: &AppHandle, id: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_music_row_needs_a_taller_island() {
+        assert!(has_music(r#"{"music":{"state":"playing","title":"Rain"}}"#));
+        assert!(!has_music(r#"{"music":null}"#));
+        assert!(!has_music(r#"{"status":"idle"}"#));
+        assert!(!has_music("not json"));
+        assert!(EXPANDED_MUSIC.1 > EXPANDED.1 && EXPANDED_MUSIC.0 == EXPANDED.0);
+    }
+
+    #[test]
+    fn music_is_an_allowed_island_action() {
+        assert!(valid_action("music") && valid_action("toggle") && valid_action("skip"));
+        assert!(!valid_action("quit") && !valid_action("music;x"));
+    }
 
     #[test]
     fn parses_only_known_modes() {

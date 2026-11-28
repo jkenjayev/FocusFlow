@@ -54,6 +54,7 @@ export class AppController {
   private readonly calendar: CalendarSync;
   private readonly scheduler: SyncScheduler;
   private readonly orchestrator: Orchestrator;
+  private readonly focusEnv: FocusEnvironment;
   private ticker: ReturnType<typeof setInterval> | null = null;
   private lastTick = '';
   private lastIsland = '';
@@ -109,9 +110,10 @@ export class AppController {
       }),
     });
 
+    this.focusEnv = new FocusEnvironment(platform.focus, undefined, platform.player);
     this.orchestrator = new Orchestrator({
       engine: this.engine,
-      focusEnv: new FocusEnvironment(platform.focus, undefined, platform.player),
+      focusEnv: this.focusEnv,
       overlay: platform.overlay,
       notifier: platform.notifier,
       sound: platform.sound,
@@ -183,12 +185,16 @@ export class AppController {
         if (id === 'redo') this.redoCycle();
         if (id === 'start') this.start();
         if (id === 'like') this.toggleLike();
+        if (id === 'music') void this.toggleMusic();
         if (id.startsWith('like:')) this.toggleLike(id.slice(5));
       }),
       await this.platform.events.onOverlaySkip(() => this.skip()),
       // Rust heartbeat: the webview may throttle its own timers while the window is hidden.
       await this.platform.events.onHeartbeat(() => this.tick()),
-      await this.platform.events.onPlayerStatus((status) => this.store.setState({ music: status })),
+      await this.platform.events.onPlayerStatus((status) => {
+        this.store.setState({ music: status });
+        this.pushIsland();
+      }),
     );
     if (typeof window !== 'undefined') {
       const online = () => this.scheduler.onOnline();
@@ -433,11 +439,39 @@ export class AppController {
     }
   }
 
-  /** Stops the preview. A running focus block keeps its music. */
-  async stopMusicTest(): Promise<void> {
-    if (this.focusRunning && this.device.settings.focusMusicEnabled) return;
+  /** Pause or resume the music from the popover, the island or Settings. Keeps the track. */
+  async toggleMusic(): Promise<void> {
+    const m = this.store.getState().music;
+    if (!m) return;
+    if (m.state === 'playing' || m.state === 'loading') {
+      this.store.setState({ music: { ...m, state: 'paused' } });
+      this.pushIsland();
+      await this.platform.player.pause().catch(() => undefined);
+      return;
+    }
+    if (m.state !== 'paused') return;
+    const d = this.device.settings;
+    const src = parseYouTubeLink(d.focusMusicUrl);
+    if (!src) return;
+    this.store.setState({ music: { ...m, state: 'loading' } });
+    this.pushIsland();
+    try {
+      await this.platform.player.start(src, d.focusMusicVolume);
+    } catch (e) {
+      this.store.setState({ music: { state: 'error', message: e instanceof Error ? e.message : String(e) } });
+      this.pushIsland();
+    }
+  }
+
+  /**
+   * Stops the music completely, at any time, also during a focus block. It stays off until the next
+   * focus block starts it again (or you press play in a preview).
+   */
+  async stopMusic(): Promise<void> {
+    this.focusEnv.forgetMusic();
     await this.platform.player.stop().catch(() => undefined);
     this.store.setState({ music: null });
+    this.pushIsland();
   }
 
   // ---- island ------------------------------------------------------------
@@ -460,6 +494,7 @@ export class AppController {
       this.engine.getSnapshot(), s.settings, s.records, now,
       { id: qid, liked: isLiked(s.likes, qid) },
       next ? { title: next.title, startsAt: next.startsAt, endsAt: next.endsAt } : null,
+      s.music && s.music.state !== 'error' ? { state: s.music.state, title: s.music.title ?? '' } : null,
     );
     const key = JSON.stringify(state);
     if (key === this.lastIsland) return;

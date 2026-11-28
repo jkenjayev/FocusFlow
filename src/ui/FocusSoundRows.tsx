@@ -70,7 +70,7 @@ function FocusMusicRows() {
           </div>
           <div className="row">
             {testing ? (
-              <button className="btn sm" onClick={() => void c.stopMusicTest()}>Stop</button>
+              <button className="btn sm" onClick={() => void c.stopMusic()}>Stop</button>
             ) : (
               <button className="btn sm" disabled={!valid || link.trim() === ''} onClick={() => { commit(); void c.testMusic(); }}>Try it now</button>
             )}

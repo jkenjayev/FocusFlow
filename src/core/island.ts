@@ -29,6 +29,8 @@ export interface IslandState {
   /** The next calendar event (Mac Calendar), or null: off, none, or nothing left today. */
   nextEvent: { title: string; startsAt: number; endsAt: number } | null;
   calendarWarnMinutes: number;
+  /** Focus music that is loaded (playing, paused or loading), or null. */
+  music: { state: 'loading' | 'playing' | 'paused'; title: string } | null;
 }
 
 export function buildIslandState(
@@ -38,6 +40,7 @@ export function buildIslandState(
   now: number,
   quote: { id: string | null; liked: boolean } = { id: null, liked: false },
   nextEvent: IslandState['nextEvent'] = null,
+  music: IslandState['music'] = null,
 ): IslandState {
   const dash = computeDashboard(records, now, settings.dailyGoalSessions, 1);
   const today = dash.today;
@@ -64,5 +67,6 @@ export function buildIslandState(
     quoteLiked: quote.liked,
     nextEvent,
     calendarWarnMinutes: settings.calendarWarnMinutes,
+    music,
   };
 }

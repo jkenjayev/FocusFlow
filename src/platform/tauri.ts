@@ -121,7 +121,7 @@ export function createTauriPlatform(): Platform {
       onTrayAction: (handler) => listen<string>('tray-action', (e) => handler(e.payload)),
       onOverlaySkip: (handler) => listen('overlay-skip', () => handler()),
       onHeartbeat: (handler) => listen('heartbeat', () => handler()),
-      onPlayerStatus: (handler) => listen<{ state: 'loading' | 'playing' | 'paused' | 'error'; message?: string }>('player-status', (e) => handler(e.payload)),
+      onPlayerStatus: (handler) => listen<{ state: 'loading' | 'playing' | 'paused' | 'error'; message?: string; title?: string }>('player-status', (e) => handler(e.payload)),
     },
     openNotion: (pageId) => invoke('open_notion_page', { pageId }),
   };

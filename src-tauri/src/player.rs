@@ -11,6 +11,7 @@
 //! * The window is created once per track. Pausing keeps it (and the position) for the next
 //!   focus block; stopping closes it.
 
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
@@ -25,8 +26,12 @@ const PAGE_SCRIPT: &str = r#"
   if (window.top !== window || window.__ff) return;
   window.__ff = { paused: false, volume: 40 };
   var ticks = 0, clicks = 0;
+  function title() {
+    var t = (document.title || '').replace(/^\(\d+\)\s*/, '').replace(/\s*-\s*YouTube\s*$/, '');
+    return t.slice(0, 160);
+  }
   function report(s) {
-    var want = '#ff-' + s;
+    var want = '#ff-' + s + '&t=' + encodeURIComponent(title());
     if (location.hash !== want) {
       try { history.replaceState(history.state, '', location.pathname + location.search + want); } catch (e) {}
     }
@@ -63,15 +68,49 @@ pub struct Status {
     pub state: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
+    /// The video's title, as YouTube shows it (cleaned, at most 100 characters).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
 }
 
 impl Status {
     fn of(state: &'static str) -> Self {
-        Self { state, message: None }
+        Self { state, message: None, title: None }
     }
     fn error(msg: &str) -> Self {
-        Self { state: "error", message: Some(msg.to_string()) }
+        Self { state: "error", message: Some(msg.to_string()), title: None }
     }
+    fn titled(state: &'static str, title: Option<String>) -> Self {
+        Self { state, message: None, title }
+    }
+}
+
+const MAX_TITLE_CHARS: usize = 100;
+
+fn percent_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' && i + 2 < b.len() && b[i + 1].is_ascii_hexdigit() && b[i + 2].is_ascii_hexdigit() {
+            let hex = std::str::from_utf8(&b[i + 1..i + 3]).unwrap_or("00");
+            out.push(u8::from_str_radix(hex, 16).unwrap_or(b'?'));
+            i += 3;
+        } else {
+            out.push(b[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// The title comes from a web page, so it is treated as untrusted text: decoded, flattened to one
+/// line without control characters, and cut to a fixed length. It is only ever shown as text.
+pub fn clean_title(raw: &str) -> Option<String> {
+    let flat: String = percent_decode(raw).chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+    let one_line = flat.split_whitespace().collect::<Vec<_>>().join(" ");
+    let cut: String = one_line.chars().take(MAX_TITLE_CHARS).collect();
+    if cut.is_empty() { None } else { Some(cut) }
 }
 
 fn is_id(s: &str, min: usize, max: usize) -> bool {
@@ -129,11 +168,18 @@ pub fn status_from_url(url: &Url) -> Status {
     if url.host_str().map(|h| h.starts_with("consent.")).unwrap_or(false) {
         return Status::error("YouTube is asking for cookie consent; open it once in a browser, or use another link");
     }
-    match url.fragment() {
-        Some("ff-playing") => Status::of("playing"),
-        Some("ff-paused") => Status::of("paused"),
-        Some("ff-error") => Status::error("This video can't be played here (private, removed or region-blocked)"),
-        _ => Status::of("loading"),
+    let Some(rest) = url.fragment().and_then(|f| f.strip_prefix("ff-")) else {
+        return Status::of("loading");
+    };
+    let (state, title) = match rest.split_once("&t=") {
+        Some((state, raw)) => (state, clean_title(raw)),
+        None => (rest, None),
+    };
+    match state {
+        "playing" => Status::titled("playing", title),
+        "paused" => Status::titled("paused", title),
+        "error" => Status::error("This video can't be played here (private, removed or region-blocked)"),
+        _ => Status::titled("loading", title),
     }
 }
 
@@ -151,9 +197,45 @@ pub fn clamp_volume(v: i64) -> u8 {
 }
 
 /// Bumped on every start/stop so an old status monitor stops itself.
-#[derive(Default)]
 pub struct PlayerState {
     generation: AtomicU64,
+    desired: Mutex<Desired>,
+}
+
+impl Default for PlayerState {
+    fn default() -> Self {
+        Self { generation: AtomicU64::new(0), desired: Mutex::new(Desired::default()) }
+    }
+}
+
+/// What the user wants right now. Kept here, not only inside the page: YouTube may reload the
+/// page (consent, redirects, a new playlist item), and a fresh page would start playing again even
+/// though the user paused. The monitor re-applies this every second.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Desired {
+    pub paused: bool,
+    pub volume: u8,
+}
+
+impl Default for Desired {
+    fn default() -> Self {
+        Self { paused: false, volume: 40 }
+    }
+}
+
+impl PlayerState {
+    fn desired(&self) -> Desired {
+        self.desired.lock().map(|d| *d).unwrap_or_default()
+    }
+    fn update(&self, f: impl FnOnce(&mut Desired)) -> Desired {
+        match self.desired.lock() {
+            Ok(mut d) => {
+                f(&mut d);
+                *d
+            }
+            Err(_) => Desired::default(),
+        }
+    }
 }
 
 fn emit(app: &AppHandle, s: &Status) {
@@ -171,7 +253,9 @@ pub fn start(app: &AppHandle, video: Option<String>, list: Option<String>, volum
     emit(app, &Status::of("loading"));
 
     let vol = clamp_volume(volume);
-    let script = format!("{PAGE_SCRIPT}\nwindow.__ff.volume = {vol};");
+    let want = app.state::<PlayerState>().update(|d| *d = Desired { paused: false, volume: vol });
+    // Every page load starts from what the user wants now, never from a default.
+    let script = format!("{PAGE_SCRIPT}\n{}", control_script(want.paused, want.volume));
     let win = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::External(url))
         .title("FocusFlow music")
         .inner_size(2.0, 2.0)
@@ -185,8 +269,7 @@ pub fn start(app: &AppHandle, video: Option<String>, list: Option<String>, volum
         .on_navigation(|u| allowed_url(u))
         .build()
         .map_err(|e| e.to_string())?;
-    // The script above starts at 40; make sure the chosen volume is in place for this load too.
-    let _ = win.eval(&control_script(false, vol));
+    let _ = win.eval(&control_script(want.paused, want.volume));
 
     let handle = app.clone();
     std::thread::spawn(move || monitor(handle, gen));
@@ -202,6 +285,8 @@ fn monitor(app: AppHandle, gen: u64) {
             return;
         }
         let Some(win) = app.get_webview_window(LABEL) else { return };
+        let want = app.state::<PlayerState>().desired();
+        let _ = win.eval(&control_script(want.paused, want.volume));
         let Ok(url) = win.url() else { continue };
         let status = status_from_url(&url);
         if last.as_ref() != Some(&status) {
@@ -219,15 +304,18 @@ fn with_window(app: &AppHandle, script: &str) -> Result<(), String> {
 }
 
 pub fn resume(app: &AppHandle) -> Result<(), String> {
-    with_window(app, "window.__ff && (window.__ff.paused = false);")
+    let d = app.state::<PlayerState>().update(|d| d.paused = false);
+    with_window(app, &control_script(d.paused, d.volume))
 }
 
 pub fn pause(app: &AppHandle) -> Result<(), String> {
-    with_window(app, "window.__ff && (window.__ff.paused = true);")
+    let d = app.state::<PlayerState>().update(|d| d.paused = true);
+    with_window(app, &control_script(d.paused, d.volume))
 }
 
 pub fn set_volume(app: &AppHandle, volume: i64) -> Result<(), String> {
-    with_window(app, &format!("window.__ff && (window.__ff.volume = {});", clamp_volume(volume)))
+    let d = app.state::<PlayerState>().update(|d| d.volume = clamp_volume(volume));
+    with_window(app, &control_script(d.paused, d.volume))
 }
 
 pub fn close(app: &AppHandle) {
@@ -309,6 +397,46 @@ mod tests {
         assert_eq!(err.state, "error");
         assert!(err.message.unwrap().contains("can't be played"));
         assert_eq!(st("https://consent.youtube.com/m?x=1").state, "error");
+    }
+
+    #[test]
+    fn the_title_rides_along_with_the_state() {
+        let st = |s: &str| status_from_url(&Url::parse(s).unwrap());
+        let p = st("https://www.youtube.com/watch?v=x#ff-playing&t=Lofi%20Hip%20Hop%20Radio%20%F0%9F%8E%A7");
+        assert_eq!((p.state, p.title.as_deref()), ("playing", Some("Lofi Hip Hop Radio 🎧")));
+        assert_eq!(st("https://www.youtube.com/watch?v=x#ff-paused&t=Rain").title.as_deref(), Some("Rain"));
+        assert_eq!(st("https://www.youtube.com/watch?v=x#ff-playing").title, None);
+        assert_eq!(st("https://www.youtube.com/watch?v=x#ff-playing&t=").title, None);
+        // An error never carries a title; an unknown state is just "loading".
+        assert_eq!(st("https://www.youtube.com/watch?v=x#ff-error&t=Hello").title, None);
+        assert_eq!(st("https://www.youtube.com/watch?v=x#ff-weird&t=Hi").state, "loading");
+    }
+
+    #[test]
+    fn a_hostile_title_is_flattened_and_bounded() {
+        assert_eq!(clean_title("a%0Ab%09c%00d").as_deref(), Some("a b c d"));
+        assert_eq!(clean_title("%20%20%20"), None);
+        assert_eq!(clean_title(&"x".repeat(500)).unwrap().chars().count(), MAX_TITLE_CHARS);
+        assert_eq!(clean_title(&"é".repeat(500)).unwrap().chars().count(), MAX_TITLE_CHARS, "counts characters, not bytes");
+        // Markup stays plain text: it is only ever rendered as text by the app.
+        assert_eq!(clean_title("%3Cscript%3Ealert(1)%3C%2Fscript%3E").as_deref(), Some("<script>alert(1)</script>"));
+        // Broken percent escapes never panic.
+        assert_eq!(clean_title("100%").as_deref(), Some("100%"));
+        assert_eq!(clean_title("%zz%4").as_deref(), Some("%zz%4"));
+        assert!(clean_title("%FF%FE").is_some());
+    }
+
+    #[test]
+    fn the_user_wish_survives_a_page_reload() {
+        let st = PlayerState::default();
+        assert_eq!(st.desired(), Desired { paused: false, volume: 40 });
+        assert_eq!(st.update(|d| d.paused = true), Desired { paused: true, volume: 40 });
+        st.update(|d| d.volume = 15);
+        // The script a fresh page gets (and the monitor re-applies each second) keeps it paused.
+        let d = st.desired();
+        assert_eq!(control_script(d.paused, d.volume), "window.__ff && (window.__ff.paused = true, window.__ff.volume = 15);");
+        st.update(|d| d.paused = false);
+        assert!(!st.desired().paused);
     }
 
     #[test]

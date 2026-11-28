@@ -4,7 +4,8 @@ import type { IslandState } from '../core/island';
 import { authorOf, quoteById, quoteText } from '../core/quotes';
 import { isLang, translate, type Lang } from '../i18n';
 import { untilLabel, upcomingNote } from '../core/calendar';
-import { Equalizer, musicLabel } from './Equalizer';
+import { Equalizer, musicLabel, soundIsPlaying } from './Equalizer';
+import { MusicProgress } from './MusicProgress';
 import { islandSeconds } from './IslandView';
 import { IconAlert, IconCalendar, IconChart, IconHeart, IconFlame, IconLock, IconPause, IconPlay, IconReset } from './Icons';
 
@@ -101,10 +102,10 @@ export function PopoverView({ state, now, onAction }: PopoverViewProps) {
       )}
 
       {state.music && (
-        <div className={`pop-music${state.music.state === 'playing' ? ' on' : ''}`}>
-          <Equalizer active={state.music.state === 'playing'} />
+        <div className={`pop-music${soundIsPlaying(state.music) ? ' on' : ''}${state.music.silent ? ' silent' : ''}`}>
+          <Equalizer active={soundIsPlaying(state.music)} />
           <span className="pop-music-text">
-            <small>{musicLabel(state.music.state, lang)}</small>
+            <small>{musicLabel(state.music.state, lang, state.music.silent)}</small>
             <b title={state.music.title || undefined}>{state.music.title || 'YouTube'}</b>
           </span>
           <button
@@ -114,6 +115,7 @@ export function PopoverView({ state, now, onAction }: PopoverViewProps) {
           >
             {state.music.state === 'paused' ? <IconPlay width={16} height={16} /> : <IconPause width={16} height={16} />}
           </button>
+          <MusicProgress position={state.music.position} duration={state.music.duration} lang={lang} />
         </div>
       )}
 

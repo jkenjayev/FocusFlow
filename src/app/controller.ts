@@ -512,7 +512,9 @@ export class AppController {
       this.engine.getSnapshot(), s.settings, s.records, now,
       { id: qid, liked: isLiked(s.likes, qid) },
       next ? { title: next.title, startsAt: next.startsAt, endsAt: next.endsAt } : null,
-      s.music && s.music.state !== 'error' ? { state: s.music.state, title: s.music.title ?? '' } : null,
+      s.music && s.music.state !== 'error'
+        ? { state: s.music.state, title: s.music.title ?? '', position: s.music.position ?? null, duration: s.music.duration ?? null, silent: s.music.silent === true }
+        : null,
     );
     const key = JSON.stringify(state);
     if (key === this.lastIsland) return;

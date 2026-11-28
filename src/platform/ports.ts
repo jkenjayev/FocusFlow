@@ -22,6 +22,11 @@ export interface PlayerStatus {
   message?: string;
   /** The video's title (cleaned by the app, at most 100 characters). */
   title?: string;
+  /** Whole seconds played of the current video, and its length (absent for a live stream). */
+  position?: number;
+  duration?: number;
+  /** It says "playing" but YouTube keeps muting the sound again. */
+  silent?: boolean;
 }
 
 export interface PlayerPort {

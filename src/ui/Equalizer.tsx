@@ -16,6 +16,12 @@ export function Equalizer({ active, bars = 4 }: { active: boolean; bars?: number
 }
 
 /** "Now playing" / "Paused" / "Loading…" in the window's language (English by default). */
-export function musicLabel(state: 'loading' | 'playing' | 'paused', lang: Lang = 'en'): string {
-  return translate(lang, `windows.music.${state}`);
+export function musicLabel(state: 'loading' | 'playing' | 'paused', lang: Lang = 'en', silent = false): string {
+  // "Playing" while YouTube keeps muting the sound would be a lie: say the sound is off.
+  return translate(lang, silent && state === 'playing' ? 'windows.music.muted' : `windows.music.${state}`);
+}
+
+/** The bars dance only while sound is really coming out. */
+export function soundIsPlaying(music: { state: string; silent?: boolean }): boolean {
+  return music.state === 'playing' && music.silent !== true;
 }

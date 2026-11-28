@@ -1,7 +1,8 @@
 import { formatClock } from '../core/format';
 import type { IslandState } from '../core/island';
 import { isLang, translate, type Lang } from '../i18n';
-import { Equalizer, musicLabel } from './Equalizer';
+import { Equalizer, musicLabel, soundIsPlaying } from './Equalizer';
+import { MusicProgress } from './MusicProgress';
 import { IconPause, IconPlay } from './Icons';
 
 export interface IslandViewProps {
@@ -27,7 +28,7 @@ export function IslandView({ state, now, shape, expanded, onAction }: IslandView
   const tr = (key: string, vars?: Record<string, string | number>) => translate(lang, key, vars);
   const label = tr(`phase.${state.kind}`);
   const music = state.music;
-  const playing = music?.state === 'playing';
+  const playing = music ? soundIsPlaying(music) : false;
 
   return (
     <div className="island" data-shape={shape} data-expanded={expanded} data-status={state.status} style={{ ['--c' as string]: COLOR[state.kind] }}>
@@ -45,15 +46,16 @@ export function IslandView({ state, now, shape, expanded, onAction }: IslandView
           {(state.blockGoal || state.cycleGoal) && <div className="island-goal">{state.blockGoal || state.cycleGoal}</div>}
           <div className="track" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${Math.min(100, Math.max(0, progress * 100))}%` }} /></div>
           {music && (
-            <div className="music-row" data-state={music.state}>
+            <div className="music-row" data-state={music.state} data-silent={music.silent ? 'true' : undefined}>
               <Equalizer active={playing} />
               <span className="mtext">
-                <small>{musicLabel(music.state, lang)}</small>
+                <small>{musicLabel(music.state, lang, music.silent)}</small>
                 <b title={music.title || undefined}>{music.title || 'YouTube'}</b>
               </span>
               <button className="mbtn" aria-label={tr(music.state === 'paused' ? 'windows.music.resume' : 'windows.music.pause')} onClick={() => onAction('music')}>
                 {music.state === 'paused' ? <IconPlay width={15} height={15} /> : <IconPause width={15} height={15} />}
               </button>
+              <MusicProgress position={music.position} duration={music.duration} lang={lang} />
             </div>
           )}
           <div className="acts">

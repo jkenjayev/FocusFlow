@@ -12,9 +12,9 @@ use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Webview
 pub const LABEL: &str = "island";
 /// Logical points: wide enough for the notch (about 190 pt) plus a readable wing on each side.
 pub const COLLAPSED: (f64, f64) = (340.0, 38.0);
-pub const EXPANDED: (f64, f64) = (440.0, 188.0);
-/// Taller when a "now playing" row is shown.
-pub const EXPANDED_MUSIC: (f64, f64) = (440.0, 238.0);
+pub const EXPANDED: (f64, f64) = (440.0, 204.0);
+/// Taller when a "now playing" row (title, pause button, progress bar and times) is shown.
+pub const EXPANDED_MUSIC: (f64, f64) = (440.0, 296.0);
 /// Notch Macs have a menu bar of 32 pt or more; other Macs use about 24 pt.
 const NOTCH_MENU_BAR_PT: f64 = 30.0;
 const MAX_STATE_BYTES: usize = 4000;

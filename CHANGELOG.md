@@ -2,6 +2,7 @@
 
 ## [0.1.0] - 2026-11-27
 ### Fixed
+- Background YouTube music no longer goes silent while the app still says it is playing: the sound is kept on through ads and playlist changes, and the popover and island say "Sound is off" if YouTube keeps muting it.
 - The notch island now grows when a music row appears while it is open.
 - The quote after a break appears at once, in place of the break screen, and the end-of-break sound plays over it (before, the desktop showed for a few seconds first).
 - Android: the Dashboard no longer overflows the screen (it was wider than the display), segmented controls and the break-health banner are tidy, and the History filter stacks cleanly.
@@ -13,6 +14,7 @@
 - The menu-bar popover resizes to its content, so the quote card and day summary are never cut off.
 
 ### Added
+- A progress bar for the background video in the menu-bar popover and the island (elapsed / length; "Live" for streams).
 - Russian and Uzbek: the whole app and all quotes, with a Language setting (System, English, Русский, Oʻzbekcha) that is shared through Notion and Obsidian.
 - Home-screen widgets on Android: timer with a live countdown ring, a today summary and a seven-day dashboard, in the app's language, light and dark. A macOS WidgetKit version (timer, today, dashboard, in a neutral glass design) is built into the app; macOS offers it when the app is signed with a developer certificate (`FOCUSFLOW_SIGN_IDENTITY`).
 - "Now playing" for focus music: the video title, animated equalizer and a pause/resume button in the menu-bar popover and in the notch island.

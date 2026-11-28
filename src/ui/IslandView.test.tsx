@@ -160,3 +160,29 @@ describe('IslandView translations', () => {
     expect(screen.getByText('Загрузка…')).toBeTruthy();
   });
 });
+
+describe('IslandView music progress and muted state', () => {
+  const props = { now: NOW, shape: 'notch' as const };
+
+  it('the open island shows the progress bar and times', () => {
+    render(<IslandView state={{ ...base, music: { state: 'playing', title: 'Rain', position: 90, duration: 360 } }} {...props} expanded onAction={() => undefined} />);
+    const bar = screen.getByRole('progressbar', { name: 'Video progress' });
+    expect((bar.querySelector('i') as HTMLElement).style.width).toBe('25%');
+    expect(screen.getByText('01:30')).toBeTruthy();
+    expect(screen.getByText('06:00')).toBeTruthy();
+  });
+
+  it('says the sound is off and stops the dancing bars in the collapsed pill too', () => {
+    const { rerender } = render(<IslandView state={{ ...base, music: { state: 'playing', title: 'Rain', silent: true } }} {...props} expanded={false} onAction={() => undefined} />);
+    expect(document.querySelector('.bar .eq')).toBeNull(); // the status dot, not dancing bars
+    rerender(<IslandView state={{ ...base, music: { state: 'playing', title: 'Rain', silent: true } }} {...props} expanded onAction={() => undefined} />);
+    expect(screen.getByText('Sound is off')).toBeTruthy();
+    expect(document.querySelector('.music-row .eq')?.getAttribute('data-active')).toBe('false');
+  });
+
+  it('a live stream shows Live', () => {
+    render(<IslandView state={{ ...base, music: { state: 'playing', title: 'Radio', position: 120 } }} {...props} expanded onAction={() => undefined} />);
+    expect(screen.getByText('Live')).toBeTruthy();
+    expect(screen.queryByRole('progressbar', { name: 'Video progress' })).toBeNull();
+  });
+});

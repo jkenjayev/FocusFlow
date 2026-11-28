@@ -35,7 +35,7 @@ export interface IslandState {
   /** Language of the text the popover and island show (they are separate windows). */
   lang: Lang;
   /** Focus music that is loaded (playing, paused or loading), or null. */
-  music: { state: 'loading' | 'playing' | 'paused'; title: string } | null;
+  music: { state: 'loading' | 'playing' | 'paused'; title: string; position?: number | null; duration?: number | null; silent?: boolean } | null;
 }
 
 export function buildIslandState(

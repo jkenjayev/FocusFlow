@@ -1272,12 +1272,12 @@ describe('focus music and Background Sounds', () => {
     env.trayHandlers.forEach((h) => h('music'));
     await c.idle();
     expect(env.calls).toContain('player:pause');
-    expect(store.getState().music).toEqual({ state: 'paused', title: 'Lofi radio' });
-    expect(env.islandStates.at(-1)?.music).toEqual({ state: 'paused', title: 'Lofi radio' });
+    expect(store.getState().music).toMatchObject({ state: 'paused', title: 'Lofi radio' });
+    expect(env.islandStates.at(-1)?.music).toMatchObject({ state: 'paused', title: 'Lofi radio' });
     env.trayHandlers.forEach((h) => h('music'));
     await new Promise((r) => setTimeout(r, 0));
     expect(env.calls).toContain('player:start(dQw4w9WgXcQ|@55)');
-    expect(store.getState().music).toEqual({ state: 'loading', title: 'Lofi radio' });
+    expect(store.getState().music).toMatchObject({ state: 'loading', title: 'Lofi radio' });
     expect(env.calls).not.toContain('player:stop');
   });
 
@@ -1295,9 +1295,27 @@ describe('focus music and Background Sounds', () => {
     await c.createProfile('Me');
     expect(env.islandStates.at(-1)?.music).toBeNull();
     env.playerHandlers.forEach((h) => h({ state: 'playing', title: 'Rain sounds' }));
-    expect(env.islandStates.at(-1)?.music).toEqual({ state: 'playing', title: 'Rain sounds' });
+    expect(env.islandStates.at(-1)?.music).toMatchObject({ state: 'playing', title: 'Rain sounds' });
     env.playerHandlers.forEach((h) => h({ state: 'error', message: 'blocked' }));
     expect(env.islandStates.at(-1)?.music).toBeNull();
+  });
+
+  it('the island and popover get the video position, length and whether the sound is off', async () => {
+    await c.createProfile('Me');
+    env.playerHandlers.forEach((h) => h({ state: 'playing', title: 'Rain', position: 30, duration: 600 }));
+    expect(env.islandStates.at(-1)?.music).toEqual({ state: 'playing', title: 'Rain', position: 30, duration: 600, silent: false });
+    env.playerHandlers.forEach((h) => h({ state: 'playing', title: 'Rain', position: 31, duration: 600, silent: true }));
+    expect(env.islandStates.at(-1)?.music).toMatchObject({ position: 31, silent: true });
+    env.playerHandlers.forEach((h) => h({ state: 'playing', title: 'Radio' })); // a live stream, nothing reported yet
+    expect(env.islandStates.at(-1)?.music).toEqual({ state: 'playing', title: 'Radio', position: null, duration: null, silent: false });
+  });
+
+  it('pausing keeps the position the player last reported', async () => {
+    await c.createProfile('Me');
+    await c.updateSettings({ focusMusicEnabled: true, focusMusicUrl: LINK });
+    env.playerHandlers.forEach((h) => h({ state: 'playing', title: 'Rain', position: 77, duration: 300 }));
+    await c.toggleMusic();
+    expect(env.islandStates.at(-1)?.music).toMatchObject({ state: 'paused', position: 77, duration: 300 });
   });
 
   it('a failing resume shows the error instead of pretending to play', async () => {

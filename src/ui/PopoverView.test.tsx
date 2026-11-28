@@ -368,3 +368,51 @@ describe('PopoverView translations', () => {
     expect(screen.getByText('Oʻtkazib yuborilgan tanaffuslar')).toBeTruthy();
   });
 });
+
+describe('PopoverView music progress and muted state', () => {
+  const bar = () => screen.getByRole('progressbar', { name: 'Video progress' });
+
+  it('shows a bar that extends with the playing time, and elapsed / length under it', () => {
+    view({ music: { state: 'playing', title: 'Rain', position: 150, duration: 600 } });
+    expect(bar().getAttribute('aria-valuenow')).toBe('150');
+    expect(bar().getAttribute('aria-valuemax')).toBe('600');
+    expect((bar().querySelector('i') as HTMLElement).style.width).toBe('25%');
+    expect(screen.getByText('02:30')).toBeTruthy();
+    expect(screen.getByText('10:00')).toBeTruthy();
+  });
+
+  it('keeps the bar when paused, and caps it at the end', () => {
+    view({ music: { state: 'paused', title: 'Rain', position: 700, duration: 600 } });
+    expect((bar().querySelector('i') as HTMLElement).style.width).toBe('100%');
+  });
+
+  it('a live stream shows "Live" and the time on air instead of a bar', () => {
+    view({ music: { state: 'playing', title: 'Radio', position: 4000 } });
+    expect(screen.queryByRole('progressbar', { name: 'Video progress' })).toBeNull();
+    expect(screen.getByText('Live')).toBeTruthy();
+    expect(screen.getByText('66:40')).toBeTruthy();
+  });
+
+  it('shows nothing extra before the first report', () => {
+    view({ music: { state: 'loading', title: '' } });
+    expect(screen.queryByRole('progressbar', { name: 'Video progress' })).toBeNull();
+    expect(screen.queryByText('Live')).toBeNull();
+  });
+
+  it('says the sound is off, not "Now playing", when YouTube keeps muting it, and the bars stand still', () => {
+    view({ music: { state: 'playing', title: 'Rain', position: 5, duration: 60, silent: true } });
+    expect(screen.getByText('Sound is off')).toBeTruthy();
+    expect(screen.queryByText('Now playing')).toBeNull();
+    expect(document.querySelector('.eq')?.getAttribute('data-active')).toBe('false');
+    expect(document.querySelector('.pop-music')?.className).toContain('silent');
+  });
+
+  it('is translated', () => {
+    view({ lang: 'ru', music: { state: 'playing', title: 'Rain', silent: true, position: 1, duration: 9 } });
+    expect(screen.getByText('Звук отключён')).toBeTruthy();
+    expect(screen.getByRole('progressbar', { name: 'Ход воспроизведения' })).toBeTruthy();
+    cleanup();
+    view({ lang: 'uz', music: { state: 'playing', title: 'Radio', position: 30 } });
+    expect(screen.getByText('Jonli efir')).toBeTruthy();
+  });
+});

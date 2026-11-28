@@ -21,46 +21,7 @@ use tauri::{AppHandle, Emitter, Manager, Url, WebviewUrl, WebviewWindowBuilder};
 pub const LABEL: &str = "player";
 
 /// Runs inside the YouTube page on every load. Idempotent; main frame only.
-const PAGE_SCRIPT: &str = r#"
-(function () {
-  if (window.top !== window || window.__ff) return;
-  window.__ff = { paused: false, volume: 40 };
-  var ticks = 0, clicks = 0;
-  function title() {
-    var t = (document.title || '').replace(/^\(\d+\)\s*/, '').replace(/\s*-\s*YouTube\s*$/, '');
-    return t.slice(0, 160);
-  }
-  function report(s) {
-    var want = '#ff-' + s + '&t=' + encodeURIComponent(title());
-    if (location.hash !== want) {
-      try { history.replaceState(history.state, '', location.pathname + location.search + want); } catch (e) {}
-    }
-  }
-  setInterval(function () {
-    var v = document.querySelector('video');
-    if (!v) { ticks++; report(ticks > 30 ? 'error' : 'loading'); return; }
-    ticks = 0;
-    v.volume = Math.min(1, Math.max(0, window.__ff.volume / 100));
-    if (window.__ff.paused) {
-      if (!v.paused) v.pause();
-      report('paused');
-      return;
-    }
-    if (v.paused) {
-      var p = v.play();
-      if (p && p.catch) p.catch(function () {});
-      if (++clicks % 4 === 0) {
-        var b = document.querySelector('.ytp-large-play-button, .ytp-play-button');
-        if (b && v.paused) b.click();
-      }
-      report('loading');
-    } else {
-      clicks = 0;
-      report('playing');
-    }
-  }, 1000);
-})();
-"#;
+const PAGE_SCRIPT: &str = include_str!("player_page.js");
 
 /// What the player is doing, as the app shows it.
 #[derive(Debug, PartialEq, Eq, Clone, Serialize)]
@@ -71,21 +32,65 @@ pub struct Status {
     /// The video's title, as YouTube shows it (cleaned, at most 100 characters).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
+    /// Seconds played of the current video, and its length (absent for a live stream).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub position: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub duration: Option<u32>,
+    /// It says "playing" but the sound keeps being muted by YouTube (the page could not fix it).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub silent: bool,
 }
 
 impl Status {
     fn of(state: &'static str) -> Self {
-        Self { state, message: None, title: None }
+        Self { state, message: None, title: None, position: None, duration: None, silent: false }
     }
     fn error(msg: &str) -> Self {
-        Self { state: "error", message: Some(msg.to_string()), title: None }
+        Self { state: "error", message: Some(msg.to_string()), title: None, position: None, duration: None, silent: false }
     }
-    fn titled(state: &'static str, title: Option<String>) -> Self {
-        Self { state, message: None, title }
+    fn reported(state: &'static str, r: Report) -> Self {
+        Self { state, message: None, title: r.title, position: r.position, duration: r.duration, silent: r.silent }
     }
 }
 
 const MAX_TITLE_CHARS: usize = 100;
+/// A week; nothing longer is a plausible position or length of a video we would play.
+const MAX_SECONDS: u32 = 7 * 24 * 3600;
+
+/// What the page said besides the state, already bounded.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Report {
+    pub title: Option<String>,
+    pub position: Option<u32>,
+    pub duration: Option<u32>,
+    pub silent: bool,
+}
+
+fn seconds(raw: &str) -> Option<u32> {
+    raw.parse::<u32>().ok().filter(|n| *n <= MAX_SECONDS)
+}
+
+/// "playing&t=Title&p=12&d=300&m=1" -> ("playing", Report). Unknown keys and bad numbers are ignored.
+/// A length of 0 means "no length" (a live stream), and the position never passes the length.
+pub fn parse_report(rest: &str) -> (&str, Report) {
+    let mut parts = rest.split('&');
+    let state = parts.next().unwrap_or("");
+    let mut r = Report::default();
+    for part in parts {
+        match part.split_once('=') {
+            Some(("t", v)) => r.title = clean_title(v),
+            Some(("p", v)) => r.position = seconds(v),
+            Some(("d", v)) => r.duration = seconds(v).filter(|d| *d > 0),
+            Some(("m", "1")) => r.silent = true,
+            _ => {}
+        }
+    }
+    if let (Some(p), Some(d)) = (r.position, r.duration) {
+        r.position = Some(p.min(d));
+    }
+    (state, r)
+}
 
 fn percent_decode(s: &str) -> String {
     let b = s.as_bytes();
@@ -171,15 +176,12 @@ pub fn status_from_url(url: &Url) -> Status {
     let Some(rest) = url.fragment().and_then(|f| f.strip_prefix("ff-")) else {
         return Status::of("loading");
     };
-    let (state, title) = match rest.split_once("&t=") {
-        Some((state, raw)) => (state, clean_title(raw)),
-        None => (rest, None),
-    };
+    let (state, report) = parse_report(rest);
     match state {
-        "playing" => Status::titled("playing", title),
-        "paused" => Status::titled("paused", title),
+        "playing" => Status::reported("playing", report),
+        "paused" => Status::reported("paused", report),
         "error" => Status::error("This video can't be played here (private, removed or region-blocked)"),
-        _ => Status::titled("loading", title),
+        _ => Status::reported("loading", report),
     }
 }
 
@@ -410,6 +412,42 @@ mod tests {
         // An error never carries a title; an unknown state is just "loading".
         assert_eq!(st("https://www.youtube.com/watch?v=x#ff-error&t=Hello").title, None);
         assert_eq!(st("https://www.youtube.com/watch?v=x#ff-weird&t=Hi").state, "loading");
+    }
+
+    #[test]
+    fn position_length_and_silence_come_from_the_page() {
+        let st = |s: &str| status_from_url(&Url::parse(s).unwrap());
+        let s = st("https://www.youtube.com/watch?v=x#ff-playing&t=Rain&p=151&d=598");
+        assert_eq!((s.state, s.position, s.duration, s.silent), ("playing", Some(151), Some(598), false));
+        let m = st("https://www.youtube.com/watch?v=x#ff-playing&t=Rain&p=10&d=300&m=1");
+        assert!(m.silent && m.state == "playing", "muted again and again");
+        // A live stream: no length, so no bar.
+        let live = st("https://www.youtube.com/watch?v=x#ff-playing&t=Radio&p=4000");
+        assert_eq!((live.position, live.duration), (Some(4000), None));
+        // The page cannot make the bar overflow: position is cut to the length.
+        assert_eq!(st("https://www.youtube.com/watch?v=x#ff-playing&p=900&d=300").position, Some(300));
+    }
+
+    #[test]
+    fn bad_numbers_and_unknown_keys_are_ignored() {
+        let (state, r) = parse_report("playing&p=-5&d=abc&x=1&m=0&p2=7&t=");
+        assert_eq!(state, "playing");
+        assert_eq!(r, Report::default());
+        let (_, r) = parse_report("playing&p=99999999999&d=99999999999");
+        assert_eq!((r.position, r.duration), (None, None), "beyond a week is not a position");
+        let (_, r) = parse_report("playing&d=0&p=5");
+        assert_eq!((r.position, r.duration), (Some(5), None), "a zero length means no length");
+        let (_, r) = parse_report("paused&p=3.5&d=60.2");
+        assert_eq!((r.position, r.duration), (None, None), "only whole seconds are accepted");
+        assert_eq!(parse_report("").0, "");
+    }
+
+    #[test]
+    fn a_status_without_numbers_serialises_without_them() {
+        let j = serde_json::to_string(&Status::of("loading")).unwrap();
+        assert_eq!(j, r#"{"state":"loading"}"#);
+        let s = Status { state: "playing", message: None, title: None, position: Some(1), duration: Some(2), silent: true };
+        assert_eq!(serde_json::to_string(&s).unwrap(), r#"{"state":"playing","position":1,"duration":2,"silent":true}"#);
     }
 
     #[test]

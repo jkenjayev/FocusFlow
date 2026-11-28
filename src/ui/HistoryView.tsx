@@ -52,9 +52,9 @@ export function HistoryView() {
       </div>
 
       {goals.length > 0 && (
-        <div className="row" style={{ gap: 10 }}>
+        <div className="filter-row">
           <label className="muted small" htmlFor="goal-filter">Cycle goal</label>
-          <select id="goal-filter" className="input" style={{ width: 280 }} value={goal} onChange={(e) => setGoal(e.target.value)}>
+          <select id="goal-filter" className="input" value={goal} onChange={(e) => setGoal(e.target.value)}>
             <option value="">All goals</option>
             {goals.map((g) => <option key={g} value={g}>{g}</option>)}
           </select>

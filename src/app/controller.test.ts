@@ -83,12 +83,95 @@ describe('timer and recording', () => {
     expect(store.getState().snapshot).toMatchObject({ kind: 'shortBreak', status: 'running' });
     expect(env.overlays).toHaveLength(1);
     expect(env.overlays[0]).toMatchObject({ kind: 'shortBreak', allowSkip: true, theme: 'aurora' });
+    const before = env.calls.length;
     c.skip();
     await c.idle();
-    // the break screen closes first, then the quote screen takes its place
-    expect(env.calls.slice(-2)).toEqual(['overlay:hide', 'overlay:show']);
+    // the quote screen takes the break screen's place directly: the desktop never shows in between
+    expect(env.calls.slice(before)).toContain('overlay:show');
+    expect(env.calls.slice(before)).not.toContain('overlay:hide');
     expect(env.overlays.at(-1)?.kind).toBe('quote');
     expect(store.getState().snapshot).toMatchObject({ kind: 'focus', status: 'idle' });
+  });
+
+  describe('after a break ends', () => {
+    const finishFocus = async () => {
+      c.start();
+      clock.advance(25 * MIN);
+      c.tick();
+      await c.idle();
+    };
+
+    it('shows the quote before the end-of-break sound, and never hides the break screen first', async () => {
+      const order: string[] = [];
+      const play = env.platform.sound.play;
+      env.platform.sound.play = async (...a) => {
+        order.push('sound');
+        return play(...a);
+      };
+      await finishFocus();
+      const calls = env.calls.length;
+      order.length = 0;
+      clock.advance(5 * MIN);
+      c.tick(); // the break runs out
+      await c.idle();
+      const after = env.calls.slice(calls);
+      expect(after).toContain('overlay:show');
+      expect(after).not.toContain('overlay:hide');
+      expect(env.overlays.at(-1)?.kind).toBe('quote');
+      expect(order).toEqual(['sound']);
+      expect(env.calls.lastIndexOf('overlay:show')).toBeGreaterThan(calls - 1);
+    });
+
+    it('hides the break screen when no full-screen quote follows (card or off)', async () => {
+      await c.updateSettings({ quotesAfterBreak: 'card' });
+      await finishFocus();
+      env.calls.length = 0;
+      c.skip();
+      await c.idle();
+      expect(env.calls).toContain('overlay:hide');
+      expect(env.overlays.at(-1)?.kind).toBe('shortBreak');
+    });
+
+    it('hides the break screen when the quote screen cannot be shown', async () => {
+      await finishFocus();
+      env.platform.overlay.show = async () => {
+        throw new Error('no window');
+      };
+      env.calls.length = 0;
+      c.skip();
+      await c.idle();
+      expect(env.calls).toContain('overlay:hide');
+    });
+
+    it('with auto-start the focus block begins but the quote stays until dismissed', async () => {
+      await c.updateSettings({ autoStartFocus: true, autoStartBreaks: true });
+      await finishFocus();
+      env.calls.length = 0;
+      clock.advance(5 * MIN);
+      c.tick(); // break ends, focus auto-starts
+      await c.idle();
+      expect(store.getState().snapshot).toMatchObject({ kind: 'focus', status: 'running' });
+      expect(env.overlays.at(-1)?.kind).toBe('quote');
+      expect(env.calls).not.toContain('overlay:hide');
+    });
+
+    it('a focus block the user starts later does take the quote screen down', async () => {
+      await finishFocus();
+      clock.advance(5 * MIN);
+      c.tick();
+      await c.idle();
+      expect(env.overlays.at(-1)?.kind).toBe('quote');
+      env.calls.length = 0;
+      c.start();
+      await c.idle();
+      expect(env.calls).toContain('overlay:hide');
+    });
+
+    it('ending a focus block still hides nothing extra and shows its break screen', async () => {
+      await finishFocus();
+      expect(env.overlays.at(-1)?.kind).toBe('shortBreak');
+      expect(env.calls.filter((x) => x === 'overlay:show')).toHaveLength(1);
+    });
   });
 
   it('does not show the overlay when it is disabled', async () => {

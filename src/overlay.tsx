@@ -1,13 +1,23 @@
-import { StrictMode, useEffect, useMemo, useState } from 'react';
+import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 import { formatClock } from './core/format';
 import { OverlayView, overlayShouldAutoClose, parseOverlayParams } from './ui/OverlayView';
 import './styles.css';
 
 function Overlay() {
-  const params = useMemo(() => parseOverlayParams(window.location.search), []);
+  const [params, setParams] = useState(() => parseOverlayParams(window.location.search));
   const [now, setNow] = useState(Date.now());
+
+  // The break screen turns into the quote screen in place (no new window, no flash of desktop).
+  useEffect(() => {
+    const un = listen<string>('overlay-update', (e) => {
+      const next = parseOverlayParams(e.payload);
+      if (next) setParams(next);
+    });
+    return () => void un.then((f) => f());
+  }, []);
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 250);

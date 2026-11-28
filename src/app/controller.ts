@@ -618,13 +618,14 @@ export class AppController {
   // ---- quotes ----------------------------------------------------------------
 
   /** A break ran to its end: show a fresh quote (card and/or full screen), as configured. */
-  private async afterBreak(): Promise<void> {
+  private async afterBreak(): Promise<boolean> {
     const mode = this.store.getState().settings.quotesAfterBreak;
-    if (mode === 'off') return;
+    if (mode === 'off') return false;
     const q = this.pickNewQuote();
     if (mode === 'screen') {
       const s = this.store.getState().settings;
       const snap = this.engine.getSnapshot();
+      let shown = true;
       await this.platform.overlay
         .show({
           kind: 'quote',
@@ -638,8 +639,12 @@ export class AppController {
           blockGoal: snap.blockGoal,
           cycleGoal: snap.cycleGoal,
         })
-        .catch(() => undefined);
+        .catch(() => {
+          shown = false;
+        });
+      return shown;
     }
+    return false;
   }
 
   private pickNewQuote() {

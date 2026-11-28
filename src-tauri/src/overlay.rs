@@ -89,6 +89,19 @@ pub fn build_url(req: &OverlayRequest) -> Result<String, String> {
     ))
 }
 
+/// The part of an overlay URL after the `?` (what the page reads as its parameters).
+pub fn query_of(url: &str) -> &str {
+    url.split_once('?').map(|(_, q)| q).unwrap_or("")
+}
+
+/// The quote screen replaces a break screen that is already up (same windows, new content), so the
+/// desktop never shows through between them. Only when every existing window still has a monitor.
+pub fn can_swap_in_place(existing: &[String], monitor_count: usize, kind: &str) -> bool {
+    kind == "quote"
+        && !existing.is_empty()
+        && existing.iter().all(|l| l.strip_prefix(PREFIX).and_then(|n| n.parse::<usize>().ok()).map(|i| i < monitor_count).unwrap_or(false))
+}
+
 pub fn label(index: usize) -> String {
     format!("{PREFIX}{index}")
 }
@@ -184,7 +197,24 @@ fn place(win: &tauri::WebviewWindow, m: &tauri::Monitor) {
 }
 
 pub fn show(app: &AppHandle, req: &OverlayRequest) -> Result<(), String> {
-    build_url(req)?; // validate before touching any window
+    let url = build_url(req)?; // validate before touching any window
+    let existing = overlay_labels(app);
+    let monitors = app.available_monitors().map(|m| m.len()).unwrap_or(0);
+    if can_swap_in_place(&existing, monitors, &req.kind) {
+        if let Some(state) = app.try_state::<OverlayState>() {
+            *state.0.lock().map_err(|e| e.to_string())? = Some(req.clone());
+        }
+        for l in &existing {
+            let _ = app.emit_to(l.as_str(), "overlay-update", format!("?{}", query_of(&url)));
+        }
+        // The quote screen is not locked: give back the menu bar, Dock and app switching.
+        crate::level::set_presentation(app, 0);
+        let result = sync(app, req);
+        if let Some(w) = app.get_webview_window(&label(0)) {
+            let _ = w.set_focus();
+        }
+        return result;
+    }
     destroy_all(app);
     if let Some(state) = app.try_state::<OverlayState>() {
         *state.0.lock().map_err(|e| e.to_string())? = Some(req.clone());
@@ -295,6 +325,23 @@ mod tests {
         assert_eq!(encode_component(&"a".repeat(500), 80).len(), 80);
         assert_eq!(encode_component("a\nb\u{0}c", 80), "abc");
         assert_eq!(encode_component("文", 80), "%E6%96%87");
+    }
+
+    #[test]
+    fn the_overlay_url_query_is_what_the_page_reads() {
+        assert_eq!(query_of("overlay.html?kind=quote&endsAt=5"), "kind=quote&endsAt=5");
+        assert_eq!(query_of("overlay.html"), "");
+    }
+
+    #[test]
+    fn a_quote_replaces_a_break_in_place_only_when_it_safely_can() {
+        let two = vec!["overlay-0".to_string(), "overlay-1".to_string()];
+        assert!(can_swap_in_place(&two, 2, "quote"));
+        assert!(can_swap_in_place(&two[..1], 2, "quote"));
+        assert!(!can_swap_in_place(&[], 2, "quote"), "nothing to reuse");
+        assert!(!can_swap_in_place(&two, 1, "quote"), "a window lost its monitor");
+        assert!(!can_swap_in_place(&["overlay-x".to_string()], 2, "quote"), "malformed label");
+        assert!(!can_swap_in_place(&two, 2, "shortBreak"), "breaks are always built fresh");
     }
 
     #[test]

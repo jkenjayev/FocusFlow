@@ -16,8 +16,11 @@ export interface OrchestratorDeps {
   /** Called after every state change worth persisting (engine snapshot). */
   persist: () => void;
   onWarnings: (w: string[]) => void;
-  /** A break ended (ran out or was skipped): the controller shows a quote. */
-  onBreakCompleted?: () => Promise<void> | void;
+  /**
+   * A break ended (ran out or was skipped): the controller shows a quote. Resolves true when a
+   * full-screen quote now covers the screen (it replaces the break screen in place).
+   */
+  onBreakCompleted?: () => Promise<boolean | void> | boolean | void;
 }
 
 /**
@@ -27,13 +30,26 @@ export interface OrchestratorDeps {
 export class Orchestrator {
   private unsubscribe: (() => void) | null = null;
   private chain: Promise<void> = Promise.resolve();
+  /** The full-screen quote is up: it stays until the user dismisses it. */
+  private quoteUp = false;
+  /** True during the synchronous burst of events one `advance()` emits (end, then auto-start). */
+  private justEnded = false;
 
   constructor(private readonly d: OrchestratorDeps) {}
 
   start(): void {
     this.unsubscribe = this.d.engine.subscribe((e) => {
+      // A focus block that starts by itself right after a phase ended (auto-start) must not
+      // take down the quote that was just shown; one the user starts later does.
+      const autoStarted = e.type === 'phaseStarted' && this.justEnded;
+      if (e.type === 'phaseEnded') {
+        this.justEnded = true;
+        queueMicrotask(() => {
+          this.justEnded = false;
+        });
+      }
       // Serialise side effects so "leave focus" always finishes before "show overlay".
-      this.chain = this.chain.then(() => this.handle(e)).catch(() => undefined);
+      this.chain = this.chain.then(() => this.handle(e, autoStarted)).catch(() => undefined);
     });
     // App launched in the middle of a running phase: re-apply its environment.
     const snap = this.d.engine.getSnapshot();
@@ -52,23 +68,32 @@ export class Orchestrator {
     return this.chain;
   }
 
-  private async handle(e: EngineEvent): Promise<void> {
+  private async handle(e: EngineEvent, autoStarted = false): Promise<void> {
     switch (e.type) {
       case 'phaseStarted':
       case 'resumed':
-        await this.enterPhase(e.snapshot);
+        await this.enterPhase(e.snapshot, autoStarted);
         break;
       case 'paused':
         await this.leavePhase();
         await this.showNotice(e.snapshot); // "paused, 22:22 left"
         break;
-      case 'phaseEnded':
-        await this.leavePhase();
-        if (e.record) this.d.saveRecord(e.record);
-        if (e.reason === 'completed' && e.record) await this.announce(e.record.kind, e.snapshot);
+      case 'phaseEnded': {
+        this.quoteUp = false;
         // A quote follows every break that ends, whether it ran out or was skipped.
-        if ((e.reason === 'completed' || e.reason === 'skipped') && e.record && e.record.kind !== 'focus') await this.d.onBreakCompleted?.();
+        const breakEnded = (e.reason === 'completed' || e.reason === 'skipped') && e.record !== null && e.record.kind !== 'focus';
+        // The break screen stays up for now: the quote screen replaces it in place, so the desktop
+        // never shows through while the sound plays or new windows are built.
+        await this.leavePhase(!breakEnded);
+        if (e.record) this.d.saveRecord(e.record);
+        if (breakEnded) {
+          this.quoteUp = (await this.d.onBreakCompleted?.()) === true;
+          if (!this.quoteUp) await this.d.overlay.hide().catch(() => undefined);
+        }
+        // The end-of-break signal plays over the quote, not before it.
+        if (e.reason === 'completed' && e.record) await this.announce(e.record.kind, e.snapshot);
         break;
+      }
     }
     this.d.persist();
   }
@@ -96,15 +121,16 @@ export class Orchestrator {
     await this.d.notifier.schedule(snap.endsAt, title, body).catch(() => undefined);
   }
 
-  private async enterPhase(snap: EngineSnapshot): Promise<void> {
+  private async enterPhase(snap: EngineSnapshot, autoStarted = false): Promise<void> {
     const s = this.d.getSettings();
     await this.scheduleAlert(snap);
     await this.showNotice(snap);
     if (snap.kind === 'focus') {
-      await this.d.overlay.hide().catch(() => undefined);
+      if (!(autoStarted && this.quoteUp)) await this.d.overlay.hide().catch(() => undefined);
       this.d.onWarnings(await this.d.focusEnv.enter(s));
       return;
     }
+    this.quoteUp = false;
     this.d.onWarnings(await this.d.focusEnv.leave());
     if (s.breakOverlayEnabled && snap.endsAt !== null) {
       await this.d.overlay
@@ -122,11 +148,11 @@ export class Orchestrator {
     }
   }
 
-  private async leavePhase(): Promise<void> {
+  private async leavePhase(hideOverlay = true): Promise<void> {
     await this.d.notifier.cancelScheduled().catch(() => undefined);
     await this.d.notifier.timerNotice(null).catch(() => undefined);
     this.d.onWarnings(await this.d.focusEnv.leave());
-    await this.d.overlay.hide().catch(() => undefined);
+    if (hideOverlay) await this.d.overlay.hide().catch(() => undefined);
   }
 
   /** Signal that a phase is over. Awaited, so the next phase (and its silence) starts after it. */

@@ -2,6 +2,9 @@
 
 ## [0.1.0] - 2026-11-27
 ### Fixed
+- The quote after a break appears at once, in place of the break screen, and the end-of-break sound plays over it (before, the desktop showed for a few seconds first).
+- Android: the Dashboard no longer overflows the screen (it was wider than the display), segmented controls and the break-health banner are tidy, and the History filter stacks cleanly.
+- History page rows: the status chip stays on one line, long goals wrap, the block title keeps its size, and the phone layout is tidy.
 - Stop in Settings now really stops the focus music, also during a focus block; and a pause stays paused even if YouTube reloads the page.
 - Each page of the main window keeps its own scroll position; scrolling Settings no longer scrolls Dashboard, History and the others.
 - The calendar permission prompt (and the Apple Events prompt for pausing Music/Spotify and hiding apps) never appeared because the signed app lacked the entitlements macOS requires; they are now declared.

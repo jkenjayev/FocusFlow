@@ -1,14 +1,25 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useApp, useController } from './context';
 import { IconCheck } from './Icons';
+import { useT } from './useT';
+
+/** Message text where `<b>…</b>` marks bold parts (the messages are our own, never user input). */
+function Rich({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(/<b>(.*?)<\/b>/).map((part, i) => (i % 2 === 1 ? <b key={i}>{part}</b> : <Fragment key={i}>{part}</Fragment>))}
+    </>
+  );
+}
 
 /** Page link + token. Used on the welcome screen and in Settings. The token is never shown again. */
 export function NotionForm({ onConnected, compact = false }: { onConnected?: () => void; compact?: boolean }) {
   const c = useController();
+  const t = useT();
   const profile = useApp((s) => s.profile);
   const hasToken = useApp((s) => s.hasToken);
   const platform = useApp((s) => s.platform);
-  const where = platform === 'android' ? 'in this app’s private storage on your phone (other apps cannot read it)' : platform === 'tauri' ? 'in your Mac Keychain, not in a file' : 'in memory only (this is a browser preview)';
+  const step2 = platform === 'android' ? t('shell.notion.step2.android') : platform === 'tauri' ? t('shell.notion.step2.tauri') : t('shell.notion.step2.web');
   const [url, setUrl] = useState(profile?.notionPageUrl ?? '');
   const [token, setToken] = useState('');
   const [busy, setBusy] = useState(false);
@@ -29,21 +40,21 @@ export function NotionForm({ onConnected, compact = false }: { onConnected?: () 
     <div style={{ display: 'grid', gap: 14 }}>
       {!compact && (
         <ol className="steps">
-          <li>In Notion open <b>Settings → Connections → Develop or manage integrations</b> and create an <b>internal</b> integration (free).</li>
-          <li>Copy its <b>Internal Integration Secret</b>. Paste it below. It is stored {where}.</li>
-          <li>Create or open a Notion page, <b>••• → Connections</b> → add your integration, then copy the page link.</li>
+          <li><Rich text={t('shell.notion.step1')} /></li>
+          <li><Rich text={step2} /></li>
+          <li><Rich text={t('shell.notion.step3')} /></li>
         </ol>
       )}
-      <label className="field">Notion page link
+      <label className="field">{t('shell.notion.pageLabel')}
         <input className="input" placeholder="https://www.notion.so/My-Focus-Page-…" value={url} onChange={(e) => setUrl(e.target.value)} spellCheck={false} autoComplete="off" />
-        <span className="hint">FocusFlow creates its databases inside this page.</span>
+        <span className="hint">{t('shell.notion.pageHint')}</span>
       </label>
-      <label className="field">Integration token
-        <input className="input" type="password" placeholder={hasToken ? '•••••••• saved in Keychain (leave empty to keep)' : 'ntn_…'} value={token} onChange={(e) => setToken(e.target.value)} spellCheck={false} autoComplete="off" />
+      <label className="field">{t('shell.notion.tokenLabel')}
+        <input className="input" type="password" placeholder={hasToken ? t('shell.notion.tokenSaved') : 'ntn_…'} value={token} onChange={(e) => setToken(e.target.value)} spellCheck={false} autoComplete="off" />
       </label>
       {error && <div className="banner err" role="alert">{error}</div>}
       <div className="row">
-        <button className="btn primary" disabled={busy || url.trim() === ''} onClick={submit}>{busy ? 'Connecting…' : <><IconCheck /> Connect & sync</>}</button>
+        <button className="btn primary" disabled={busy || url.trim() === ''} onClick={submit}>{busy ? t('shell.notion.connecting') : <><IconCheck /> {t('shell.notion.connect')}</>}</button>
       </div>
     </div>
   );

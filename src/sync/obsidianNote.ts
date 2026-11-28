@@ -1,3 +1,4 @@
+import { LANGUAGE_SETTINGS, type LanguageSetting } from '../i18n';
 import { sanitizeGoal } from '../core/goals';
 import { localDayKey } from '../core/format';
 import { likedQuotes, type QuoteLikes } from '../core/quotes';
@@ -200,4 +201,42 @@ export function likesNote(likes: QuoteLikes): string {
     '',
     ...(quotes.length === 0 ? ['No liked quotes yet.', ''] : quotes.flatMap((x) => [`> ${x.text}`, `> — ${x.author ?? 'FocusFlow'}`, ''])),
   ].join('\n');
+}
+
+// ---- settings note ----------------------------------------------------------------------
+// A tiny note that carries the app language between devices (and lets you change it from Obsidian).
+// It lives in its own folder so its file time can be read without listing every session note.
+
+export const settingsNoteFolder = (folder: string) => `${folder}/Settings`;
+export const settingsNotePath = (folder: string) => `${settingsNoteFolder(folder)}/FocusFlow settings.md`;
+
+export function settingsNote(language: LanguageSetting, updatedAt: number): string {
+  return [
+    '---',
+    'focusflow: settings',
+    `language: ${language}`,
+    `updated: ${new Date(updatedAt).toISOString()}`,
+    'tags:',
+    '  - focusflow/settings',
+    '---',
+    '# FocusFlow settings',
+    '',
+    '_Change `language` to `system`, `en`, `ru` or `uz` (Oʻzbekcha); the app picks it up on its next sync._',
+    '',
+  ].join('\n');
+}
+
+export interface ParsedSettingsNote {
+  language: LanguageSetting;
+  /** The `updated:` stamp, or null when it is missing or unreadable (a hand-made note). */
+  updatedAt: number | null;
+}
+
+export function parseSettingsNote(text: string): ParsedSettingsNote | null {
+  const fm = frontMatter(text);
+  if (!fm || fm.fields.focusflow !== 'settings') return null;
+  const raw = typeof fm.fields.language === 'string' ? fm.fields.language.trim().toLowerCase() : '';
+  if (!(LANGUAGE_SETTINGS as readonly string[]).includes(raw)) return null;
+  const stamp = typeof fm.fields.updated === 'string' ? Date.parse(fm.fields.updated) : NaN;
+  return { language: raw as LanguageSetting, updatedAt: Number.isFinite(stamp) ? stamp : null };
 }

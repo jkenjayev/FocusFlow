@@ -407,6 +407,29 @@ describe('SyncEngine', () => {
       expect(a.store.snapshot.shared.value.shortBreakMinutes).toBe(9);
     });
 
+    it('the app language travels with the shared settings', async () => {
+      const a = await makeDevice(notion, 'A');
+      const b = await makeDevice(notion, 'B');
+      a.store.setShared({ ...DEFAULT_SHARED, language: 'uz' }, 5000, true);
+      await a.sync.syncNow();
+      await b.sync.syncNow();
+      expect(b.store.snapshot.shared.value.language).toBe('uz');
+      // and a later change on the other device comes back
+      b.store.setShared({ ...DEFAULT_SHARED, language: 'ru' }, 900_000, true);
+      await b.sync.syncNow();
+      await a.sync.syncNow();
+      expect(a.store.snapshot.shared.value.language).toBe('ru');
+    });
+
+    it('settings saved by an older app (no language) load as "system"', async () => {
+      const a = await makeDevice(notion, 'A');
+      a.store.setShared({ ...DEFAULT_SHARED, focusMinutes: 30 }, 5000, true);
+      await a.sync.syncNow();
+      const b = await makeDevice(notion, 'B');
+      await b.sync.syncNow();
+      expect(b.store.snapshot.shared.value.language).toBe('system');
+    });
+
     it('never uploads device-only settings', async () => {
       const a = await makeDevice(notion, 'A');
       await a.sync.syncNow();

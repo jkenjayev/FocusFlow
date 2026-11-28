@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import '../i18n/messages';
 import type { IslandState } from '../core/island';
 import { IslandView, islandSeconds } from './IslandView';
 
@@ -10,7 +11,7 @@ const base: IslandState = {
   kind: 'focus', status: 'running', endsAt: NOW + 754_000, remainingMs: 0, plannedSeconds: 1500, theme: 'aurora',
   locked: false, sessionsToday: 3, goal: 8, skippedToday: 0, cycleDone: 1, cycleLength: 4,
   focusMinutesToday: 75, breaksTakenToday: 2, streakDays: 3,
-  cycleGoal: '', blockGoal: '', quoteId: null, quoteLiked: false, nextEvent: null, calendarWarnMinutes: 10, music: null,
+  cycleGoal: '', blockGoal: '', quoteId: null, quoteLiked: false, nextEvent: null, calendarWarnMinutes: 10, music: null, lang: 'en',
 };
 const view = (over: Partial<IslandState> = {}, expanded = false, onAction = vi.fn()) =>
   render(<IslandView state={{ ...base, ...over }} now={NOW} shape="notch" expanded={expanded} onAction={onAction} />);
@@ -102,5 +103,59 @@ describe('IslandView music', () => {
   it('shows no music row without music', () => {
     render(<IslandView state={base} {...props} expanded onAction={() => undefined} />);
     expect(screen.queryByRole('button', { name: /music/i })).toBeNull();
+  });
+});
+
+describe('IslandView translations', () => {
+  it('English is the default when the state carries no language', () => {
+    const { lang: _omit, ...noLang } = base;
+    render(<IslandView state={noLang as IslandState} now={NOW} shape="notch" expanded onAction={() => undefined} />);
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy();
+  });
+
+  it('Russian: phase wings, time label, buttons and facts', () => {
+    const onAction = vi.fn();
+    view({ lang: 'ru', skippedToday: 1 }, true, onAction);
+    expect(screen.getAllByText(/Фокус/).length).toBeGreaterThan(0);
+    expect(screen.getByLabelText('Фокус: оставшееся время').textContent).toBe('12:34');
+    fireEvent.click(screen.getByRole('button', { name: 'Пауза' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Прервать' }));
+    expect(onAction.mock.calls).toEqual([['toggle'], ['skip']]);
+    expect(screen.getByText('3/8 сегодня')).toBeTruthy();
+    expect(screen.getByText('1 перерыв пропущен')).toBeTruthy();
+  });
+
+  it('Russian plural of skipped breaks: 2 / 5', () => {
+    view({ lang: 'ru', skippedToday: 2 }, true);
+    expect(screen.getByText('2 перерыва пропущено')).toBeTruthy();
+    cleanup();
+    view({ lang: 'ru', skippedToday: 5 }, true);
+    expect(screen.getByText('5 перерывов пропущено')).toBeTruthy();
+  });
+
+  it('Uzbek: break buttons, firm note and facts', () => {
+    view({ lang: 'uz', kind: 'longBreak', skippedToday: 3 }, true);
+    expect(screen.getAllByText(/Uzoq tanaffus/).length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'Tanaffusni oʻtkazib yuborish' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Pauza' })).toBeTruthy();
+    expect(screen.getByText('Bugun: 3/8')).toBeTruthy();
+    expect(screen.getByText('3 tanaffus oʻtkazib yuborildi')).toBeTruthy();
+    cleanup();
+    view({ lang: 'uz', kind: 'shortBreak', locked: true }, true);
+    expect(screen.getByText(/Qatʼiy tanaffus/)).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('the "Now playing" row and music buttons are translated', () => {
+    view({ lang: 'ru', music: { state: 'playing', title: 'Lofi radio' } }, true);
+    expect(screen.getByText('Сейчас играет')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Приостановить музыку' })).toBeTruthy();
+    cleanup();
+    view({ lang: 'uz', music: { state: 'playing', title: 'Lofi radio' } }, true);
+    expect(screen.getByText('Hozir ijro etilmoqda')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Musiqani pauzaga qoʻyish' })).toBeTruthy();
+    cleanup();
+    view({ lang: 'ru', music: { state: 'loading', title: '' } }, true);
+    expect(screen.getByText('Загрузка…')).toBeTruthy();
   });
 });

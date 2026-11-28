@@ -23,6 +23,8 @@ mod sound;
 mod trayclick;
 #[cfg(desktop)]
 mod vault;
+#[cfg(desktop)]
+mod widget;
 #[cfg(mobile)]
 mod mobile_timer;
 // Shared by every platform.
@@ -109,6 +111,7 @@ pub fn run() {
         desktop::vault_write,
         desktop::tray_set_title,
         desktop::tray_set_click_mode,
+        desktop::tray_set_language,
         desktop::open_notion_page,
         desktop::sound_play,
         desktop::sound_say,

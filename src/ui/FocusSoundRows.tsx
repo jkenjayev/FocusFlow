@@ -1,11 +1,31 @@
 import { useEffect, useState } from 'react';
 import { parseYouTubeLink } from '../core/youtube';
+import type { TFunction } from '../i18n';
 import type { PlayerStatus } from '../platform/ports';
 import { IconVolume } from './Icons';
 import { SettingRow, Toggle } from './components';
 import { useApp, useController } from './context';
+import { useT } from './useT';
 
 type ShortcutCheck = { on: boolean; off: boolean } | { error: string } | null;
+
+/**
+ * Renders a translated text that carries a little inline markup: <b>, <i> and <code>.
+ * The tags are part of the message, so each language can bold the right words.
+ */
+export function Rich({ text }: { text: string }) {
+  const parts = text.split(/(<b>.*?<\/b>|<i>.*?<\/i>|<code>.*?<\/code>)/g);
+  return (
+    <>
+      {parts.map((part, i) => {
+        if (part.startsWith('<b>')) return <b key={i}>{part.slice(3, -4)}</b>;
+        if (part.startsWith('<i>')) return <i key={i}>{part.slice(3, -4)}</i>;
+        if (part.startsWith('<code>')) return <code key={i}>{part.slice(6, -7)}</code>;
+        return part;
+      })}
+    </>
+  );
+}
 
 /** The focus soundscape: a YouTube link and/or macOS Background Sounds (Hearing). */
 export function FocusSoundRows() {
@@ -17,15 +37,16 @@ export function FocusSoundRows() {
   );
 }
 
-function statusChip(music: PlayerStatus | null) {
+function statusChip(music: PlayerStatus | null, t: TFunction) {
   if (!music) return null;
-  if (music.state === 'playing') return <span className="chip ok">Playing</span>;
-  if (music.state === 'paused') return <span className="chip">Paused</span>;
-  if (music.state === 'loading') return <span className="chip warn">Loading…</span>;
-  return <span className="chip err" role="alert">{music.message ?? 'Could not play this link'}</span>;
+  if (music.state === 'playing') return <span className="chip ok">{t('settings.music.playing')}</span>;
+  if (music.state === 'paused') return <span className="chip">{t('settings.music.paused')}</span>;
+  if (music.state === 'loading') return <span className="chip warn">{t('settings.music.loading')}</span>;
+  return <span className="chip err" role="alert">{music.message ?? t('settings.music.failed')}</span>;
 }
 
 function FocusMusicRows() {
+  const t = useT();
   const c = useController();
   const s = useApp((x) => x.settings);
   const music = useApp((x) => x.music);
@@ -42,19 +63,19 @@ function FocusMusicRows() {
 
   return (
     <>
-      <SettingRow name="Focus music (YouTube)" desc="Plays a YouTube video or playlist in the background while you focus, and pauses it for breaks. It continues where it stopped. Turns the Mac-wide mute off, because that would silence it.">
-        <Toggle label="Focus music" checked={s.focusMusicEnabled} onChange={(v) => set({ focusMusicEnabled: v })} />
+      <SettingRow name={t('settings.music.name')} desc={t('settings.music.desc')}>
+        <Toggle label={t('settings.music.label')} checked={s.focusMusicEnabled} onChange={(v) => set({ focusMusicEnabled: v })} />
       </SettingRow>
       {s.focusMusicEnabled && (
         <div className="banner" style={{ margin: '2px 0 12px', display: 'grid', gap: 10 }}>
           <label className="field">
-            YouTube link
+            {t('settings.music.link')}
             <input
               className="input"
               type="url"
               inputMode="url"
               spellCheck={false}
-              placeholder="https://www.youtube.com/watch?v=…  or a playlist link"
+              placeholder={t('settings.music.placeholder')}
               aria-invalid={!valid}
               value={link}
               maxLength={300}
@@ -62,21 +83,21 @@ function FocusMusicRows() {
               onBlur={commit}
             />
           </label>
-          {!valid && <span className="chip err" role="alert">That is not a YouTube video or playlist link.</span>}
+          {!valid && <span className="chip err" role="alert">{t('settings.music.invalid')}</span>}
           <div className="row">
             <IconVolume style={{ color: 'var(--text-3)' }} />
-            <input type="range" min={0} max={100} step={5} aria-label="Music volume" value={s.focusMusicVolume} onChange={(e) => set({ focusMusicVolume: Number(e.target.value) })} />
+            <input type="range" min={0} max={100} step={5} aria-label={t('settings.music.volume')} value={s.focusMusicVolume} onChange={(e) => set({ focusMusicVolume: Number(e.target.value) })} />
             <span className="muted tnum small">{s.focusMusicVolume}%</span>
           </div>
           <div className="row">
             {testing ? (
-              <button className="btn sm" onClick={() => void c.stopMusic()}>Stop</button>
+              <button className="btn sm" onClick={() => void c.stopMusic()}>{t('settings.music.stop')}</button>
             ) : (
-              <button className="btn sm" disabled={!valid || link.trim() === ''} onClick={() => { commit(); void c.testMusic(); }}>Try it now</button>
+              <button className="btn sm" disabled={!valid || link.trim() === ''} onClick={() => { commit(); void c.testMusic(); }}>{t('settings.music.try')}</button>
             )}
-            {statusChip(music)}
+            {statusChip(music, t)}
           </div>
-          <span className="muted small">Some videos block playback outside YouTube, and YouTube may show ads. Pick another link if one does not play.</span>
+          <span className="muted small">{t('settings.music.note')}</span>
         </div>
       )}
     </>
@@ -84,6 +105,7 @@ function FocusMusicRows() {
 }
 
 function BackgroundSoundsRows() {
+  const t = useT();
   const c = useController();
   const s = useApp((x) => x.settings);
   const set = (patch: Parameters<typeof c.updateSettings>[0]) => void c.updateSettings(patch);
@@ -100,28 +122,28 @@ function BackgroundSoundsRows() {
 
   return (
     <>
-      <SettingRow name="Background Sounds (macOS Hearing)" desc="Turns on the Mac's own Background Sounds (rain, ocean, white noise…) while you focus and off for breaks. Uses two Shortcuts you create once.">
-        <Toggle label="Background Sounds" checked={s.bgSoundsDuringFocus} onChange={(v) => set({ bgSoundsDuringFocus: v })} />
+      <SettingRow name={t('settings.bgsounds.name')} desc={t('settings.bgsounds.desc')}>
+        <Toggle label={t('settings.bgsounds.label')} checked={s.bgSoundsDuringFocus} onChange={(v) => set({ bgSoundsDuringFocus: v })} />
       </SettingRow>
       {s.bgSoundsDuringFocus && (
         <div className="banner" style={{ margin: '2px 0 12px', display: 'grid', gap: 10 }}>
           <div>
-            <b>One-time setup (macOS has no public switch for Background Sounds):</b>
+            <b>{t('settings.bgsounds.setupTitle')}</b>
             <ol className="steps" style={{ marginTop: 6 }}>
-              <li>Open <b>Shortcuts</b> → new shortcut → action <b>Set Background Sounds</b> → <i>Turn Background Sounds On</i> (choose the sound you like). Name it as below.</li>
-              <li>Make a second shortcut with <b>Turn Background Sounds Off</b>.</li>
-              <li>Pick the sound itself in <b>System Settings → Accessibility → Audio → Background Sounds</b>.</li>
+              <li><Rich text={t('settings.bgsounds.step1')} /></li>
+              <li><Rich text={t('settings.bgsounds.step2')} /></li>
+              <li><Rich text={t('settings.bgsounds.step3')} /></li>
             </ol>
           </div>
           <div className="grid cols-2">
-            <label className="field">“On” shortcut name<input className="input" value={s.bgSoundsShortcutOn} onChange={(e) => set({ bgSoundsShortcutOn: e.target.value })} /></label>
-            <label className="field">“Off” shortcut name<input className="input" value={s.bgSoundsShortcutOff} onChange={(e) => set({ bgSoundsShortcutOff: e.target.value })} /></label>
+            <label className="field">{t('settings.shortcuts.onName')}<input className="input" value={s.bgSoundsShortcutOn} onChange={(e) => set({ bgSoundsShortcutOn: e.target.value })} /></label>
+            <label className="field">{t('settings.shortcuts.offName')}<input className="input" value={s.bgSoundsShortcutOff} onChange={(e) => set({ bgSoundsShortcutOff: e.target.value })} /></label>
           </div>
           <div className="row">
-            <button className="btn sm" onClick={() => void run()}>Check my shortcuts</button>
+            <button className="btn sm" onClick={() => void run()}>{t('settings.shortcuts.check')}</button>
             {check && ('error' in check
               ? <span className="chip err">{check.error}</span>
-              : <><span className={`chip ${check.on ? 'ok' : 'err'}`}>On: {check.on ? 'found' : 'missing'}</span><span className={`chip ${check.off ? 'ok' : 'err'}`}>Off: {check.off ? 'found' : 'missing'}</span></>)}
+              : <><span className={`chip ${check.on ? 'ok' : 'err'}`}>{check.on ? t('settings.shortcuts.onFound') : t('settings.shortcuts.onMissing')}</span><span className={`chip ${check.off ? 'ok' : 'err'}`}>{check.off ? t('settings.shortcuts.offFound') : t('settings.shortcuts.offMissing')}</span></>)}
           </div>
         </div>
       )}

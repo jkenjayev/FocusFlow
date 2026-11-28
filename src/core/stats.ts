@@ -1,3 +1,4 @@
+import { t as activeT, type TFunction } from '../i18n';
 import { localDayKey } from './format';
 import type { PhaseKind, SessionRecord } from './types';
 
@@ -197,35 +198,34 @@ export interface BreakHealth {
 /**
  * Turns skipped breaks into a clear message. Skipping now and then is human; skipping most
  * breaks is a health risk (eye strain, posture, fatigue), so the wording escalates.
+ *
+ * The text comes from the message catalog. `tr` defaults to the app's active language; the UI passes
+ * the translator of the language it shows. The core stays free of React.
  */
-export function assessBreakHealth(t: PeriodTotals, todaySkipped = 0): BreakHealth {
+export function assessBreakHealth(t: PeriodTotals, todaySkipped = 0, tr: TFunction = activeT): BreakHealth {
   const taken = t.shortBreaks + t.longBreaks;
   const total = taken + t.skippedBreaks;
   const rate = skipRate(t);
   const pct = Math.round(rate * 100);
   const base = { skipped: t.skippedBreaks, total, rate };
+  const skippedTitle = () => tr('insights.health.skippedTitle', { skipped: t.skippedBreaks, total, pct });
 
   if (total === 0) {
-    return { ...base, level: 'none', title: 'No breaks yet', message: 'Breaks are part of the work: they protect your eyes, back and focus.' };
+    return { ...base, level: 'none', title: tr('insights.health.none.title'), message: tr('insights.health.none.message') };
   }
   if (t.skippedBreaks === 0) {
-    return { ...base, level: 'good', title: 'Great break discipline', message: `You took all ${taken} break${taken === 1 ? '' : 's'}. Your eyes and posture thank you.` };
+    return { ...base, level: 'good', title: tr('insights.health.great.title'), message: tr('insights.health.great.message', { count: taken }) };
   }
   if (rate > 0.3 || todaySkipped >= 3) {
-    return {
-      ...base,
-      level: 'alert',
-      title: `${t.skippedBreaks} of ${total} breaks skipped (${pct}%)`,
-      message: 'Skipping this many breaks raises eye strain, back pain and fatigue, and lowers focus later in the day. Consider Firm break mode in Settings.',
-    };
+    return { ...base, level: 'alert', title: skippedTitle(), message: tr('insights.health.alert.message') };
   }
   if (rate > 0.1) {
-    return {
-      ...base,
-      level: 'warn',
-      title: `${t.skippedBreaks} of ${total} breaks skipped (${pct}%)`,
-      message: 'Short breaks protect your eyes, back and concentration. Try to take the next one.',
-    };
+    return { ...base, level: 'warn', title: skippedTitle(), message: tr('insights.health.warn.message') };
   }
-  return { ...base, level: 'good', title: 'Mostly on track', message: `${t.skippedBreaks} skipped of ${total} breaks (${pct}%). Keep it up.` };
+  return {
+    ...base,
+    level: 'good',
+    title: tr('insights.health.mostly.title'),
+    message: tr('insights.health.mostly.message', { skipped: t.skippedBreaks, total, pct }),
+  };
 }

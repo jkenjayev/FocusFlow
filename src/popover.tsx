@@ -4,6 +4,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import type { IslandState } from './core/island';
 import { THEMES } from './core/types';
+import './i18n/messages'; // each window is its own JS context: register the translations here
 import { PopoverView, type PopoverAction } from './ui/PopoverView';
 import { useFitHeight } from './ui/useFitHeight';
 import './styles.css';

@@ -9,6 +9,8 @@ import {
 import type { KeyValueStore } from '../storage/kv';
 import { TauriHttpClient } from '../sync/tauriHttp';
 import { playerQuery, type YouTubeSource } from '../core/youtube';
+import { t } from '../i18n';
+import '../i18n/messages';
 import type { Platform } from './ports';
 
 class TauriKv implements KeyValueStore {
@@ -77,6 +79,7 @@ export function createTauriPlatform(): Platform {
       bgSoundsDisable: () => invoke('focus_bgsounds_disable'),
     },
     player: createPlayerPort(),
+    widgets: { available: false, pin: async () => false },
     calendar: {
       status: () => invoke('calendar_status'),
       requestAccess: () => invoke('calendar_request_access'),
@@ -91,6 +94,7 @@ export function createTauriPlatform(): Platform {
     tray: {
       setTitle: (title) => invoke('tray_set_title', { title }),
       setClickMode: (mode) => invoke('tray_set_click_mode', { mode }),
+      setLanguage: (lang) => invoke('tray_set_language', { lang }),
     },
     island: {
       configure: (mode) => invoke<'off' | 'notch' | 'float' | 'unavailable'>('island_configure', { mode }),
@@ -103,7 +107,7 @@ export function createTauriPlatform(): Platform {
       write: (root, rel, content) => invoke('vault_write', { root, rel, content }),
     },
     async pickFolder() {
-      const chosen = await openDialog({ directory: true, multiple: false, title: 'Choose your Obsidian vault folder' });
+      const chosen = await openDialog({ directory: true, multiple: false, title: t('runtime.pickVault') });
       return typeof chosen === 'string' ? chosen : null;
     },
     app: { setDockVisible: (visible) => invoke('app_set_dock_visible', { visible }) },

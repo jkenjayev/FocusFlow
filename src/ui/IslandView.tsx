@@ -1,6 +1,6 @@
 import { formatClock } from '../core/format';
 import type { IslandState } from '../core/island';
-import { PHASE_LABEL } from '../core/types';
+import { isLang, translate, type Lang } from '../i18n';
 import { Equalizer, musicLabel } from './Equalizer';
 import { IconPause, IconPlay } from './Icons';
 
@@ -23,7 +23,9 @@ export function IslandView({ state, now, shape, expanded, onAction }: IslandView
   const seconds = islandSeconds(state, now);
   const progress = state.plannedSeconds > 0 ? 1 - seconds / state.plannedSeconds : 0;
   const running = state.status === 'running';
-  const label = PHASE_LABEL[state.kind];
+  const lang: Lang = isLang(state.lang) ? state.lang : 'en';
+  const tr = (key: string, vars?: Record<string, string | number>) => translate(lang, key, vars);
+  const label = tr(`phase.${state.kind}`);
   const music = state.music;
   const playing = music?.state === 'playing';
 
@@ -32,7 +34,7 @@ export function IslandView({ state, now, shape, expanded, onAction }: IslandView
       <div className="bar">
         <div className="left">{playing ? <Equalizer active bars={3} /> : <span className="pulse" />} {label}</div>
         <div aria-hidden="true" />
-        <div className="right" aria-label={`${label} time left`}>{formatClock(seconds)}{state.status === 'paused' ? ' ⏸' : ''}</div>
+        <div className="right" aria-label={tr('windows.timeLeft', { phase: label })}>{formatClock(seconds)}{state.status === 'paused' ? ' ⏸' : ''}</div>
       </div>
       {expanded && (
         <div className="panel">
@@ -46,26 +48,26 @@ export function IslandView({ state, now, shape, expanded, onAction }: IslandView
             <div className="music-row" data-state={music.state}>
               <Equalizer active={playing} />
               <span className="mtext">
-                <small>{musicLabel(music.state)}</small>
+                <small>{musicLabel(music.state, lang)}</small>
                 <b title={music.title || undefined}>{music.title || 'YouTube'}</b>
               </span>
-              <button className="mbtn" aria-label={music.state === 'paused' ? 'Resume music' : 'Pause music'} onClick={() => onAction('music')}>
+              <button className="mbtn" aria-label={tr(music.state === 'paused' ? 'windows.music.resume' : 'windows.music.pause')} onClick={() => onAction('music')}>
                 {music.state === 'paused' ? <IconPlay width={15} height={15} /> : <IconPause width={15} height={15} />}
               </button>
             </div>
           )}
           <div className="acts">
             {state.locked ? (
-              <span className="locked">Firm break: step away until it ends.</span>
+              <span className="locked">{tr('windows.firmNote')}</span>
             ) : (
               <>
-                <button className="main" onClick={() => onAction('toggle')}>{running ? 'Pause' : state.status === 'paused' ? 'Resume' : 'Start'}</button>
-                <button onClick={() => onAction('skip')}>{state.kind === 'focus' ? 'Abandon' : 'Skip break'}</button>
+                <button className="main" onClick={() => onAction('toggle')}>{tr(running ? 'common.pause' : state.status === 'paused' ? 'common.resume' : 'common.start')}</button>
+                <button onClick={() => onAction('skip')}>{tr(state.kind === 'focus' ? 'windows.island.abandon' : 'windows.skipBreak')}</button>
               </>
             )}
             <div className="facts">
-              <span>{state.sessionsToday}/{state.goal} today</span>
-              {state.skippedToday > 0 && <span className="warn">{state.skippedToday} break{state.skippedToday === 1 ? '' : 's'} skipped</span>}
+              <span>{tr('windows.island.today', { done: state.sessionsToday, goal: state.goal })}</span>
+              {state.skippedToday > 0 && <span className="warn">{tr('windows.island.breaksSkipped', { count: state.skippedToday })}</span>}
             </div>
           </div>
         </div>

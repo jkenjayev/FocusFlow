@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import '../i18n/messages';
+import { getActiveLanguage, setActiveLanguage } from '../i18n';
 import { isLoggable, nextEvent, sessionEventTitle, untilLabel, upcomingNote } from './calendar';
 import type { SessionRecord } from './types';
 
@@ -87,5 +89,42 @@ describe('untilLabel', () => {
     expect(untilLabel(59, false)).toBe('in 59 min');
     expect(untilLabel(60, false)).toBe('in 1 h');
     expect(untilLabel(65, false)).toBe('in 1 h 5 min');
+  });
+});
+
+describe('untilLabel translations', () => {
+  it('Russian: abbreviations, so plural forms never matter (1 / 2 / 5 мин)', () => {
+    expect(untilLabel(0, true, 'ru')).toBe('сейчас');
+    expect(untilLabel(1, false, 'ru')).toBe('через 1 мин');
+    expect(untilLabel(2, false, 'ru')).toBe('через 2 мин');
+    expect(untilLabel(5, false, 'ru')).toBe('через 5 мин');
+    expect(untilLabel(21, false, 'ru')).toBe('через 21 мин');
+    expect(untilLabel(60, false, 'ru')).toBe('через 1 ч');
+    expect(untilLabel(65, false, 'ru')).toBe('через 1 ч 5 мин');
+    expect(untilLabel(125, false, 'ru')).toBe('через 2 ч 5 мин');
+  });
+
+  it('Uzbek: the time comes first, then "keyin"', () => {
+    expect(untilLabel(0, false, 'uz')).toBe('hozir');
+    expect(untilLabel(1, false, 'uz')).toBe('1 daqiqadan keyin');
+    expect(untilLabel(12, false, 'uz')).toBe('12 daqiqadan keyin');
+    expect(untilLabel(60, false, 'uz')).toBe('1 soatdan keyin');
+    expect(untilLabel(65, false, 'uz')).toBe('1 soat 5 daqiqadan keyin');
+  });
+
+  it('English stays as before when asked for explicitly', () => {
+    expect(untilLabel(65, false, 'en')).toBe('in 1 h 5 min');
+  });
+
+  it('follows the active language when none is given', () => {
+    const before = getActiveLanguage();
+    try {
+      setActiveLanguage('ru');
+      expect(untilLabel(12, false)).toBe('через 12 мин');
+      setActiveLanguage('uz');
+      expect(untilLabel(12, false)).toBe('12 daqiqadan keyin');
+    } finally {
+      setActiveLanguage(before);
+    }
   });
 });

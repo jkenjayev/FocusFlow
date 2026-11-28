@@ -1,4 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { t } from '../i18n';
+import '../i18n/messages'; // makes sure the wording is registered, even where only this file is used
 
 // ---------- TimerRing ----------
 export interface TimerRingProps {
@@ -68,7 +70,7 @@ export function Stepper({ label, value, min, max, step = 1, unit, onChange }: St
   };
   return (
     <div className="stepper" role="group" aria-label={label}>
-      <button type="button" aria-label={`Decrease ${label}`} disabled={value <= min} onClick={() => onChange(clamp(value - step))}>−</button>
+      <button type="button" aria-label={t('shell.stepper.decrease', { label })} disabled={value <= min} onClick={() => onChange(clamp(value - step))}>−</button>
       <input
         aria-label={label}
         className="tnum"
@@ -79,7 +81,7 @@ export function Stepper({ label, value, min, max, step = 1, unit, onChange }: St
         onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
       />
       {unit ? <span className="unit">{unit}</span> : null}
-      <button type="button" aria-label={`Increase ${label}`} disabled={value >= max} onClick={() => onChange(clamp(value + step))}>+</button>
+      <button type="button" aria-label={t('shell.stepper.increase', { label })} disabled={value >= max} onClick={() => onChange(clamp(value + step))}>+</button>
     </div>
   );
 }

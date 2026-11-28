@@ -1,12 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import '../i18n/messages';
+import { authorOf, quoteById, quoteText } from '../core/quotes';
+import { catalogOf } from '../i18n';
 import { BREAK_TIPS, OverlayView, overlayShouldAutoClose, parseOverlayParams, tipFor } from './OverlayView';
 
 afterEach(cleanup);
 
 describe('parseOverlayParams', () => {
   it('accepts a valid break', () => {
-    expect(parseOverlayParams('?kind=shortBreak&endsAt=1700000000000&skip=1&next=Focus')).toEqual({ kind: 'shortBreak', endsAt: 1700000000000, allowSkip: true, theme: 'aurora', goal: '', cycle: '', quoteId: null, liked: false });
+    expect(parseOverlayParams('?kind=shortBreak&endsAt=1700000000000&skip=1&next=Focus')).toEqual({ kind: 'shortBreak', endsAt: 1700000000000, allowSkip: true, theme: 'aurora', lang: 'en', goal: '', cycle: '', quoteId: null, liked: false });
     expect(parseOverlayParams('?kind=longBreak&endsAt=5&skip=0')?.allowSkip).toBe(false);
   });
 
@@ -21,8 +24,17 @@ describe('parseOverlayParams', () => {
   });
 });
 
+describe('overlay language', () => {
+  it('reads the language the app passed, and falls back to English', () => {
+    expect(parseOverlayParams('?kind=shortBreak&endsAt=5&lang=ru')?.lang).toBe('ru');
+    expect(parseOverlayParams('?kind=shortBreak&endsAt=5&lang=uz')?.lang).toBe('uz');
+    for (const bad of ['', 'de', 'RU', 'ru;x']) expect(parseOverlayParams(`?kind=shortBreak&endsAt=5&lang=${bad}`)?.lang, bad).toBe('en');
+    expect(parseOverlayParams('?kind=shortBreak&endsAt=5')?.lang).toBe('en');
+  });
+});
+
 describe('OverlayView', () => {
-  const base = { kind: 'longBreak' as const, endsAt: 120_000, allowSkip: true, theme: 'aurora' as const, goal: '', cycle: '', quoteId: null, liked: false };
+  const base = { kind: 'longBreak' as const, endsAt: 120_000, allowSkip: true, theme: 'aurora' as const, lang: 'en' as const, goal: '', cycle: '', quoteId: null, liked: false };
 
   it('shows the clock, break type and a tip', () => {
     render(<OverlayView params={base} clock="14:59" onSkip={() => undefined} />);
@@ -77,7 +89,7 @@ describe('OverlayView', () => {
 });
 
 describe('quote screen', () => {
-  const quote = { kind: 'quote' as const, endsAt: 120_000, allowSkip: false, theme: 'aurora' as const, goal: 'Tenses', cycle: '', quoteId: 'q013', liked: false };
+  const quote = { kind: 'quote' as const, endsAt: 120_000, allowSkip: false, theme: 'aurora' as const, lang: 'en' as const, goal: 'Tenses', cycle: '', quoteId: 'q013', liked: false };
 
   it('parses a quote screen only with a known quote id', () => {
     expect(parseOverlayParams('?kind=quote&endsAt=5&quote=q013&liked=1&goal=Tenses')).toMatchObject({ kind: 'quote', quoteId: 'q013', liked: true, goal: 'Tenses' });
@@ -128,5 +140,83 @@ describe('overlayShouldAutoClose', () => {
     expect(overlayShouldAutoClose(b, 1_000)).toBe(false);
     expect(overlayShouldAutoClose(b, 1_000 + 15_000)).toBe(false);
     expect(overlayShouldAutoClose(b, 1_000 + 15_001)).toBe(true);
+  });
+});
+
+describe('OverlayView translations', () => {
+  const brk = { kind: 'longBreak' as const, endsAt: 120_000, allowSkip: true, theme: 'aurora' as const, goal: '', cycle: '', quoteId: null, liked: false };
+  const quote = { kind: 'quote' as const, endsAt: 120_000, allowSkip: false, theme: 'aurora' as const, goal: 'Tenses', cycle: '', quoteId: 'q013', liked: false };
+
+  it('the English tips in the catalog are exactly BREAK_TIPS, in order', () => {
+    BREAK_TIPS.forEach((tip, i) => expect(catalogOf('en')[`windows.tip.${i + 1}`]).toBe(tip));
+    expect(Object.keys(catalogOf('en')).filter((k) => k.startsWith('windows.tip.'))).toHaveLength(BREAK_TIPS.length);
+  });
+
+  it('tipFor picks the same tip index in every language', () => {
+    for (const endsAt of [0, 60_000, 123_456_789, 1_700_000_000_000]) {
+      const i = BREAK_TIPS.indexOf(tipFor(endsAt));
+      expect(i).toBeGreaterThanOrEqual(0);
+      expect(tipFor(endsAt, 'ru')).toBe(catalogOf('ru')[`windows.tip.${i + 1}`]);
+      expect(tipFor(endsAt, 'uz')).toBe(catalogOf('uz')[`windows.tip.${i + 1}`]);
+      expect(tipFor(endsAt, 'ru')).not.toBe(tipFor(endsAt));
+    }
+  });
+
+  it('Russian break screen: type, tip, skip button, hint and goals', () => {
+    render(<OverlayView params={{ ...brk, lang: 'ru', goal: 'Графы', cycle: 'Алгоритмы' }} clock="05:00" onSkip={() => undefined} />);
+    expect(screen.getByText('Длинный перерыв')).toBeTruthy();
+    expect(screen.getByText(tipFor(brk.endsAt, 'ru'))).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Пропустить перерыв' })).toBeTruthy();
+    expect(screen.getByText(/учитываются на панели/)).toBeTruthy();
+    expect(screen.getByText('Вы работали над')).toBeTruthy();
+    expect(screen.getByText('Цель цикла')).toBeTruthy();
+    expect(screen.queryByText('Skip break')).toBeNull();
+  });
+
+  it('Uzbek break screen: type, tip, skip button and hint', () => {
+    render(<OverlayView params={{ ...brk, kind: 'shortBreak', lang: 'uz' }} clock="05:00" onSkip={() => undefined} />);
+    expect(screen.getByText('Qisqa tanaffus')).toBeTruthy();
+    expect(screen.getByText(tipFor(brk.endsAt, 'uz'))).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Tanaffusni oʻtkazib yuborish' })).toBeTruthy();
+    expect(screen.getByText(/hisobga olinadi/)).toBeTruthy();
+  });
+
+  it('firm break hint is translated and still has no button', () => {
+    render(<OverlayView params={{ ...brk, allowSkip: false, lang: 'ru' }} clock="05:00" onSkip={() => undefined} />);
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByText(/Строгий перерыв/)).toBeTruthy();
+    cleanup();
+    render(<OverlayView params={{ ...brk, allowSkip: false, lang: 'uz' }} clock="05:00" onSkip={() => undefined} />);
+    expect(screen.getByText(/Qatʼiy tanaffus/)).toBeTruthy();
+  });
+
+  it('Russian quote screen: welcome, quote in Russian, buttons', () => {
+    const onLike = vi.fn();
+    const onStart = vi.fn();
+    const onClose = vi.fn();
+    render(<OverlayView params={{ ...quote, lang: 'ru' }} clock="" onSkip={() => undefined} onLike={onLike} onStart={onStart} onClose={onClose} />);
+    const q = quoteById('q013')!;
+    expect(screen.getByText('С возвращением')).toBeTruthy();
+    expect(screen.getByText(`“${quoteText(q, 'ru')}”`)).toBeTruthy();
+    expect(screen.getByText(`— ${authorOf(q, 'ru')}`)).toBeTruthy();
+    expect(screen.getByText('Следующий блок')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Добавить цитату в избранное' }));
+    expect(onLike).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Убрать из избранных цитат' }).textContent).toContain('В избранном');
+    fireEvent.click(screen.getByRole('button', { name: 'Начать фокус' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }));
+    expect(onStart).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('Uzbek quote screen buttons', () => {
+    render(<OverlayView params={{ ...quote, lang: 'uz' }} clock="" onSkip={() => undefined} />);
+    const q = quoteById('q013')!;
+    expect(screen.getByText('Yana xush kelibsiz')).toBeTruthy();
+    expect(screen.getByText(`“${quoteText(q, 'uz')}”`)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Iqtibosni sevimlilarga qoʻshish' }).textContent).toContain('Sevimlilarga');
+    expect(screen.getByRole('button', { name: 'Fokusni boshlash' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Yopish' })).toBeTruthy();
+    expect(screen.getByText('Keyingi blok')).toBeTruthy();
   });
 });

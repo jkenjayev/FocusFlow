@@ -1,3 +1,4 @@
+import { LANGUAGE_SETTINGS, type LanguageSetting } from '../i18n';
 import {
   SIGNAL_SOUNDS,
   THEMES,
@@ -22,6 +23,7 @@ export const DEFAULT_SHARED: SharedSettings = {
   dailyGoalSessions: 8,
   syncOnChange: true,
   syncIntervalMinutes: 60,
+  language: 'system',
 };
 
 export const DEFAULT_DEVICE: DeviceSettings = {
@@ -162,6 +164,7 @@ export function sanitizeShared(input: unknown): SharedSettings {
     dailyGoalSessions: clampInt(raw.dailyGoalSessions, LIMITS.dailyGoalSessions, d.dailyGoalSessions),
     syncOnChange: bool(raw.syncOnChange, d.syncOnChange),
     syncIntervalMinutes: clampInt(raw.syncIntervalMinutes, LIMITS.syncIntervalMinutes, d.syncIntervalMinutes),
+    language: oneOf<LanguageSetting>(raw.language, LANGUAGE_SETTINGS, d.language),
   };
 }
 

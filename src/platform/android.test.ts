@@ -39,6 +39,27 @@ describe('Android platform', () => {
     expect(p.features).toEqual({ desktopShell: false, focusControl: false, obsidian: false, backgroundAlerts: true, mobileLayout: true, calendar: false });
   });
 
+  it('feeds the app summary to the home-screen widgets and can ask the launcher to add one', async () => {
+    const p = createAndroidPlatform();
+    const state = { kind: 'focus', status: 'running' } as unknown as Parameters<typeof p.island.update>[0];
+    await p.island.update(state);
+    expect(h.invoke).toHaveBeenCalledWith('plugin:timer|widget', { state: JSON.stringify(state) });
+    h.invoke.mockResolvedValueOnce({ requested: true });
+    await expect(p.widgets.pin('today')).resolves.toBe(true);
+    expect(h.invoke).toHaveBeenLastCalledWith('plugin:timer|pinWidget', { kind: 'today' });
+    h.invoke.mockResolvedValueOnce({ requested: false });
+    await expect(p.widgets.pin('timer')).resolves.toBe(false);
+    h.invoke.mockRejectedValueOnce(new Error('no launcher'));
+    await expect(p.widgets.pin('timer')).resolves.toBe(false);
+    expect(p.widgets.available).toBe(true);
+  });
+
+  it('a failing widget update never breaks the app', async () => {
+    const p = createAndroidPlatform();
+    h.invoke.mockRejectedValueOnce(new Error('plugin missing'));
+    await expect(p.island.update({} as never)).resolves.toBeUndefined();
+  });
+
   it('desktop-only features are harmless no-ops', async () => {
     const p = createAndroidPlatform();
     await expect(p.focus.dndEnable('a', 'b')).resolves.toBeUndefined();

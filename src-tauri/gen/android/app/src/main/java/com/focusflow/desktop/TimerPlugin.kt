@@ -1,6 +1,12 @@
 package com.focusflow.desktop
 
 import android.app.Activity
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import com.focusflow.desktop.widget.TimerWidget
+import com.focusflow.desktop.widget.TodayWidget
+import com.focusflow.desktop.widget.WidgetRenderer
+import com.focusflow.desktop.widget.WidgetStore
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
@@ -14,6 +20,18 @@ class TimerNoticeArgs {
     /** Epoch milliseconds when the running phase ends. 0 when paused. */
     var endsAt: Long = 0
     var paused: Boolean = false
+}
+
+@InvokeArg
+class WidgetArgs {
+    /** The app's summary as JSON (the same one the Mac popover gets). */
+    var state: String = ""
+}
+
+@InvokeArg
+class PinArgs {
+    /** "timer" or "today". */
+    var kind: String = "timer"
 }
 
 /**
@@ -44,5 +62,28 @@ class TimerPlugin(private val activity: Activity) : Plugin(activity) {
         TimerService.stop(activity)
         TimerNotification.manager(activity).cancel(TimerNotification.NOTIFICATION_ID)
         invoke.resolve()
+    }
+
+    /** The app's latest summary: store it and redraw the home-screen widgets. */
+    @Command
+    fun widget(invoke: Invoke) {
+        val args = invoke.parseArgs(WidgetArgs::class.java)
+        if (args.state.isNotEmpty() && args.state.length <= 8000) {
+            WidgetStore.save(activity, args.state)
+            WidgetRenderer.updateAll(activity)
+        }
+        invoke.resolve()
+    }
+
+    /** Asks the launcher to add a widget to the home screen (the user confirms in a system dialog). */
+    @Command
+    fun pinWidget(invoke: Invoke) {
+        val args = invoke.parseArgs(PinArgs::class.java)
+        val mgr = AppWidgetManager.getInstance(activity)
+        val target = ComponentName(activity, if (args.kind == "today") TodayWidget::class.java else TimerWidget::class.java)
+        val ok = mgr.isRequestPinAppWidgetSupported && mgr.requestPinAppWidget(target, null, null)
+        val result = app.tauri.plugin.JSObject()
+        result.put("requested", ok)
+        invoke.resolve(result)
     }
 }

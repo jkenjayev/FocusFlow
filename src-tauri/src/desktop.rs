@@ -248,7 +248,7 @@ pub fn tray_set_click_mode(app: AppHandle, mode: String) -> Result<(), String> {
     let mode = trayclick::ClickMode::parse(&mode)?;
     *app.state::<trayclick::TrayState>().mode.lock().map_err(|e| e.to_string())? = mode;
     if let Some(tray) = app.tray_by_id("main") {
-        let menu = app.state::<TrayMenu>().0.clone();
+        let menu = app.state::<TrayMenu>().menu.clone();
         let res = if trayclick::menu_attached(mode) { tray.set_menu(Some(menu)) } else { tray.set_menu(None::<Menu<tauri::Wry>>) };
         res.map_err(|e| e.to_string())?;
     }
@@ -270,19 +270,73 @@ pub fn show_main(app: &AppHandle) {
     }
 }
 
-/// The classic menu, kept so it can be attached or detached when the click mode changes.
-pub struct TrayMenu(Menu<tauri::Wry>);
+/// Texts of the classic right-click tray menu in English, Russian and Uzbek. The product name
+/// stays Latin everywhere. Kept as a plain table so it is easy to test.
+pub mod tray_labels {
+    #[derive(Debug, PartialEq, Eq, Clone, Copy)]
+    pub struct Labels {
+        pub open: &'static str,
+        pub toggle: &'static str,
+        pub skip: &'static str,
+        pub quit: &'static str,
+    }
+
+    pub const EN: Labels = Labels { open: "Open FocusFlow", toggle: "Start / Pause", skip: "Skip phase", quit: "Quit FocusFlow" };
+    pub const RU: Labels = Labels { open: "Открыть FocusFlow", toggle: "Старт / Пауза", skip: "Пропустить этап", quit: "Выйти из FocusFlow" };
+    // Uzbek (Latin): oʻ and gʻ use U+02BB.
+    pub const UZ: Labels = Labels { open: "FocusFlow ni ochish", toggle: "Boshlash / Pauza", skip: "Bosqichni oʻtkazib yuborish", quit: "FocusFlow dan chiqish" };
+
+    /// "en" | "ru" | "uz"; anything else is English.
+    pub fn normalize(lang: &str) -> &'static str {
+        match lang {
+            "ru" => "ru",
+            "uz" => "uz",
+            _ => "en",
+        }
+    }
+
+    pub fn labels(lang: &str) -> Labels {
+        match normalize(lang) {
+            "ru" => RU,
+            "uz" => UZ,
+            _ => EN,
+        }
+    }
+}
+
+/// The classic menu, kept so it can be attached or detached when the click mode changes, and its
+/// items so they can be relabelled when the app language changes.
+pub struct TrayMenu {
+    menu: Menu<tauri::Wry>,
+    open: MenuItem<tauri::Wry>,
+    toggle: MenuItem<tauri::Wry>,
+    skip: MenuItem<tauri::Wry>,
+    quit: MenuItem<tauri::Wry>,
+}
+
+/// Relabels the classic tray menu in the app's language ("en" | "ru" | "uz"; anything else is English).
+#[tauri::command]
+pub fn tray_set_language(app: AppHandle, lang: String) -> Result<(), String> {
+    let l = tray_labels::labels(&lang);
+    let m = app.state::<TrayMenu>();
+    m.open.set_text(l.open).map_err(|e| e.to_string())?;
+    m.toggle.set_text(l.toggle).map_err(|e| e.to_string())?;
+    m.skip.set_text(l.skip).map_err(|e| e.to_string())?;
+    m.quit.set_text(l.quit).map_err(|e| e.to_string())?;
+    Ok(())
+}
 
 fn setup_tray(app: &AppHandle, mode: trayclick::ClickMode) -> tauri::Result<()> {
-    let open = MenuItem::with_id(app, "open", "Open FocusFlow", true, None::<&str>)?;
-    let toggle = MenuItem::with_id(app, "toggle", "Start / Pause", true, None::<&str>)?;
-    let skip = MenuItem::with_id(app, "skip", "Skip phase", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit FocusFlow", true, Some("Cmd+Q"))?;
+    let l = tray_labels::EN;
+    let open = MenuItem::with_id(app, "open", l.open, true, None::<&str>)?;
+    let toggle = MenuItem::with_id(app, "toggle", l.toggle, true, None::<&str>)?;
+    let skip = MenuItem::with_id(app, "skip", l.skip, true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", l.quit, true, Some("Cmd+Q"))?;
     let sep = PredefinedMenuItem::separator(app)?;
     let sep2 = PredefinedMenuItem::separator(app)?;
     let menu = Menu::with_items(app, &[&open, &sep, &toggle, &skip, &sep2, &quit])?;
 
-    app.manage(TrayMenu(menu.clone()));
+    app.manage(TrayMenu { menu: menu.clone(), open, toggle, skip, quit });
     let mut builder = TrayIconBuilder::with_id("main")
         .icon(Image::from_bytes(include_bytes!("../icons/tray.png"))?)
         .icon_as_template(true)
@@ -413,6 +467,49 @@ pub fn on_run_event(handle: &AppHandle, event: &RunEvent) {
 #[cfg(test)]
 mod tests {
     use super::show_in_dock_from_json;
+    use super::tray_labels::{labels, normalize, EN, RU, UZ};
+
+    fn all(l: super::tray_labels::Labels) -> [&'static str; 4] {
+        [l.open, l.toggle, l.skip, l.quit]
+    }
+
+    #[test]
+    fn every_language_has_every_tray_label() {
+        for l in [EN, RU, UZ] {
+            for text in all(l) {
+                assert!(!text.trim().is_empty());
+            }
+        }
+    }
+
+    #[test]
+    fn tray_labels_are_really_translated_and_keep_the_product_name() {
+        for (en, (ru, uz)) in all(EN).iter().zip(all(RU).iter().zip(all(UZ).iter())) {
+            assert_ne!(en, ru);
+            assert_ne!(en, uz);
+        }
+        for l in [EN, RU, UZ] {
+            assert!(l.open.contains("FocusFlow") && l.quit.contains("FocusFlow"));
+        }
+        assert!(all(RU).iter().all(|t| t.chars().any(|c| ('\u{0400}'..='\u{04FF}').contains(&c))));
+        // Uzbek is Latin script and never uses a straight apostrophe after o or g.
+        for t in all(UZ) {
+            assert!(!t.chars().any(|c| ('\u{0400}'..='\u{04FF}').contains(&c)));
+            assert!(!t.contains("o'") && !t.contains("g'"));
+        }
+    }
+
+    #[test]
+    fn unknown_language_falls_back_to_english() {
+        assert_eq!(labels("de"), EN);
+        assert_eq!(labels(""), EN);
+        assert_eq!(labels("RU"), EN);
+        assert_eq!(labels("ru"), RU);
+        assert_eq!(labels("uz"), UZ);
+        assert_eq!(normalize("fr"), "en");
+        assert_eq!(normalize("ru"), "ru");
+        assert_eq!(normalize("uz"), "uz");
+    }
 
     #[test]
     fn dock_is_hidden_unless_the_user_turned_it_on() {

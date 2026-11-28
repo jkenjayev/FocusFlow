@@ -1,0 +1,26 @@
+# ADR 0008: Home-screen widgets (Android) and macOS widgets
+
+Status: Android accepted and verified; macOS built but **not active** with ad-hoc signing (see "macOS result"). Display plus tap-to-open.
+
+## Android
+- Two widgets (`TimerWidget`, `TodayWidget`) drawn with `RemoteViews` from the app's own summary (the same JSON the Mac popover gets). The app pushes it through `island.update` to the Kotlin plugin, which stores it and redraws.
+- The timer counts down with a system-drawn `Chronometer`, so it is exact without any update. The progress ring is refreshed every 15 s by the existing foreground service while a phase runs, and once more when it ends (the widget then says "Time's up" instead of counting below zero).
+- Light and dark colours, the app's six palettes, text in the app's chosen language (resources for en/ru/uz, plurals included).
+- Settings > Appearance has "Add timer widget" / "Add today widget" (`requestPinAppWidget`); the launcher asks the user to confirm.
+- Pure logic (`WidgetLogic.kt`) has JVM unit tests (9). The rest was checked on the emulator.
+
+## macOS
+- A WidgetKit extension in Swift (`macos-widget/`), built by `scripts/embed-widget.sh` with `swiftc` (no Xcode project) and embedded in `FocusFlow.app/Contents/PlugIns`. macOS 14 or newer.
+- Timer (small): live countdown (`Text(timerInterval:)`), phase, cycle dots, goal. Today (medium): focus time, goal ring, streak, skipped breaks, next meeting.
+- The extension is sandboxed. It reads one file, `~/Library/Application Support/com.focusflow.desktop/widget.json`, through a read-only sandbox exception. The app writes it (`widget.rs`, only the fields the widgets show, only when one changed) and asks WidgetKit to redraw through a 10-line Swift bridge linked into the app (`focusflow_reload_widgets`).
+- Everything is signed ad-hoc, as chosen for the first try.
+
+### macOS result (checked on this Mac, macOS 15.8)
+- Works: the extension builds for Apple Silicon and Intel, `pluginkit` lists `com.focusflow.desktop.widget` under `/Applications/FocusFlow.app`, the app writes `widget.json` with only the widget fields, and the Swift bridge links into the app.
+- Does not work: macOS's widget service (`chronod`) logs "Requested to add extension, but purging instead because we shouldn't cache it" and "Ignoring restricted or unknown extension com.focusflow.desktop". With an ad-hoc signature (no Team ID) the widgets are not offered in Edit Widgets.
+- Next step needs a signing identity with a Team ID: the Apple Development certificate that is in the owner's keychain (stable identity, but ties the signature to that Apple ID and macOS may ask for keychain access), or a paid Developer ID. Not done without the owner's decision. Nothing else in the design changes.
+
+## Consequences / risks
+- The widgets show the app's last summary; if the app has never run they show an invitation to open it.
+- macOS widget visuals could not be seen in the session that built them; only registration and logs were checked.
+- A Mac without Xcode command-line tools builds the app without the widget (the script skips it) and without the instant-refresh bridge (widgets refresh on their own schedule).

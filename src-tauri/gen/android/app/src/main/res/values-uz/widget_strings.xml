@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name_widget">FocusFlow</string>
+    <string name="widget_timer_name">FocusFlow taymeri</string>
+    <string name="widget_timer_desc">Fokus va tanaffuslar uchun jonli teskari sanoq</string>
+    <string name="widget_today_name">FocusFlow: bugun</string>
+    <string name="widget_today_desc">Fokus vaqti, kunlik maqsad, ketma-ket kunlar va oʻtkazib yuborilgan tanaffuslar</string>
+    <string name="widget_focus">Fokus</string>
+    <string name="widget_short_break">Qisqa tanaffus</string>
+    <string name="widget_long_break">Uzoq tanaffus</string>
+    <string name="widget_paused">pauza</string>
+    <string name="widget_ready">tayyor</string>
+    <string name="widget_time_up">Vaqt tugadi</string>
+    <string name="widget_open_app">Boshlash uchun FocusFlow ilovasini oching</string>
+    <string name="widget_today">Bugun</string>
+    <string name="widget_focus_time">fokus vaqti</string>
+    <string name="widget_sessions">seans</string>
+    <string name="widget_unit_h">soat</string>
+    <string name="widget_unit_m">daq</string>
+    <string name="widget_pin_failed">Launcheringiz bu yerdan vidjet qoʻshishga ruxsat bermaydi. Bosh ekranni bosib turing va «Vidjetlar»ni tanlang.</string>
+    <plurals name="widget_streak">
+        <item quantity="one">%d kunlik seriya</item>
+        <item quantity="other">%d kunlik seriya</item>
+    </plurals>
+    <plurals name="widget_skipped">
+        <item quantity="one">%d ta tanaffus oʻtkazib yuborildi</item>
+        <item quantity="other">%d ta tanaffus oʻtkazib yuborildi</item>
+    </plurals>
+</resources>

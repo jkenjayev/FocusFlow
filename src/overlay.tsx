@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { formatClock } from './core/format';
+import './i18n/messages'; // each window is its own JS context: register the translations here
 import { OverlayView, overlayShouldAutoClose, parseOverlayParams } from './ui/OverlayView';
 import './styles.css';
 

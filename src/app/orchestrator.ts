@@ -1,8 +1,22 @@
 import { formatClock } from '../core/format';
-import { PHASE_LABEL, type PhaseKind, type SessionRecord, type Settings } from '../core/types';
+import { type PhaseKind, type SessionRecord, type Settings } from '../core/types';
 import type { EngineEvent, EngineSnapshot, TimerEngine } from '../core/engine';
 import type { NotifierPort, OverlayPort, SoundPort } from '../platform/ports';
+import { getActiveLanguage, t } from '../i18n';
+import '../i18n/messages';
 import type { FocusEnvironment } from './focusEnvironment';
+
+/** The phase name in the app's language (the `phase.*` messages; `PHASE_LABEL` stays English). */
+function phaseLabel(kind: PhaseKind): string {
+  switch (kind) {
+    case 'focus':
+      return t('phase.focus');
+    case 'shortBreak':
+      return t('phase.shortBreak');
+    case 'longBreak':
+      return t('phase.longBreak');
+  }
+}
 
 export interface OrchestratorDeps {
   engine: TimerEngine;
@@ -100,13 +114,13 @@ export class Orchestrator {
 
   /** Phones: let the OS post the end-of-phase alert even if the app is backgrounded. */
   private async showNotice(snap: EngineSnapshot): Promise<void> {
-    const label = PHASE_LABEL[snap.kind];
+    const label = phaseLabel(snap.kind);
     const goal = snap.blockGoal ? ` · ${snap.blockGoal}` : '';
     const running = snap.status === 'running' && snap.endsAt !== null;
     await this.d.notifier
       .timerNotice({
-        title: `${label}${running ? '' : ' · paused'}${goal}`,
-        text: running ? 'Time left' : `${formatClock(snap.remainingMs / 1000)} left`,
+        title: `${running ? label : t('runtime.notice.pausedTitle', { label })}${goal}`,
+        text: running ? t('runtime.notice.timeLeft') : t('runtime.notice.clockLeft', { time: formatClock(snap.remainingMs / 1000) }),
         endsAt: running ? snap.endsAt : null,
         paused: !running,
       })
@@ -116,8 +130,8 @@ export class Orchestrator {
   private async scheduleAlert(snap: EngineSnapshot): Promise<void> {
     if (snap.status !== 'running' || snap.endsAt === null) return;
     const focus = snap.kind === 'focus';
-    const title = focus ? 'Focus session complete' : 'Break is over';
-    const body = focus ? 'Time for a break.' : 'Ready for the next focus session?';
+    const title = focus ? t('runtime.alert.focusDone.title') : t('runtime.alert.breakDone.title');
+    const body = focus ? t('runtime.alert.focusDone.body') : t('runtime.alert.breakDone.body');
     await this.d.notifier.schedule(snap.endsAt, title, body).catch(() => undefined);
   }
 
@@ -139,12 +153,13 @@ export class Orchestrator {
           endsAt: snap.endsAt,
           // Firm mode: the overlay has no skip button at all.
           allowSkip: s.breakMode === 'flexible',
-          nextLabel: PHASE_LABEL.focus,
+          nextLabel: phaseLabel('focus'),
           theme: s.theme,
+          lang: getActiveLanguage(),
           blockGoal: snap.blockGoal,
           cycleGoal: snap.cycleGoal,
         })
-        .catch((err) => this.d.onWarnings([`Break screen: ${String(err)}`]));
+        .catch((err) => this.d.onWarnings([t('runtime.breakScreenFailed', { error: String(err) })]));
     }
   }
 
@@ -159,17 +174,18 @@ export class Orchestrator {
   private async announce(kind: PhaseKind, next: EngineSnapshot): Promise<void> {
     const s = this.d.getSettings();
     const focusEnded = kind === 'focus';
-    const title = focusEnded ? 'Focus session complete' : 'Break is over';
+    const long = next.kind === 'longBreak';
+    const title = focusEnded ? t('runtime.alert.focusDone.title') : t('runtime.alert.breakDone.title');
     const body = focusEnded
-      ? `Time for a ${next.kind === 'longBreak' ? 'long' : 'short'} break.`
-      : 'Ready for the next focus session?';
+      ? t(long ? 'runtime.alert.focusDone.longBody' : 'runtime.alert.focusDone.shortBody')
+      : t('runtime.alert.breakDone.body');
     void this.d.notifier.notify(title, body).catch(() => undefined);
 
     if (!s.soundEnabled || s.signalVolume <= 0) return;
     const sound = focusEnded ? s.focusEndSound : s.breakEndSound;
     const speech = focusEnded
-      ? `Focus complete. Time for a ${next.kind === 'longBreak' ? 'long' : 'short'} break.`
-      : 'Break over. Time to focus.';
+      ? t(long ? 'runtime.speech.focusDoneLong' : 'runtime.speech.focusDoneShort')
+      : t('runtime.speech.breakDone');
     const play = async () => {
       if (sound !== 'none') await this.d.sound.play(sound, s.signalVolume).catch(() => undefined);
       if (s.voiceAnnouncements) await this.d.sound.say(speech, s.signalVolume).catch(() => undefined);

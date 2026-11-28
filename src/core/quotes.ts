@@ -1,3 +1,6 @@
+import { getActiveLanguage, type Lang } from '../i18n';
+import { AUTHORS_RU, QUOTES_RU } from '../data/quotes.ru';
+import { AUTHORS_UZ, QUOTES_UZ } from '../data/quotes.uz';
 import { QUOTE_SOURCES } from '../data/quotes';
 
 export interface Quote {
@@ -20,8 +23,19 @@ export function quoteById(id: string | null | undefined): Quote | null {
   return (id && BY_ID.get(id)) || null;
 }
 
-export function authorOf(q: Quote): string {
-  return q.author ?? 'FocusFlow';
+/** The quote's text in a language (English where there is no translation yet). */
+export function quoteText(q: Quote, lang: Lang = getActiveLanguage()): string {
+  if (lang === 'ru') return QUOTES_RU[q.id] ?? q.text;
+  if (lang === 'uz') return QUOTES_UZ[q.id] ?? q.text;
+  return q.text;
+}
+
+/** The author's name in a language; unattributed lines are by FocusFlow. */
+export function authorOf(q: Quote, lang: Lang = getActiveLanguage()): string {
+  if (!q.author) return 'FocusFlow';
+  if (lang === 'ru') return AUTHORS_RU[q.author] ?? q.author;
+  if (lang === 'uz') return AUTHORS_UZ[q.author] ?? q.author;
+  return q.author;
 }
 
 /** How many recently shown quotes are skipped when picking the next one. */
@@ -90,8 +104,11 @@ export function sameLikes(a: QuoteLikes, b: QuoteLikes): boolean {
   return ka.length === Object.keys(b).length && ka.every((k) => a[k] === b[k]);
 }
 
-export function searchQuotes(query: string, pool: readonly Quote[] = QUOTES): Quote[] {
+export function searchQuotes(query: string, pool: readonly Quote[] = QUOTES, lang: Lang = getActiveLanguage()): Quote[] {
   const q = query.trim().toLowerCase();
   if (!q) return [...pool];
-  return pool.filter((x) => x.text.toLowerCase().includes(q) || (x.author ?? 'focusflow').toLowerCase().includes(q));
+  // Matches the English original and the text shown in the current language.
+  return pool.filter((x) =>
+    [x.text, quoteText(x, lang), x.author ?? 'FocusFlow', authorOf(x, lang)].some((s) => s.toLowerCase().includes(q)),
+  );
 }

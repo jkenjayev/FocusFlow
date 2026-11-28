@@ -1,4 +1,6 @@
 import { parseYouTubeLink } from '../core/youtube';
+import { t } from '../i18n';
+import '../i18n/messages';
 import type { FocusFeatures, FocusPort, PlayerPort } from '../platform/ports';
 
 export interface IntervalApi {
@@ -58,33 +60,33 @@ export class FocusEnvironment {
     };
 
     if (f.dndDuringFocus) {
-      await attempt('Do Not Disturb', async () => {
+      await attempt(t('runtime.focus.dnd'), async () => {
         await this.port.dndEnable(f.dndShortcutOn, f.dndShortcutOff);
         this.dndOn = true;
       });
     }
-    if (f.pauseMusicDuringFocus) await attempt('Pause music', () => this.port.mediaPause());
+    if (f.pauseMusicDuringFocus) await attempt(t('runtime.focus.pauseMusic'), () => this.port.mediaPause());
     // Focus music is the sound the user asked for: muting the Mac would silence it, so it wins.
     const wantsMusic = f.focusMusicEnabled && this.player !== undefined;
-    if (f.muteAudioDuringFocus && !wantsMusic) await attempt('Mute sound', () => this.port.audioSilence());
+    if (f.muteAudioDuringFocus && !wantsMusic) await attempt(t('runtime.focus.muteSound'), () => this.port.audioSilence());
     if (f.bgSoundsDuringFocus) {
-      await attempt('Background Sounds', async () => {
+      await attempt(t('runtime.focus.bgSounds'), async () => {
         await this.port.bgSoundsEnable(f.bgSoundsShortcutOn, f.bgSoundsShortcutOff);
         this.bgSoundsOn = true;
       });
     }
     if (wantsMusic && this.player) {
       const player = this.player;
-      await attempt('Focus music', async () => {
+      await attempt(t('runtime.focus.music'), async () => {
         const src = parseYouTubeLink(f.focusMusicUrl);
-        if (!src) throw new Error('add a valid YouTube link in Settings');
+        if (!src) throw new Error(t('runtime.focus.badMusicLink'));
         await player.start(src, f.focusMusicVolume);
         this.musicOn = true;
       });
     }
     if (f.blockedApps.length > 0) {
       const hide = () => this.port.appsHide(f.blockedApps, f.blockedAppsAction === 'quit');
-      await attempt('Hide apps', hide);
+      await attempt(t('runtime.focus.hideApps'), hide);
       this.reapply = this.timers.setInterval(() => {
         void hide().catch(() => undefined);
       }, REAPPLY_MS);
@@ -102,7 +104,7 @@ export class FocusEnvironment {
     try {
       await this.port.audioRestore();
     } catch (e) {
-      warnings.push(`Restore sound: ${e instanceof Error ? e.message : String(e)}`);
+      warnings.push(`${t('runtime.focus.restoreSound')}: ${e instanceof Error ? e.message : String(e)}`);
     }
     if (this.musicOn && this.player) {
       this.musicOn = false;
@@ -110,7 +112,7 @@ export class FocusEnvironment {
         // Pause, do not stop: the next focus block resumes the same track.
         await this.player.pause();
       } catch (e) {
-        warnings.push(`Focus music off: ${e instanceof Error ? e.message : String(e)}`);
+        warnings.push(`${t('runtime.focus.musicOff')}: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
     if (this.bgSoundsOn) {
@@ -118,7 +120,7 @@ export class FocusEnvironment {
       try {
         await this.port.bgSoundsDisable();
       } catch (e) {
-        warnings.push(`Background Sounds off: ${e instanceof Error ? e.message : String(e)}`);
+        warnings.push(`${t('runtime.focus.bgSoundsOff')}: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
     if (this.dndOn) {
@@ -126,7 +128,7 @@ export class FocusEnvironment {
       try {
         await this.port.dndDisable();
       } catch (e) {
-        warnings.push(`Do Not Disturb off: ${e instanceof Error ? e.message : String(e)}`);
+        warnings.push(`${t('runtime.focus.dndOff')}: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
     return warnings;

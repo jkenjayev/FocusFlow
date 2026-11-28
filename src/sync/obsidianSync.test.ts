@@ -3,7 +3,8 @@ import { record } from '../core/testUtils';
 import { LocalStore } from '../storage/localStore';
 import { MemoryKv } from '../storage/kv';
 import { ObsidianSync, type ObsidianConfig } from './obsidianSync';
-import { parseNote, sessionNotePath } from './obsidianNote';
+import { parseNote, parseSettingsNote, sessionNotePath, settingsNote, settingsNotePath } from './obsidianNote';
+import type { LanguageSetting } from '../i18n';
 import { MemoryVault } from './vault';
 
 const FOLDER = 'FocusFlow';
@@ -231,5 +232,95 @@ describe('ObsidianSync', () => {
     const res = await a.sync.syncNow();
     expect(res.pushed).toBe(2);
     expect([...vault.files.keys()].filter((k) => k.includes('/Sessions/'))).toHaveLength(2);
+  });
+});
+
+describe('ObsidianSync language note', () => {
+  const rel = settingsNotePath(FOLDER);
+  let t: number;
+  let vault: MemoryVault;
+
+  /** A device whose app language is held in a plain variable, like the shared setting. */
+  async function langDevice(value: LanguageSetting, updatedAt: number) {
+    const store = await LocalStore.open(new MemoryKv());
+    const lang = { value, updatedAt };
+    const adopted: Array<[LanguageSetting, number]> = [];
+    const cfg: ObsidianConfig = { enabled: true, vaultPath: '/Users/me/Vault', folder: FOLDER };
+    const sync = new ObsidianSync({
+      vault,
+      store,
+      getConfig: () => cfg,
+      now: () => 1,
+      language: {
+        get: () => ({ value: lang.value, updatedAt: lang.updatedAt }),
+        adopt: (v, at) => {
+          adopted.push([v, at]);
+          lang.value = v;
+          lang.updatedAt = at;
+        },
+      },
+    });
+    return { sync, lang, adopted };
+  }
+
+  beforeEach(() => {
+    t = day(15, 12);
+    vault = new MemoryVault(() => (t += 1000));
+  });
+
+  it('writes the language into the vault the first time', async () => {
+    const a = await langDevice('ru', 5000);
+    const res = await a.sync.syncNow();
+    expect(res.ok).toBe(true);
+    expect(parseSettingsNote(vault.files.get(rel)!.content)).toEqual({ language: 'ru', updatedAt: 5000 });
+  });
+
+  it('another device that shares the vault adopts the newer language', async () => {
+    const a = await langDevice('uz', 9_000_000_000_000);
+    await a.sync.syncNow();
+    const b = await langDevice('en', 1000);
+    await b.sync.syncNow();
+    expect(b.adopted).toHaveLength(1);
+    expect(b.lang.value).toBe('uz');
+  });
+
+  it('a hand edit in Obsidian wins over an older app setting', async () => {
+    const a = await langDevice('en', 1000);
+    await a.sync.syncNow();
+    t += 60_000;
+    vault.files.set(rel, { content: '---\nfocusflow: settings\nlanguage: ru\n---\n# hand edited\n', modifiedMs: t });
+    await a.sync.syncNow();
+    expect(a.lang.value).toBe('ru');
+  });
+
+  it('a newer app setting overwrites an older note', async () => {
+    vault.files.set(rel, { content: settingsNote('ru', day(1)), modifiedMs: day(1) });
+    const a = await langDevice('uz', day(20));
+    await a.sync.syncNow();
+    expect(a.adopted).toEqual([]);
+    expect(parseSettingsNote(vault.files.get(rel)!.content)?.language).toBe('uz');
+  });
+
+  it('writes nothing when both sides already agree', async () => {
+    const a = await langDevice('ru', 5000);
+    await a.sync.syncNow();
+    const writes = vault.writes.length;
+    await a.sync.syncNow();
+    expect(vault.writes.length).toBe(writes);
+    expect(a.adopted).toEqual([]);
+  });
+
+  it('never touches a file at that path that is not ours', async () => {
+    vault.files.set(rel, { content: '# my own notes about settings', modifiedMs: day(1) });
+    const a = await langDevice('ru', day(20));
+    await a.sync.syncNow();
+    expect(vault.files.get(rel)!.content).toBe('# my own notes about settings');
+    expect(a.adopted).toEqual([]);
+  });
+
+  it('leaves the vault alone when the app does not offer a language', async () => {
+    const a = await device(vault);
+    await a.sync.syncNow();
+    expect(vault.files.has(rel)).toBe(false);
   });
 });

@@ -240,10 +240,18 @@ pub fn update(app: &AppHandle, json: String) -> Result<(), String> {
         return Err("invalid island state".into());
     }
     let state = app.state::<IslandState>();
+    let music_before = state.last_state.lock().map_err(|e| e.to_string())?.as_deref().map(has_music).unwrap_or(false);
+    let music_now = has_music(&json);
     *state.last_state.lock().map_err(|e| e.to_string())? = Some(json.clone());
+    // The home-screen widgets show the same summary (written only when something they show changed).
+    crate::widget::publish(app, &json);
     // The island and the menu-bar popover show the same summary.
     let _ = app.emit_to(LABEL, "island-state", json.clone());
     let _ = app.emit_to(crate::popover::LABEL, "island-state", json);
+    // A music row appeared or went away while the island is open: resize it to fit.
+    if music_before != music_now && state.expanded.lock().map(|e| *e).unwrap_or(false) {
+        resync(app);
+    }
     Ok(())
 }
 

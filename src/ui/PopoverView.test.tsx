@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import '../i18n/messages';
 import type { IslandState } from '../core/island';
+import { authorOf, quoteById, quoteText } from '../core/quotes';
 import { PopoverView } from './PopoverView';
 
 afterEach(cleanup);
@@ -9,7 +11,7 @@ const NOW = 1_000_000;
 const base: IslandState = {
   kind: 'focus', status: 'running', endsAt: NOW + 25_000, remainingMs: 0, plannedSeconds: 1500, theme: 'aurora', locked: false,
   sessionsToday: 3, goal: 8, skippedToday: 0, cycleDone: 2, cycleLength: 4, focusMinutesToday: 100, breaksTakenToday: 3, streakDays: 4,
-  cycleGoal: '', blockGoal: '', quoteId: null, quoteLiked: false, nextEvent: null, calendarWarnMinutes: 10, music: null,
+  cycleGoal: '', blockGoal: '', quoteId: null, quoteLiked: false, nextEvent: null, calendarWarnMinutes: 10, music: null, lang: 'en',
 };
 const view = (over: Partial<IslandState> = {}, onAction = vi.fn()) => {
   render(<PopoverView state={{ ...base, ...over }} now={NOW} onAction={onAction} />);
@@ -256,5 +258,112 @@ describe('PopoverView now playing', () => {
     view({ music: { state: 'playing', title: '<img src=x onerror=alert(1)>' } });
     expect(screen.getByText('<img src=x onerror=alert(1)>')).toBeTruthy();
     expect(document.querySelector('.pop-music img')).toBeNull();
+  });
+});
+
+describe('PopoverView translations', () => {
+  const MIN = 60_000;
+
+  it('English is the default when the state carries no language', () => {
+    const { lang: _omit, ...noLang } = base;
+    render(<PopoverView state={noLang as IslandState} now={NOW} onAction={() => undefined} />);
+    expect(screen.getByText('Focus')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy();
+  });
+
+  it('Russian: phase, countdown label, buttons, menu and summary', () => {
+    const onAction = view({ lang: 'ru' });
+    expect(screen.getByText('Фокус')).toBeTruthy();
+    expect(screen.getByLabelText('Фокус: оставшееся время').textContent).toBe('00:25');
+    expect(screen.getByLabelText('Завершено сессий фокуса: 2 из 4')).toBeTruthy();
+    expect(screen.getByText('1 ч 40 мин')).toBeTruthy();
+    expect(screen.getByText('4 дня')).toBeTruthy();
+    expect(screen.getByText('2 сессии')).toBeTruthy();
+    expect(screen.getByRole('progressbar', { name: 'Дневная цель' })).toBeTruthy();
+    expect(screen.getByText('Фокус сегодня')).toBeTruthy();
+    expect(screen.getByText('Серия дней')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Пауза' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Повторить цикл' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Открыть панель' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }));
+    expect(onAction.mock.calls.map((c) => c[0])).toEqual(['toggle', 'redo', 'dashboard', 'close']);
+    fireEvent.click(screen.getByRole('button', { name: 'Другие действия' }));
+    for (const name of ['Открыть FocusFlow', 'Панель', 'Настройки', 'Повторить цикл', 'Прервать сессию', 'Выйти из FocusFlow']) {
+      expect(screen.getByRole('menuitem', { name }), name).toBeTruthy();
+    }
+  });
+
+  it('Russian plurals: 1 день / 2 дня / 5 дней, 2 / 5 сессий', () => {
+    view({ lang: 'ru', streakDays: 1 });
+    expect(screen.getByText('1 день')).toBeTruthy();
+    cleanup();
+    view({ lang: 'ru', streakDays: 5, cycleLength: 8, cycleDone: 2 });
+    expect(screen.getByText('5 дней')).toBeTruthy();
+    expect(screen.getByText('6 сессий')).toBeTruthy();
+    cleanup();
+    view({ lang: 'ru', streakDays: 2, cycleDone: 3 });
+    expect(screen.getByText('2 дня')).toBeTruthy();
+    expect(screen.getByText('следующий перерыв')).toBeTruthy();
+  });
+
+  it('Uzbek: phase, buttons, menu and summary', () => {
+    view({ lang: 'uz', kind: 'shortBreak' });
+    expect(screen.getByText('Qisqa tanaffus')).toBeTruthy();
+    expect(screen.getByLabelText('Qisqa tanaffus: qolgan vaqt')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Pauza' })).toBeTruthy();
+    expect(screen.getByText('1 soat 40 daq')).toBeTruthy();
+    expect(screen.getByText('4 kun')).toBeTruthy();
+    expect(screen.getByText('Ketma-ket kunlar')).toBeTruthy();
+    expect(screen.getByRole('progressbar', { name: 'Kunlik maqsad' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Qoʻshimcha amallar' }));
+    expect(screen.getByRole('menuitem', { name: 'Tanaffusni oʻtkazib yuborish' })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'Sozlamalar' })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'FocusFlow dan chiqish' })).toBeTruthy();
+  });
+
+  it('the "Now playing" row, the firm-break note and resume are translated', () => {
+    view({ lang: 'ru', music: { state: 'playing', title: 'Rain' } });
+    expect(screen.getByText('Сейчас играет')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Приостановить музыку' })).toBeTruthy();
+    cleanup();
+    view({ lang: 'uz', music: { state: 'paused', title: 'Rain' } });
+    expect(screen.getByText('Pauza', { selector: 'small' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Musiqani davom ettirish' })).toBeTruthy();
+    cleanup();
+    view({ lang: 'ru', kind: 'longBreak', locked: true });
+    expect(screen.getByText(/Строгий перерыв/)).toBeTruthy();
+    expect(screen.getByText('сейчас')).toBeTruthy();
+    cleanup();
+    view({ lang: 'uz', status: 'paused', endsAt: null, remainingMs: 60_000 });
+    expect(screen.getByRole('button', { name: 'Davom ettirish' })).toBeTruthy();
+  });
+
+  it('the calendar line counts down in the window language', () => {
+    const ev = (startMin: number) => ({ title: 'Standup', startsAt: NOW + startMin * MIN, endsAt: NOW + (startMin + 30) * MIN });
+    view({ lang: 'ru', endsAt: NOW + 25 * MIN, nextEvent: ev(20) });
+    expect(screen.getByRole('status').textContent).toContain('через 20 мин');
+    expect(screen.getByRole('status').textContent).toContain('Фокус пересекается с событием');
+    cleanup();
+    view({ lang: 'uz', nextEvent: ev(45) });
+    expect(screen.getByRole('status').textContent).toContain('45 daqiqadan keyin');
+  });
+
+  it('the quote and its heart use the window language', () => {
+    view({ lang: 'ru', quoteId: 'q001' });
+    const q = quoteById('q001')!;
+    expect(screen.getByText(`“${quoteText(q, 'ru')}”`)).toBeTruthy();
+    expect(screen.getByText(`— ${authorOf(q, 'ru')}`)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Добавить цитату в избранное' })).toBeTruthy();
+    cleanup();
+    view({ lang: 'uz', quoteId: 'q001', quoteLiked: true });
+    expect(screen.getByRole('button', { name: 'Sevimli iqtiboslardan olib tashlash' })).toBeTruthy();
+  });
+
+  it('skipped breaks warning is translated', () => {
+    view({ lang: 'ru', skippedToday: 2 });
+    expect(screen.getByText('Пропущено перерывов')).toBeTruthy();
+    cleanup();
+    view({ lang: 'uz', skippedToday: 2 });
+    expect(screen.getByText('Oʻtkazib yuborilgan tanaffuslar')).toBeTruthy();
   });
 });

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name_widget">FocusFlow</string>
+    <string name="widget_timer_name">FocusFlow timer</string>
+    <string name="widget_timer_desc">Live countdown for your focus blocks and breaks</string>
+    <string name="widget_today_name">FocusFlow today</string>
+    <string name="widget_today_desc">Focus time, daily goal, streak and skipped breaks</string>
+    <string name="widget_focus">Focus</string>
+    <string name="widget_short_break">Short break</string>
+    <string name="widget_long_break">Long break</string>
+    <string name="widget_paused">paused</string>
+    <string name="widget_ready">ready</string>
+    <string name="widget_time_up">Time\'s up</string>
+    <string name="widget_open_app">Open FocusFlow to get started</string>
+    <string name="widget_today">Today</string>
+    <string name="widget_focus_time">focus time</string>
+    <string name="widget_sessions">sessions</string>
+    <string name="widget_unit_h">h</string>
+    <string name="widget_unit_m">m</string>
+    <string name="widget_pin_failed">Your launcher cannot add widgets from here. Long-press the home screen and choose Widgets.</string>
+    <plurals name="widget_streak">
+        <item quantity="one">%d-day streak</item>
+        <item quantity="other">%d-day streak</item>
+    </plurals>
+    <plurals name="widget_skipped">
+        <item quantity="one">%d break skipped</item>
+        <item quantity="other">%d breaks skipped</item>
+    </plurals>
+</resources>

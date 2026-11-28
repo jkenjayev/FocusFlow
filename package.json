@@ -12,7 +12,7 @@
     "tauri": "tauri",
     "icons": "node scripts/generate-icons.mjs && tauri icon scripts/out/app-icon.png && node scripts/generate-android-icons.mjs",
     "icons:android": "node scripts/generate-android-icons.mjs",
-    "build:mac": "tauri build --target universal-apple-darwin --bundles app",
+    "build:mac": "tauri build --target universal-apple-darwin --bundles app && bash scripts/embed-widget.sh",
     "build:dmg": "tauri build --target universal-apple-darwin --bundles dmg",
     "install:mac": "bash scripts/install-mac.sh",
     "release:assemble": "bash scripts/make-release.sh",

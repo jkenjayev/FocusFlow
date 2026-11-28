@@ -1,7 +1,23 @@
 import { sanitizeGoal } from '../core/goals';
+import { t } from '../i18n';
+import '../i18n/messages';
 import type { SessionRecord } from '../core/types';
 import type { LocalStore } from '../storage/localStore';
-import { dailyNote, dailyNotePath, likesNote, likesNotePath, parseNote, recordToNote, sessionDay, sessionNotePath } from './obsidianNote';
+import type { LanguageSetting } from '../i18n';
+import {
+  dailyNote,
+  dailyNotePath,
+  likesNote,
+  likesNotePath,
+  parseNote,
+  parseSettingsNote,
+  recordToNote,
+  sessionDay,
+  sessionNotePath,
+  settingsNote,
+  settingsNoteFolder,
+  settingsNotePath,
+} from './obsidianNote';
 import type { VaultPort } from './vault';
 
 export type ObsidianFailureKind = 'not_configured' | 'vault_missing' | 'error';
@@ -26,6 +42,15 @@ export interface ObsidianDeps {
   store: LocalStore;
   getConfig: () => ObsidianConfig;
   now?: () => number;
+  /**
+   * The app language travels through the vault too (a small settings note), so a device that only
+   * shares an Obsidian vault gets the same language. Omit to leave the vault's settings alone.
+   */
+  language?: {
+    get(): { value: LanguageSetting; updatedAt: number };
+    /** The vault has a newer language: take it. `at` is the time of that change. */
+    adopt(value: LanguageSetting, at: number): void;
+  };
 }
 
 /**
@@ -56,17 +81,18 @@ export class ObsidianSync {
   private async run(): Promise<ObsidianResult> {
     const cfg = this.d.getConfig();
     if (!cfg.enabled || cfg.vaultPath.trim() === '') {
-      return { ok: false, pulled: 0, pushed: 0, failure: { kind: 'not_configured', message: 'Choose your Obsidian vault folder first.' } };
+      return { ok: false, pulled: 0, pushed: 0, failure: { kind: 'not_configured', message: t('runtime.obsidian.chooseVault') } };
     }
     let pulled = 0;
     let pushed = 0;
     try {
       const status = await this.d.vault.check(cfg.vaultPath);
       if (!status.exists || !status.isDir) {
-        return { ok: false, pulled, pushed, failure: { kind: 'vault_missing', message: 'The vault folder was not found. Is the drive or sync folder available?' } };
+        return { ok: false, pulled, pushed, failure: { kind: 'vault_missing', message: t('runtime.obsidian.vaultMissing') } };
       }
       this.d.store.setObsidianTracking(true);
       pulled += await this.pull(cfg);
+      pushed += await this.syncLanguage(cfg);
       pushed += await this.push(cfg);
       this.d.store.setLastObsidianSync(this.now());
       return { ok: true, pulled, pushed };
@@ -130,6 +156,39 @@ export class ObsidianSync {
     };
   }
 
+  // ---- language ----------------------------------------------------------------------
+
+  /**
+   * Two-way: the newer side wins. The note's time is the later of its `updated:` stamp and its file
+   * time, so a hand edit in Obsidian counts. A file at that path that is not ours is never touched.
+   * Returns how many notes were written.
+   */
+  private async syncLanguage(cfg: ObsidianConfig): Promise<number> {
+    const lang = this.d.language;
+    if (!lang) return 0;
+    const { vault } = this.d;
+    const rel = settingsNotePath(cfg.folder);
+    const local = lang.get();
+    const file = (await vault.list(cfg.vaultPath, settingsNoteFolder(cfg.folder))).find((f) => f.rel === rel);
+    if (file) {
+      let parsed: ReturnType<typeof parseSettingsNote> = null;
+      try {
+        parsed = parseSettingsNote(await vault.read(cfg.vaultPath, rel));
+      } catch {
+        return 0; // still being written by a sync tool: try again next time
+      }
+      if (!parsed) return 0; // someone else's file: leave it alone
+      if (parsed.language === local.value) return 0;
+      const noteTime = Math.max(parsed.updatedAt ?? 0, file.modifiedMs);
+      if (noteTime > local.updatedAt) {
+        lang.adopt(parsed.language, noteTime);
+        return 0;
+      }
+    }
+    await vault.write(cfg.vaultPath, rel, settingsNote(local.value, local.updatedAt));
+    return 1;
+  }
+
   // ---- app -> vault ------------------------------------------------------------------
 
   private async push(cfg: ObsidianConfig): Promise<number> {
@@ -170,7 +229,7 @@ export class ObsidianSync {
 function friendly(e: unknown): string {
   const m = e instanceof Error ? e.message : String(e);
   if (/permission|denied|not permitted|operation not permitted/i.test(m)) {
-    return 'FocusFlow is not allowed to write to the vault folder. Check macOS permissions (System Settings → Privacy & Security → Files and Folders).';
+    return t('runtime.obsidian.noPermission');
   }
-  return m || 'Obsidian sync failed.';
+  return m || t('runtime.obsidian.failed');
 }

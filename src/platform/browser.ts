@@ -67,9 +67,10 @@ export function createBrowserPlatform(): Platform {
       bgSoundsDisable: noop,
     },
     player: { start: noop, pause: noop, setVolume: noop, stop: noop },
+    widgets: { available: false, pin: async () => false },
     calendar: { status: async () => 'unavailable', requestAccess: async () => false, calendars: async () => [], upcoming: async () => [], logSession: async () => '' },
     overlay: { show: noop, hide: noop },
-    tray: { setTitle: noop, setClickMode: noop },
+    tray: { setTitle: noop, setClickMode: noop, setLanguage: noop },
     island: { configure: async () => 'browser', update: noop },
     vault: new MemoryVault(), // preview only: nothing is written to disk in a browser
     pickFolder: async () => '/Browser preview vault',

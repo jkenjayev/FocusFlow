@@ -1,6 +1,8 @@
 import { invoke } from '@tauri-apps/api/core';
 import { Importance, Schedule, cancel, createChannel, isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification';
 import { openUrl } from '@tauri-apps/plugin-opener';
+import { getActiveLanguage, t, type Lang } from '../i18n';
+import '../i18n/messages';
 import type { KeyValueStore } from '../storage/kv';
 import { TauriHttpClient } from '../sync/tauriHttp';
 import { MemoryVault } from '../sync/vault';
@@ -24,10 +26,22 @@ export const ALERT_ID = 7001;
 export const CHANNEL_ALERTS = 'focusflow-alerts';
 
 let channelsReady: Promise<void> | null = null;
+let channelsLang: Lang | null = null;
+/** Creates the alert channel, and again when the app language changes so its name follows it. */
 function ensureChannels(): Promise<void> {
-  channelsReady ??= (async () => {
-    await createChannel({ id: CHANNEL_ALERTS, name: 'Timer alerts', description: 'Sound when a focus block or break ends', importance: Importance.High, vibration: true });
-  })().catch(() => undefined);
+  const lang = getActiveLanguage();
+  if (channelsReady === null || channelsLang !== lang) {
+    channelsLang = lang;
+    channelsReady = (async () => {
+      await createChannel({
+        id: CHANNEL_ALERTS,
+        name: t('runtime.android.channelName'),
+        description: t('runtime.android.channelDescription'),
+        importance: Importance.High,
+        vibration: true,
+      });
+    })().catch(() => undefined);
+  }
   return channelsReady;
 }
 
@@ -68,8 +82,21 @@ export function createAndroidPlatform(): Platform {
     player: { start: noop, pause: noop, setVolume: noop, stop: noop },
     calendar: { status: async () => 'unavailable', requestAccess: async () => false, calendars: async () => [], upcoming: async () => [], logSession: async () => '' },
     overlay: { show: noop, hide: noop },
-    tray: { setTitle: noop, setClickMode: noop },
-    island: { configure: async () => 'unavailable', update: noop },
+    tray: { setTitle: noop, setClickMode: noop, setLanguage: noop },
+    // No island on a phone: its summary feeds the home-screen widgets instead.
+    island: {
+      configure: async () => 'unavailable',
+      update: async (state) => {
+        await invoke('plugin:timer|widget', { state: JSON.stringify(state) }).catch(() => undefined);
+      },
+    },
+    widgets: {
+      available: true,
+      pin: async (kind) => {
+        const r = await invoke<{ requested?: boolean }>('plugin:timer|pinWidget', { kind }).catch(() => null);
+        return r?.requested === true;
+      },
+    },
     app: { setDockVisible: noop },
     vault: new MemoryVault(), // not used: Obsidian is desktop-only for now
     pickFolder: async () => null,

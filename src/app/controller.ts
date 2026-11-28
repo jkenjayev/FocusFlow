@@ -20,6 +20,8 @@ import { parseNotionPageId } from '../sync/notionUrl';
 import { SyncEngine, classify } from '../sync/syncEngine';
 import { ObsidianSync } from '../sync/obsidianSync';
 import { CalendarSync } from './calendarSync';
+import { deviceLocales, getActiveLanguage, resolveLanguage, setActiveLanguage, t } from '../i18n';
+import '../i18n/messages';
 import { nextEvent } from '../core/calendar';
 import { SyncScheduler } from '../sync/syncScheduler';
 import type { AppState, Tab } from '../state/appStore';
@@ -58,6 +60,7 @@ export class AppController {
   private ticker: ReturnType<typeof setInterval> | null = null;
   private lastTick = '';
   private lastIsland = '';
+  private trayLanguage = '';
   private readonly clock: Clock;
   private unlisten: Array<() => void> = [];
 
@@ -83,6 +86,11 @@ export class AppController {
         vaultPath: this.device.settings.obsidianVaultPath,
         folder: this.device.settings.obsidianFolder,
       }),
+      language: {
+        get: () => ({ value: this.shared.language, updatedAt: this.local.snapshot.shared.updatedAt }),
+        // Shared and dirty: it also goes to Notion, and every screen follows (onLocalChanged).
+        adopt: (value, at) => this.local.setShared({ ...this.shared, language: value }, at, true),
+      },
     });
 
     this.calendar = new CalendarSync({
@@ -134,6 +142,7 @@ export class AppController {
       records: local.allRecords(),
       likes: local.snapshot.quoteLikes,
     });
+    this.applyLanguage();
     this.refreshSyncView();
     this.refreshObsidianView();
   }
@@ -174,6 +183,9 @@ export class AppController {
     void this.calendar.refresh();
     await this.platform.app.setDockVisible(this.device.settings.showInDock).catch(() => undefined);
     await this.platform.tray.setClickMode(this.device.settings.menuBarClick).catch(() => undefined);
+    // The tray exists now: say which language its menu uses.
+    this.trayLanguage = '';
+    this.applyLanguage();
     await this.configureIsland();
 
     this.unlisten.push(
@@ -256,7 +268,7 @@ export class AppController {
 
   private refuseIfLocked(): boolean {
     if (!this.breakLocked) return false;
-    this.addWarnings(['Firm break mode is on: finish this break first. You can change the mode in Settings.']);
+    this.addWarnings([t('runtime.firmBreak')]);
     return true;
   }
 
@@ -306,7 +318,7 @@ export class AppController {
     await this.platform.sound.play(sound, s.signalVolume).catch(() => undefined);
     if (s.voiceAnnouncements) {
       await this.platform.sound
-        .say(which === 'focusEnd' ? 'Focus complete. Time for a break.' : 'Break over. Time to focus.', s.signalVolume)
+        .say(which === 'focusEnd' ? t('runtime.speech.focusDone') : t('runtime.speech.breakDone'), s.signalVolume)
         .catch(() => undefined);
     }
   }
@@ -365,6 +377,7 @@ export class AppController {
       await writeJson(this.platform.kv, DEVICE_KEY, this.device);
     }
     this.store.setState({ settings: this.mergedSettings(), snapshot: this.engine.getSnapshot() });
+    this.applyLanguage();
     if (nextDevice.islandMode !== current.islandMode) await this.configureIsland();
     const obsChanged =
       nextDevice.obsidianEnabled !== current.obsidianEnabled ||
@@ -402,6 +415,11 @@ export class AppController {
 
   refreshCalendar = (): void => void this.calendar.refresh();
 
+  /** Asks the launcher to add a home-screen widget (phones). false = it could not be asked. */
+  pinWidget(kind: 'timer' | 'today'): Promise<boolean> {
+    return this.platform.widgets.pin(kind).catch(() => false);
+  }
+
   // ---- focus music -------------------------------------------------------
 
   private get focusRunning(): boolean {
@@ -428,7 +446,7 @@ export class AppController {
     const d = this.device.settings;
     const src = parseYouTubeLink(d.focusMusicUrl);
     if (!src) {
-      this.store.setState({ music: { state: 'error', message: 'That is not a YouTube video or playlist link.' } });
+      this.store.setState({ music: { state: 'error', message: t('runtime.music.notYoutube') } });
       return;
     }
     this.store.setState({ music: { state: 'loading' } });
@@ -506,7 +524,7 @@ export class AppController {
 
   async createProfile(title: string): Promise<ActionResult> {
     const clean = title.replace(/\s+/g, ' ').trim().slice(0, 60);
-    if (clean.length === 0) return { ok: false, message: 'Give your profile a name.' };
+    if (clean.length === 0) return { ok: false, message: t('runtime.profile.needName') };
     const profile: Profile = {
       title: clean,
       deviceId: this.device.deviceId,
@@ -529,16 +547,16 @@ export class AppController {
 
   async connectNotion(input: { pageUrl: string; token: string }): Promise<ActionResult> {
     const profile = this.store.getState().profile;
-    if (!profile) return { ok: false, message: 'Create a profile first.' };
+    if (!profile) return { ok: false, message: t('runtime.notion.needProfile') };
 
     const pageId = parseNotionPageId(input.pageUrl);
     if (!pageId) {
-      return { ok: false, message: 'That does not look like a Notion page link. Open the page in Notion → Share → Copy link.' };
+      return { ok: false, message: t('runtime.notion.badLink') };
     }
     const newToken = input.token.trim();
     const hadToken = this.store.getState().hasToken;
     if (newToken.length === 0 && !hadToken) {
-      return { ok: false, message: 'Paste your Notion integration token (it starts with "ntn_" or "secret_").' };
+      return { ok: false, message: t('runtime.notion.needToken') };
     }
 
     try {
@@ -583,22 +601,22 @@ export class AppController {
     if (!this.isConnected) return;
     this.store.setState((s) => ({ sync: { ...s.sync, status: 'syncing', message: null } }));
     const res = await this.sync.syncNow();
-    this.refreshSyncView(res.ok ? { status: 'ok', message: null } : { status: 'error', message: res.failure?.message ?? 'Sync failed' });
+    this.refreshSyncView(res.ok ? { status: 'ok', message: null } : { status: 'error', message: res.failure?.message ?? t('runtime.sync.failed') });
   }
 
   async syncObsidian(): Promise<void> {
     if (!this.obsidianConfigured) return;
     this.store.setState((s) => ({ obsidian: { ...s.obsidian, status: 'syncing', message: null } }));
     const res = await this.obsidian.syncNow();
-    this.refreshObsidianView(res.ok ? { status: 'ok', message: null } : { status: 'error', message: res.failure?.message ?? 'Obsidian sync failed' });
+    this.refreshObsidianView(res.ok ? { status: 'ok', message: null } : { status: 'error', message: res.failure?.message ?? t('runtime.obsidian.failedShort') });
   }
 
   /** Native folder chooser, then switches Obsidian sync on for that vault. */
   async chooseVault(): Promise<ActionResult> {
     const picked = await this.platform.pickFolder().catch(() => null);
-    if (!picked) return { ok: false, message: 'No folder chosen.' };
+    if (!picked) return { ok: false, message: t('runtime.vault.noFolder') };
     const status = await this.platform.vault.check(picked).catch(() => null);
-    if (!status || !status.exists || !status.isDir) return { ok: false, message: 'That folder cannot be used.' };
+    if (!status || !status.exists || !status.isDir) return { ok: false, message: t('runtime.vault.badFolder') };
     await this.updateSettings({ obsidianVaultPath: picked, obsidianEnabled: true });
     return { ok: true };
   }
@@ -632,8 +650,9 @@ export class AppController {
           // The quote screen has no timer: it stays until the user starts focusing or closes it.
           endsAt: this.clock.now(),
           allowSkip: false,
-          nextLabel: 'Focus',
+          nextLabel: t('phase.focus'),
           theme: s.theme,
+          lang: getActiveLanguage(),
           quoteId: q.id,
           liked: isLiked(this.store.getState().likes, q.id),
           blockGoal: snap.blockGoal,
@@ -691,6 +710,17 @@ export class AppController {
   }
 
   /** LocalStore changed (local save or remote merge): refresh what the UI shows. */
+  /** The language the app shows now: the setting, or the device language for "system". */
+  private applyLanguage(): void {
+    const lang = resolveLanguage(this.mergedSettings().language, deviceLocales());
+    setActiveLanguage(lang);
+    // The classic right-click menu is native: tell it, once per change.
+    if (lang !== this.trayLanguage) {
+      this.trayLanguage = lang;
+      void this.platform.tray.setLanguage(lang).catch(() => undefined);
+    }
+  }
+
   private onLocalChanged(): void {
     this.engine.onSettingsChanged();
     this.store.setState({
@@ -699,6 +729,7 @@ export class AppController {
       snapshot: this.engine.getSnapshot(),
       likes: this.local.snapshot.quoteLikes,
     });
+    this.applyLanguage();
     this.refreshSyncView();
     this.refreshObsidianView();
     this.scheduler.notifyChange();

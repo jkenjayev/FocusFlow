@@ -4,6 +4,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import type { IslandState } from './core/island';
 import { THEMES } from './core/types';
+import './i18n/messages'; // each window is its own JS context: register the translations here
 import { IslandView } from './ui/IslandView';
 import './styles.css';
 

@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { record } from '../core/testUtils';
-import { dailyNote, dailyNotePath, likesNote, likesNotePath, parseNote, recordToNote, sessionDay, sessionNotePath } from './obsidianNote';
+import {
+  dailyNote,
+  dailyNotePath,
+  likesNote,
+  likesNotePath,
+  parseNote,
+  parseSettingsNote,
+  recordToNote,
+  sessionDay,
+  sessionNotePath,
+  settingsNote,
+  settingsNoteFolder,
+  settingsNotePath,
+} from './obsidianNote';
 
 const at = (d: number, h: number, m = 0) => new Date(2026, 2, d, h, m).getTime();
 const FOLDER = 'FocusFlow';
@@ -153,5 +166,32 @@ describe('liked quotes note', () => {
   });
   it('says so when there are none', () => {
     expect(likesNote({})).toContain('No liked quotes yet.');
+  });
+});
+
+describe('settings note', () => {
+  it('round-trips the language and its time', () => {
+    for (const lang of ['system', 'en', 'ru', 'uz'] as const) {
+      const parsed = parseSettingsNote(settingsNote(lang, 1_700_000_000_000));
+      expect(parsed).toEqual({ language: lang, updatedAt: 1_700_000_000_000 });
+    }
+  });
+
+  it('lives in its own folder, away from the session notes', () => {
+    expect(settingsNotePath('FocusFlow')).toBe('FocusFlow/Settings/FocusFlow settings.md');
+    expect(settingsNoteFolder('Notes/Focus')).toBe('Notes/Focus/Settings');
+  });
+
+  it('accepts a hand edit: any case, no time stamp', () => {
+    const hand = '---\nfocusflow: settings\nlanguage: RU\n---\n# x\n';
+    expect(parseSettingsNote(hand)).toEqual({ language: 'ru', updatedAt: null });
+  });
+
+  it('ignores notes that are not ours or have a bad language', () => {
+    expect(parseSettingsNote('# just text')).toBeNull();
+    expect(parseSettingsNote('---\nfocusflow: session\nlanguage: ru\n---\n')).toBeNull();
+    expect(parseSettingsNote('---\nfocusflow: settings\nlanguage: german\n---\n')).toBeNull();
+    expect(parseSettingsNote('---\nfocusflow: settings\n---\n')).toBeNull();
+    expect(parseSettingsNote('---\nfocusflow: settings\nlanguage: ru\nupdated: not a date\n---\n')).toEqual({ language: 'ru', updatedAt: null });
   });
 });

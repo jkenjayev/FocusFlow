@@ -1,5 +1,7 @@
 import type { Profile } from '../core/types';
 import type { LocalStore } from '../storage/localStore';
+import { t } from '../i18n';
+import '../i18n/messages';
 import { NetworkError } from './http';
 import { NotionError, type NotionApi, type NotionPage } from './notionApi';
 import {
@@ -59,7 +61,7 @@ export class SyncEngine {
   private async run(): Promise<SyncResult> {
     const profile = this.deps.getProfile();
     if (!profile || !profile.sessionsDbId || !profile.settingsDbId) {
-      return { ok: false, pulled: 0, pushed: 0, failure: { kind: 'not_configured', message: 'Notion is not connected yet.' } };
+      return { ok: false, pulled: 0, pushed: 0, failure: { kind: 'not_configured', message: t('runtime.sync.notConnected') } };
     }
     let pulled = 0;
     let pushed = 0;
@@ -245,17 +247,19 @@ export class SyncEngine {
 
 export function classify(e: unknown): { kind: SyncFailureKind; message: string } {
   if (e instanceof NetworkError) {
-    return { kind: 'offline', message: 'No internet connection. Changes are saved and will sync later.' };
+    return { kind: 'offline', message: t('runtime.sync.offline') };
   }
   if (e instanceof NotionError) {
-    if (e.isAuth) return { kind: 'auth', message: 'Notion rejected the token. Check it in Settings → Notion.' };
+    if (e.isAuth) return { kind: 'auth', message: t('runtime.sync.auth') };
     if (e.isNotShared) {
       return {
         kind: 'not_shared',
-        message: 'Notion cannot see this page. In Notion: ••• → Connections → add your FocusFlow integration.',
+        message: t('runtime.sync.notShared'),
       };
     }
-    return { kind: 'other', message: e.message };
+    // Our own generic text (NotionApi) is translated; a message written by Notion itself stays as it came.
+    const generic = /^Notion request failed \((\d+)\)\.$/.exec(e.message);
+    return { kind: 'other', message: generic ? t('runtime.sync.requestFailed', { status: generic[1] as string }) : e.message };
   }
-  return { kind: 'other', message: e instanceof Error ? e.message : 'Unknown sync error' };
+  return { kind: 'other', message: e instanceof Error ? e.message : t('runtime.sync.unknown') };
 }

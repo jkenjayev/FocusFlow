@@ -211,3 +211,20 @@ describe('calendar settings', () => {
     for (const k of ['calendarEnabled', 'calendarLogEnabled', 'calendarLogId', 'calendarReadIds', 'calendarShowNext', 'calendarWarnMinutes']) expect(shared).not.toHaveProperty(k);
   });
 });
+
+describe('language setting', () => {
+  it('follows the device by default', () => {
+    expect(DEFAULT_SETTINGS.language).toBe('system');
+    expect(sanitizeShared({}).language).toBe('system');
+  });
+
+  it('accepts only the three languages or "system"', () => {
+    for (const ok of ['system', 'en', 'ru', 'uz'] as const) expect(sanitizeShared({ language: ok }).language).toBe(ok);
+    for (const bad of ['de', 'RU', '', 'ru ', null, 5, {}]) expect(sanitizeShared({ language: bad }).language, String(bad)).toBe('system');
+  });
+
+  it('is a shared setting: it leaves the device (Notion) and old data without it still loads', () => {
+    expect(extractShared({ ...DEFAULT_SETTINGS, language: 'uz' })).toMatchObject({ language: 'uz' });
+    expect(sanitizeShared({ focusMinutes: 30 }).language).toBe('system');
+  });
+});

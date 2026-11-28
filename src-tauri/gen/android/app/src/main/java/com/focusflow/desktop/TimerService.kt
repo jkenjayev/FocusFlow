@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import androidx.core.content.ContextCompat
+import com.focusflow.desktop.widget.WidgetRenderer
 
 /**
  * Keeps the status-bar minutes up to date while a phase runs, even with the app in the background
@@ -39,13 +40,22 @@ class TimerService : Service() {
     private var text = ""
     private var endsAt = 0L
     private var shownMinutes = -1
+    private var lastWidgetRefresh = 0L
 
     private val tick = object : Runnable {
         override fun run() {
-            if (System.currentTimeMillis() >= endsAt) {
+            val now = System.currentTimeMillis()
+            if (now >= endsAt) {
+                // One last redraw so the widget says "Time's up" instead of counting below zero.
+                WidgetRenderer.updateAll(this@TimerService, now)
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
                 return
+            }
+            // Keep the widgets' progress ring moving while the app is in the background.
+            if (now - lastWidgetRefresh >= 15_000) {
+                lastWidgetRefresh = now
+                WidgetRenderer.updateAll(this@TimerService, now)
             }
             val minutes = TimerNotification.minutesLeft(endsAt)
             if (minutes != shownMinutes) {

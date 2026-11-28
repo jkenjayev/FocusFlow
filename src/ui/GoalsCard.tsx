@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { MAX_GOAL_LENGTH } from '../core/goals';
 import { useApp, useController } from './context';
+import { useT } from './useT';
 
 /** Two optional titles: what the whole cycle is about, and what this block is for. */
 export function GoalsCard() {
   const c = useController();
+  const t = useT();
   const snap = useApp((s) => s.snapshot);
   const [cycle, setCycle] = useState(snap.cycleGoal);
   const [block, setBlock] = useState(snap.blockGoal);
@@ -16,20 +18,20 @@ export function GoalsCard() {
   const onFocus = snap.kind === 'focus';
 
   return (
-    <section className="card goals" aria-label="Goals">
-      <label className="field">Cycle goal
+    <section className="card goals" aria-label={t('shell.goals.aria')}>
+      <label className="field">{t('shell.goals.cycleLabel')}
         <input
-          className="input" placeholder="e.g. Focus on grammar" maxLength={MAX_GOAL_LENGTH} value={cycle}
+          className="input" placeholder={t('shell.goals.cyclePlaceholder')} maxLength={MAX_GOAL_LENGTH} value={cycle}
           onChange={(e) => setCycle(e.target.value)} onBlur={() => commit({ cycleGoal: cycle })} onKeyDown={enter}
         />
-        <span className="hint">What the whole cycle is about. Cleared when the cycle ends.</span>
+        <span className="hint">{t('shell.goals.cycleHint')}</span>
       </label>
-      <label className="field">{onFocus ? 'Block goal' : 'Next block goal'}
+      <label className="field">{onFocus ? t('shell.goals.blockLabel') : t('shell.goals.nextBlockLabel')}
         <input
-          className="input" placeholder="e.g. Dynamic programming: slow practice" maxLength={MAX_GOAL_LENGTH} value={block}
+          className="input" placeholder={t('shell.goals.blockPlaceholder')} maxLength={MAX_GOAL_LENGTH} value={block}
           onChange={(e) => setBlock(e.target.value)} onBlur={() => commit({ blockGoal: block })} onKeyDown={enter}
         />
-        <span className="hint">{onFocus ? 'Saved with this focus block.' : 'Prefilled from the last block: change it, or just start.'}</span>
+        <span className="hint">{onFocus ? t('shell.goals.blockHintFocus') : t('shell.goals.blockHintBreak')}</span>
       </label>
     </section>
   );

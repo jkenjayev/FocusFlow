@@ -45,6 +45,14 @@ export interface CalendarPort {
   logSession(req: { calendarId: string; uid: string; title: string; startsAt: number; endsAt: number }): Promise<string>;
 }
 
+/** Home-screen widgets (Android). The app pushes its summary through `island.update`; this only adds them to the screen. */
+export interface WidgetsPort {
+  /** This device can show FocusFlow widgets. */
+  readonly available: boolean;
+  /** Asks the launcher to add a widget (the user confirms in a system dialog). false = it could not be asked. */
+  pin(kind: 'timer' | 'today'): Promise<boolean>;
+}
+
 export interface OverlayRequest {
   /** A break, or "quote": the full-screen quote shown right after a break. */
   kind: Exclude<PhaseKind, 'focus'> | 'quote';
@@ -52,6 +60,8 @@ export interface OverlayRequest {
   allowSkip: boolean;
   nextLabel: string;
   theme: ThemeId;
+  /** Language of the overlay's text (it is a separate window with its own page). */
+  lang?: import('../i18n').Lang;
   blockGoal?: string;
   cycleGoal?: string;
   quoteId?: string;
@@ -67,6 +77,8 @@ export interface TrayPort {
   setTitle(title: string | null): Promise<void>;
   /** What a click on the menu-bar item does (see MenuBarClick). */
   setClickMode(mode: import('../core/types').MenuBarClick): Promise<void>;
+  /** The language of the classic right-click menu (the popover and island follow the summary they are sent). */
+  setLanguage(lang: import('../i18n').Lang): Promise<void>;
 }
 
 /** What happened when the island was configured. */
@@ -154,6 +166,7 @@ export interface Platform {
   focus: FocusPort;
   player: PlayerPort;
   calendar: CalendarPort;
+  widgets: WidgetsPort;
   overlay: OverlayPort;
   tray: TrayPort;
   island: IslandPort;

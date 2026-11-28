@@ -2,6 +2,7 @@
 
 ## [0.1.0] - 2026-11-27
 ### Fixed
+- The notch island now grows when a music row appears while it is open.
 - The quote after a break appears at once, in place of the break screen, and the end-of-break sound plays over it (before, the desktop showed for a few seconds first).
 - Android: the Dashboard no longer overflows the screen (it was wider than the display), segmented controls and the break-health banner are tidy, and the History filter stacks cleanly.
 - History page rows: the status chip stays on one line, long goals wrap, the block title keeps its size, and the phone layout is tidy.
@@ -12,6 +13,8 @@
 - The menu-bar popover resizes to its content, so the quote card and day summary are never cut off.
 
 ### Added
+- Russian and Uzbek: the whole app and all quotes, with a Language setting (System, English, Русский, Oʻzbekcha) that is shared through Notion and Obsidian.
+- Home-screen widgets on Android: timer with a live countdown ring and a today summary, in the app's language, light and dark. A macOS WidgetKit version is built into the app, but macOS does not offer it while the app is ad-hoc signed.
 - "Now playing" for focus music: the video title, animated equalizer and a pause/resume button in the menu-bar popover and in the notch island.
 - Calendar sync (macOS): next meeting in the popover with a warning when a focus block would run into it, and finished focus blocks written to a calendar you choose. Works with Mac Calendar, iCloud, Google and Exchange through the Mac's own accounts (no sign-in, no tokens).
 - GitHub release packaging: checksum-verified one-line Mac installer (`scripts/install.sh`, 12 offline tests) and a release assembler; fixed asset names so `releases/latest/download` always works.

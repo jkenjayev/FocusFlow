@@ -8,6 +8,8 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder};
 
 pub const PREFIX: &str = "overlay-";
+/// The languages the app speaks; anything else in an overlay request becomes English.
+const LANGS: &[&str] = &["en", "ru", "uz"];
 const THEMES: &[&str] = &["aurora", "ocean", "forest", "sunset", "rose", "graphite"];
 
 #[derive(Debug, Clone, serde::Deserialize)]
@@ -26,6 +28,9 @@ pub struct OverlayRequest {
     /// For kind "quote": which quote to show (the page has the library) and whether it is liked.
     #[serde(default)]
     pub quote_id: String,
+    /// "en" | "ru" | "uz": the language of the overlay's text (anything else becomes "en").
+    #[serde(default)]
+    pub lang: String,
     #[serde(default)]
     pub liked: bool,
 }
@@ -79,9 +84,10 @@ pub fn build_url(req: &OverlayRequest) -> Result<String, String> {
         .take(40)
         .collect::<String>()
         .replace(' ', "%20");
+    let lang = if LANGS.contains(&req.lang.as_str()) { req.lang.as_str() } else { "en" };
     let quote = if kind == "quote" { format!("&quote={}&liked={}", req.quote_id, if req.liked { 1 } else { 0 }) } else { String::new() };
     Ok(format!(
-        "overlay.html?kind={kind}&endsAt={}&skip={}&theme={theme}&next={label}&goal={}&cycle={}{quote}",
+        "overlay.html?kind={kind}&endsAt={}&skip={}&theme={theme}&lang={lang}&next={label}&goal={}&cycle={}{quote}",
         req.ends_at,
         if req.allow_skip { 1 } else { 0 },
         encode_component(&req.block_goal, 80),
@@ -275,13 +281,13 @@ mod tests {
     use super::*;
 
     fn req(kind: &str) -> OverlayRequest {
-        OverlayRequest { kind: kind.into(), ends_at: 1_700_000_000_000, allow_skip: true, next_label: "Focus".into(), theme: "ocean".into(), block_goal: String::new(), cycle_goal: String::new(), quote_id: String::new(), liked: false }
+        OverlayRequest { kind: kind.into(), ends_at: 1_700_000_000_000, allow_skip: true, next_label: "Focus".into(), theme: "ocean".into(), block_goal: String::new(), cycle_goal: String::new(), quote_id: String::new(), lang: String::new(), liked: false }
     }
 
     #[test]
     fn builds_url_for_known_kinds() {
         let u = build_url(&req("shortBreak")).unwrap();
-        assert_eq!(u, "overlay.html?kind=shortBreak&endsAt=1700000000000&skip=1&theme=ocean&next=Focus&goal=&cycle=");
+        assert_eq!(u, "overlay.html?kind=shortBreak&endsAt=1700000000000&skip=1&theme=ocean&lang=en&next=Focus&goal=&cycle=");
         assert!(build_url(&req("longBreak")).is_ok());
     }
 
@@ -325,6 +331,16 @@ mod tests {
         assert_eq!(encode_component(&"a".repeat(500), 80).len(), 80);
         assert_eq!(encode_component("a\nb\u{0}c", 80), "abc");
         assert_eq!(encode_component("文", 80), "%E6%96%87");
+    }
+
+    #[test]
+    fn the_overlay_language_is_one_of_ours_or_english() {
+        let mut r = req("shortBreak");
+        for (given, want) in [("ru", "ru"), ("uz", "uz"), ("en", "en"), ("", "en"), ("de", "en"), ("RU", "en"), ("ru&x=1", "en")] {
+            r.lang = given.into();
+            let u = build_url(&r).unwrap();
+            assert!(u.contains(&format!("&lang={want}&")), "{given} -> {u}");
+        }
     }
 
     #[test]

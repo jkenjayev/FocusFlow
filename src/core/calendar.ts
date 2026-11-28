@@ -1,3 +1,4 @@
+import { getActiveLanguage, translate, type Lang } from '../i18n';
 import type { SessionRecord } from './types';
 
 /** What the Mac says about calendar permission ('unavailable' = not a Mac, or no calendar store). */
@@ -87,11 +88,11 @@ export function upcomingNote(
   };
 }
 
-/** "in 12 min", "in 1 h 5 min", "now". */
-export function untilLabel(minutes: number, ongoing: boolean): string {
-  if (ongoing || minutes <= 0) return 'now';
-  if (minutes < 60) return `in ${minutes} min`;
+/** "in 12 min", "in 1 h 5 min", "now" (translated; the language defaults to the app's active one). */
+export function untilLabel(minutes: number, ongoing: boolean, lang: Lang = getActiveLanguage()): string {
+  if (ongoing || minutes <= 0) return translate(lang, 'windows.until.now');
+  if (minutes < 60) return translate(lang, 'windows.until.minutes', { n: minutes });
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
-  return m === 0 ? `in ${h} h` : `in ${h} h ${m} min`;
+  return m === 0 ? translate(lang, 'windows.until.hours', { h }) : translate(lang, 'windows.until.hoursMinutes', { h, m });
 }

@@ -11,6 +11,8 @@ export const PHASE_LABEL: Record<PhaseKind, string> = {
  * Settings that follow the user to every device (synced through Notion).
  * Nothing about the rhythm is hard-coded: every value below is user-editable.
  */
+import type { LanguageSetting } from '../i18n';
+
 export interface SharedSettings {
   focusMinutes: number;
   shortBreakMinutes: number;
@@ -24,6 +26,8 @@ export interface SharedSettings {
   syncOnChange: boolean;
   /** Background sync period in minutes. 0 = manual only. e.g. 60, 1440 (day), 10080 (week). */
   syncIntervalMinutes: number;
+  /** App language: 'system' follows the device. Shared, so it travels through Notion and Obsidian. */
+  language: LanguageSetting;
 }
 
 export type BlockedAppsAction = 'hide' | 'quit';

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name_widget">FocusFlow</string>
+    <string name="widget_timer_name">Таймер FocusFlow</string>
+    <string name="widget_timer_desc">Живой обратный отсчёт фокуса и перерывов</string>
+    <string name="widget_today_name">FocusFlow: сегодня</string>
+    <string name="widget_today_desc">Время фокуса, дневная цель, серия и пропущенные перерывы</string>
+    <string name="widget_focus">Фокус</string>
+    <string name="widget_short_break">Короткий перерыв</string>
+    <string name="widget_long_break">Длинный перерыв</string>
+    <string name="widget_paused">пауза</string>
+    <string name="widget_ready">готово</string>
+    <string name="widget_time_up">Время вышло</string>
+    <string name="widget_open_app">Откройте FocusFlow, чтобы начать</string>
+    <string name="widget_today">Сегодня</string>
+    <string name="widget_focus_time">времени в фокусе</string>
+    <string name="widget_sessions">сессий</string>
+    <string name="widget_unit_h">ч</string>
+    <string name="widget_unit_m">мин</string>
+    <string name="widget_pin_failed">Ваш лаунчер не позволяет добавить виджет отсюда. Нажмите и удерживайте главный экран и выберите «Виджеты».</string>
+    <plurals name="widget_streak">
+        <item quantity="one">Серия: %d день</item>
+        <item quantity="few">Серия: %d дня</item>
+        <item quantity="many">Серия: %d дней</item>
+        <item quantity="other">Серия: %d дня</item>
+    </plurals>
+    <plurals name="widget_skipped">
+        <item quantity="one">%d перерыв пропущен</item>
+        <item quantity="few">%d перерыва пропущено</item>
+        <item quantity="many">%d перерывов пропущено</item>
+        <item quantity="other">%d перерыва пропущено</item>
+    </plurals>
+</resources>

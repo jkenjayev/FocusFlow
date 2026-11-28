@@ -2,6 +2,8 @@ import { isLoggable, sessionEventTitle, type CalendarAccess, type CalendarEvent,
 import type { DeviceSettings, SessionRecord } from '../core/types';
 import type { CalendarPort } from '../platform/ports';
 import { readJson, writeJson, type KeyValueStore } from '../storage/kv';
+import { t } from '../i18n';
+import '../i18n/messages';
 
 const PENDING_KEY = 'calendar-pending.json';
 /** Upcoming events are re-read this often (and whenever a setting that affects them changes). */
@@ -53,14 +55,14 @@ export function accessMessage(access: CalendarAccess): string | null {
     case 'granted':
       return null;
     case 'notDetermined':
-      return 'Calendar access has not been allowed yet.';
+      return t('runtime.calendar.notAllowedYet');
     case 'denied':
     case 'restricted':
-      return 'Calendar access is off for FocusFlow. Open System Settings → Privacy & Security → Calendars and turn FocusFlow on.';
+      return t('runtime.calendar.denied');
     case 'writeOnly':
-      return 'FocusFlow needs full calendar access to show your next event. In System Settings → Privacy & Security → Calendars choose Full Access.';
+      return t('runtime.calendar.writeOnly');
     default:
-      return 'Calendars are not available on this device.';
+      return t('runtime.calendar.unavailable');
   }
 }
 
@@ -125,7 +127,7 @@ export class CalendarSync {
       access = await this.status();
     }
     if (access === 'granted') return { ok: true };
-    const message = accessMessage(access) ?? 'Calendar access was not allowed.';
+    const message = accessMessage(access) ?? t('runtime.calendar.notAllowed');
     this.set({ ...this.view, access, message });
     return { ok: false, message };
   }
@@ -213,7 +215,7 @@ export class CalendarSync {
         logged += 1;
       } catch (e) {
         p.attempts += 1;
-        message = `Could not add a focus block to your calendar: ${errorText(e)}`;
+        message = t('runtime.calendar.addFailed', { error: errorText(e) });
         if (p.attempts >= MAX_ATTEMPTS) this.pending = this.pending.filter((x) => x.uid !== p.uid);
         break;
       }

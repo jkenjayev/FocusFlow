@@ -1,3 +1,5 @@
+import { translate, type Lang } from '../i18n';
+
 /**
  * The little "music is playing" bars. They dance while `active` and settle to a low, even line when
  * not. Purely decorative (hidden from screen readers); the label next to it says what is happening.
@@ -13,7 +15,7 @@ export function Equalizer({ active, bars = 4 }: { active: boolean; bars?: number
   );
 }
 
-/** "Now playing" / "Paused" / "Loading…" */
-export function musicLabel(state: 'loading' | 'playing' | 'paused'): string {
-  return state === 'playing' ? 'Now playing' : state === 'paused' ? 'Paused' : 'Loading…';
+/** "Now playing" / "Paused" / "Loading…" in the window's language (English by default). */
+export function musicLabel(state: 'loading' | 'playing' | 'paused', lang: Lang = 'en'): string {
+  return translate(lang, `windows.music.${state}`);
 }

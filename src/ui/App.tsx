@@ -10,17 +10,19 @@ import { ScrollMemory } from './scrollMemory';
 import { SettingsView } from './SettingsView';
 import { Welcome } from './Welcome';
 import { useApp, useController } from './context';
+import { useT } from './useT';
 
-const NAV: Array<{ id: Tab; label: string; icon: ReactNode }> = [
-  { id: 'focus', label: 'Focus', icon: <IconTimer /> },
-  { id: 'dashboard', label: 'Dashboard', icon: <IconChart /> },
-  { id: 'history', label: 'History', icon: <IconList /> },
-  { id: 'quotes', label: 'Quotes', icon: <IconHeart /> },
-  { id: 'settings', label: 'Settings', icon: <IconGear /> },
+const NAV_ICONS: Array<{ id: Tab; icon: ReactNode }> = [
+  { id: 'focus', icon: <IconTimer /> },
+  { id: 'dashboard', icon: <IconChart /> },
+  { id: 'history', icon: <IconList /> },
+  { id: 'quotes', icon: <IconHeart /> },
+  { id: 'settings', icon: <IconGear /> },
 ];
 
 export function App() {
   const c = useController();
+  const t = useT();
   const ready = useApp((s) => s.ready);
   const profile = useApp((s) => s.profile);
   const tab = useApp((s) => s.tab);
@@ -49,24 +51,31 @@ export function App() {
   }, [tab, showingMain, scrolls]);
 
   if (!ready) return null;
+  const label: Record<Tab, string> = {
+    focus: t('phase.focus'),
+    dashboard: t('shell.nav.dashboard'),
+    history: t('shell.nav.history'),
+    quotes: t('shell.nav.quotes'),
+    settings: t('shell.nav.settings'),
+  };
   if (!profile || welcoming) return <Welcome onStarted={() => setWelcoming(true)} onDone={() => setWelcoming(false)} />;
 
   return (
     <div className={`shell${mobile ? ' mobile' : ''}`}>
       {!mobile && <div className="drag" />}
-      <nav className="sidebar" aria-label="Main">
+      <nav className="sidebar" aria-label={t('shell.nav.main')}>
         <div className="brand"><span className="brand-mark"><LogoMark /></span> FocusFlow</div>
-        {NAV.map((n) => (
-          <button key={n.id} className="nav-item" aria-current={tab === n.id ? 'page' : undefined} onClick={() => c.setTab(n.id)}>{n.icon}{n.label}</button>
+        {NAV_ICONS.map((n) => (
+          <button key={n.id} className="nav-item" aria-current={tab === n.id ? 'page' : undefined} onClick={() => c.setTab(n.id)}>{n.icon}{label[n.id]}</button>
         ))}
         <div className="sidebar-foot">
-          <button className="btn sm" disabled={!connected || sync.status === 'syncing'} onClick={() => void c.syncNow()} title={connected ? 'Sync with Notion now' : 'Connect Notion in Settings'}>
-            <IconCloud width={15} height={15} /> {!connected ? 'Offline mode' : sync.status === 'syncing' ? 'Syncing…' : 'Sync now'}
+          <button className="btn sm" disabled={!connected || sync.status === 'syncing'} onClick={() => void c.syncNow()} title={connected ? t('shell.sync.titleConnected') : t('shell.sync.connect')}>
+            <IconCloud width={15} height={15} /> {!connected ? t('shell.sync.offline') : sync.status === 'syncing' ? t('shell.sync.syncing') : t('shell.sync.now')}
           </button>
           <span className="muted small" role="status">
-            {!connected ? 'Connect Notion in Settings' : sync.status === 'error' ? 'Sync problem: see Settings' : `Synced ${relativeTime(sync.lastSyncAt, Date.now())}${sync.pending ? ` · ${sync.pending} pending` : ''}`}
+            {!connected ? t('shell.sync.connect') : sync.status === 'error' ? t('shell.sync.problem') : `${sync.lastSyncAt === null ? t('shell.sync.never') : t('shell.sync.synced', { when: relativeTime(sync.lastSyncAt, Date.now(), t) })}${sync.pending ? ` · ${t('shell.sync.pending', { count: sync.pending })}` : ''}`}
           </span>
-          <div className="profile-chip"><span className="avatar" aria-hidden="true">{profile.title.slice(0, 1).toUpperCase()}</span><div><b>{profile.title}</b><span>Free profile</span></div></div>
+          <div className="profile-chip"><span className="avatar" aria-hidden="true">{profile.title.slice(0, 1).toUpperCase()}</span><div><b>{profile.title}</b><span>{t('shell.profile.free')}</span></div></div>
         </div>
       </nav>
       <main className="content" ref={mainRef} onScroll={(e) => scrolls.save(tab, e.currentTarget.scrollTop)}>

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { CalendarInfo } from '../core/calendar';
 import { SettingRow, Toggle } from './components';
 import { useApp, useController } from './context';
+import { useT } from './useT';
 
 const WARN_CHOICES = [0, 5, 10, 15, 30] as const;
 
@@ -15,6 +16,7 @@ function label(c: CalendarInfo): string {
  * soon as the account is added in System Settings. No sign-in and no token inside FocusFlow.
  */
 export function CalendarRows() {
+  const t = useT();
   const c = useController();
   const s = useApp((x) => x.settings);
   const cal = useApp((x) => x.calendar);
@@ -49,30 +51,30 @@ export function CalendarRows() {
 
   return (
     <>
-      <SettingRow name="Calendar (Mac Calendar, Google, iCloud…)" desc="Shows your next meeting in the menu-bar popover, warns when a focus block would run into it, and can write each finished focus block into a calendar. Uses the calendars already on this Mac, so there is nothing to sign in to.">
-        <Toggle label="Calendar" checked={s.calendarEnabled} onChange={(v) => void toggle(v)} />
+      <SettingRow name={t('settings.calendar.name')} desc={t('settings.calendar.desc')}>
+        <Toggle label={t('settings.calendar.label')} checked={s.calendarEnabled} onChange={(v) => void toggle(v)} />
       </SettingRow>
-      {busy && <span className="chip warn" style={{ margin: '0 0 8px' }}>Waiting for your answer to the macOS prompt…</span>}
+      {busy && <span className="chip warn" style={{ margin: '0 0 8px' }}>{t('settings.calendar.waiting')}</span>}
       {problem && <div className="banner" role="alert" style={{ margin: '2px 0 12px' }}>{problem}</div>}
       {s.calendarEnabled && (
         <div className="banner" style={{ margin: '2px 0 12px', display: 'grid', gap: 12 }}>
           <div style={{ display: 'grid', gap: 8 }}>
             <div className="row between">
-              <b>Show my next event</b>
-              <Toggle label="Show next event" checked={s.calendarShowNext} onChange={(v) => set({ calendarShowNext: v })} />
+              <b>{t('settings.calendar.showNext')}</b>
+              <Toggle label={t('settings.calendar.showNextLabel')} checked={s.calendarShowNext} onChange={(v) => set({ calendarShowNext: v })} />
             </div>
             {s.calendarShowNext && (
               <>
-                <div className="row" role="group" aria-label="Calendars to read" style={{ flexWrap: 'wrap', gap: 6 }}>
-                  {cal.calendars.length === 0 && <span className="muted small">No calendars found yet.</span>}
+                <div className="row" role="group" aria-label={t('settings.calendar.readGroup')} style={{ flexWrap: 'wrap', gap: 6 }}>
+                  {cal.calendars.length === 0 && <span className="muted small">{t('settings.calendar.none')}</span>}
                   {cal.calendars.map((x) => (
                     <button key={x.id} type="button" className="chip" aria-pressed={selected(x.id)} onClick={() => flip(x.id)}>{label(x)}</button>
                   ))}
                 </div>
                 <label className="field" style={{ maxWidth: 260 }}>
-                  Highlight it
-                  <select className="input" aria-label="Warn before an event" value={s.calendarWarnMinutes} onChange={(e) => set({ calendarWarnMinutes: Number(e.target.value) })}>
-                    {WARN_CHOICES.map((m) => <option key={m} value={m}>{m === 0 ? 'Never' : `${m} minutes before`}</option>)}
+                  {t('settings.calendar.highlight')}
+                  <select className="input" aria-label={t('settings.calendar.warnLabel')} value={s.calendarWarnMinutes} onChange={(e) => set({ calendarWarnMinutes: Number(e.target.value) })}>
+                    {WARN_CHOICES.map((m) => <option key={m} value={m}>{m === 0 ? t('settings.calendar.never') : t('settings.calendar.minutesBefore', { m })}</option>)}
                   </select>
                 </label>
               </>
@@ -81,36 +83,36 @@ export function CalendarRows() {
 
           <div style={{ display: 'grid', gap: 8 }}>
             <div className="row between">
-              <b>Write finished focus blocks to a calendar</b>
-              <Toggle label="Log focus blocks" checked={s.calendarLogEnabled} onChange={(v) => set({ calendarLogEnabled: v })} />
+              <b>{t('settings.calendar.logName')}</b>
+              <Toggle label={t('settings.calendar.logLabel')} checked={s.calendarLogEnabled} onChange={(v) => set({ calendarLogEnabled: v })} />
             </div>
             {s.calendarLogEnabled && (
               <>
                 <label className="field" style={{ maxWidth: 320 }}>
-                  Calendar
-                  <select className="input" aria-label="Calendar for focus blocks" value={logChosen ? s.calendarLogId : ''} onChange={(e) => set({ calendarLogId: e.target.value })}>
-                    <option value="">Choose a calendar…</option>
+                  {t('settings.calendar.label')}
+                  <select className="input" aria-label={t('settings.calendar.logSelect')} value={logChosen ? s.calendarLogId : ''} onChange={(e) => set({ calendarLogId: e.target.value })}>
+                    <option value="">{t('settings.calendar.choose')}</option>
                     {writable.map((x) => <option key={x.id} value={x.id}>{label(x)}</option>)}
                   </select>
                 </label>
                 <span className="muted small">
                   {logChosen
-                    ? 'Each focus block (at least one minute) becomes an event named after its goal. Breaks are never written.'
-                    : 'Nothing is written until you choose a calendar. Tip: make a new calendar called FocusFlow in the Calendar app so these events stay separate.'}
+                    ? t('settings.calendar.logHint')
+                    : t('settings.calendar.logHintNone')}
                 </span>
               </>
             )}
           </div>
 
           <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
-            <button className="btn sm" onClick={() => c.refreshCalendar()}>Refresh now</button>
+            <button className="btn sm" onClick={() => c.refreshCalendar()}>{t('settings.calendar.refresh')}</button>
             {cal.message ? (
               <span className="chip err" role="alert">{cal.message}</span>
             ) : cal.access === 'granted' ? (
-              <span className="chip ok">{s.calendarShowNext ? `${cal.events.length} event${cal.events.length === 1 ? '' : 's'} in the next 24 h` : 'Connected'}{cal.loggedCount > 0 ? ` · ${cal.loggedCount} logged` : ''}</span>
+              <span className="chip ok">{s.calendarShowNext ? t('settings.calendar.events', { count: cal.events.length }) : t('settings.sync.connected')}{cal.loggedCount > 0 ? ` · ${t('settings.calendar.logged', { n: cal.loggedCount })}` : ''}</span>
             ) : null}
           </div>
-          <span className="muted small">Google Calendar: add your Google account in System Settings → Internet Accounts and switch on Calendars. It then appears in this list.</span>
+          <span className="muted small">{t('settings.calendar.google')}</span>
         </div>
       )}
     </>

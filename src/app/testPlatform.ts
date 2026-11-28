@@ -19,7 +19,7 @@ export interface FakeEnv {
   /** Every live-countdown notice: null = removed. */
   notices: Array<{ title: string; text: string; endsAt: number | null; paused: boolean } | null>;
   cancels: { n: number };
-  overlays: Array<{ kind: string; allowSkip: boolean; theme: string; quoteId?: string; blockGoal?: string; cycleGoal?: string; liked?: boolean }>;
+  overlays: Array<{ kind: string; allowSkip: boolean; theme: string; lang?: string; quoteId?: string; blockGoal?: string; cycleGoal?: string; liked?: boolean }>;
   clickModes: string[];
   dock: boolean[];
   vault: MemoryVault;
@@ -27,6 +27,8 @@ export interface FakeEnv {
   islandModes: string[];
   islandStates: IslandState[];
   tray: Array<string | null>;
+  /** Every language the classic tray menu was told about. */
+  trayLanguages: string[];
   trayHandlers: Array<(id: string) => void>;
   skipHandlers: Array<() => void>;
   playerHandlers: Array<(s: import('../platform/ports').PlayerStatus) => void>;
@@ -56,7 +58,7 @@ export function fakePlatform(features?: PlatformFeatures): FakeEnv {
   const scheduled: Array<{ at: number; title: string }> = [];
   const notices: Array<{ title: string; text: string; endsAt: number | null; paused: boolean } | null> = [];
   const cancels = { n: 0 };
-  const overlays: Array<{ kind: string; allowSkip: boolean; theme: string; quoteId?: string; blockGoal?: string; cycleGoal?: string; liked?: boolean }> = [];
+  const overlays: Array<{ kind: string; allowSkip: boolean; theme: string; lang?: string; quoteId?: string; blockGoal?: string; cycleGoal?: string; liked?: boolean }> = [];
   const clickModes: string[] = [];
   const dock: boolean[] = [];
   const vault = new MemoryVault(() => Date.now());
@@ -64,6 +66,7 @@ export function fakePlatform(features?: PlatformFeatures): FakeEnv {
   const islandModes: string[] = [];
   const islandStates: IslandState[] = [];
   const tray: Array<string | null> = [];
+  const trayLanguages: string[] = [];
   const trayHandlers: Array<(id: string) => void> = [];
   const skipHandlers: Array<() => void> = [];
   const playerHandlers: Array<(s: import('../platform/ports').PlayerStatus) => void> = [];
@@ -136,6 +139,13 @@ export function fakePlatform(features?: PlatformFeatures): FakeEnv {
       setVolume: async (v) => void calls.push(`player:volume(${v})`),
       stop: rec('player:stop'),
     },
+    widgets: {
+      available: features?.mobileLayout === true,
+      pin: async (kind) => {
+        calls.push(`widgets:pin(${kind})`);
+        return !failing.has('widgets');
+      },
+    },
     calendar: {
       status: async () => {
         calls.push('calendar:status');
@@ -167,12 +177,12 @@ export function fakePlatform(features?: PlatformFeatures): FakeEnv {
     },
     overlay: {
       show: async (r) => {
-        overlays.push({ kind: r.kind, allowSkip: r.allowSkip, theme: r.theme, quoteId: r.quoteId, blockGoal: r.blockGoal, cycleGoal: r.cycleGoal, liked: r.liked });
+        overlays.push({ kind: r.kind, allowSkip: r.allowSkip, theme: r.theme, lang: r.lang, quoteId: r.quoteId, blockGoal: r.blockGoal, cycleGoal: r.cycleGoal, liked: r.liked });
         calls.push('overlay:show');
       },
       hide: async () => void calls.push('overlay:hide'),
     },
-    tray: { setTitle: async (t) => void tray.push(t), setClickMode: async (m) => void clickModes.push(m) },
+    tray: { setTitle: async (t) => void tray.push(t), setClickMode: async (m) => void clickModes.push(m), setLanguage: async (l) => void trayLanguages.push(l) },
     vault,
     pickFolder: async () => picked.path,
     app: { setDockVisible: async (v) => void dock.push(v) },
@@ -206,5 +216,5 @@ export function fakePlatform(features?: PlatformFeatures): FakeEnv {
     },
     openNotion: async (id) => void calls.push(`open:${id}`),
   };
-  return { platform, calls, kv, notion, secret, failing, chimes, notifications, scheduled, notices, cancels, overlays, clickModes, dock, vault, picked, islandModes, islandStates, tray, trayHandlers, skipHandlers, playerHandlers, cal };
+  return { platform, calls, kv, notion, secret, failing, chimes, notifications, scheduled, notices, cancels, overlays, clickModes, dock, vault, picked, islandModes, islandStates, tray, trayLanguages, trayHandlers, skipHandlers, playerHandlers, cal };
 }

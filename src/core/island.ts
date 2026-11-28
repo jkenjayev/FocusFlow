@@ -1,4 +1,5 @@
 import type { EngineSnapshot } from './engine';
+import { deviceLocales, resolveLanguage, type Lang } from '../i18n';
 import { computeDashboard } from './stats';
 import type { PhaseKind, SessionRecord, Settings, ThemeId } from './types';
 
@@ -29,6 +30,8 @@ export interface IslandState {
   /** The next calendar event (Mac Calendar), or null: off, none, or nothing left today. */
   nextEvent: { title: string; startsAt: number; endsAt: number } | null;
   calendarWarnMinutes: number;
+  /** Language of the text the popover and island show (they are separate windows). */
+  lang: Lang;
   /** Focus music that is loaded (playing, paused or loading), or null. */
   music: { state: 'loading' | 'playing' | 'paused'; title: string } | null;
 }
@@ -68,5 +71,6 @@ export function buildIslandState(
     nextEvent,
     calendarWarnMinutes: settings.calendarWarnMinutes,
     music,
+    lang: resolveLanguage(settings.language, deviceLocales()),
   };
 }

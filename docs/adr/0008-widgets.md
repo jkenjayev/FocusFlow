@@ -1,6 +1,6 @@
 # ADR 0008: Home-screen widgets (Android) and macOS widgets
 
-Status: Android accepted and verified; macOS built but **not active** with ad-hoc signing (see "macOS result"). Display plus tap-to-open.
+Status: Android accepted and verified on an emulator; macOS accepted by the system when the app is signed with a developer certificate, not seen on a screen (see "macOS result"). Display plus tap-to-open.
 
 ## Android
 - Two widgets (`TimerWidget`, `TodayWidget`) drawn with `RemoteViews` from the app's own summary (the same JSON the Mac popover gets). The app pushes it through `island.update` to the Kotlin plugin, which stores it and redraws.
@@ -18,7 +18,8 @@ Status: Android accepted and verified; macOS built but **not active** with ad-ho
 ### macOS result (checked on this Mac, macOS 15.8)
 - Works: the extension builds for Apple Silicon and Intel, `pluginkit` lists `com.focusflow.desktop.widget` under `/Applications/FocusFlow.app`, the app writes `widget.json` with only the widget fields, and the Swift bridge links into the app.
 - Does not work: macOS's widget service (`chronod`) logs "Requested to add extension, but purging instead because we shouldn't cache it" and "Ignoring restricted or unknown extension com.focusflow.desktop". With an ad-hoc signature (no Team ID) the widgets are not offered in Edit Widgets.
-- Next step needs a signing identity with a Team ID: the Apple Development certificate that is in the owner's keychain (stable identity, but ties the signature to that Apple ID and macOS may ask for keychain access), or a paid Developer ID. Not done without the owner's decision. Nothing else in the design changes.
+- Fix, approved by the owner: sign with the Apple Development certificate from their keychain (`FOCUSFLOW_SIGN_IDENTITY=<SHA-1 fingerprint> npm run build:mac`; the default stays ad-hoc). With a Team ID, chronod lists both widgets (`FocusFlowTimer`, `FocusFlowToday`), creates the extension's sandbox container and macOS launches the extension; no sandbox denials or errors were logged.
+- Not checked: how the widgets look in Edit Widgets and on the desktop (no screen access), and whether other Macs accept a development-signed build (the owner's Mac does). The signature carries the certificate, which names the Apple ID; a paid Developer ID with notarisation would be the clean way to share the app widely.
 
 ## Consequences / risks
 - The widgets show the app's last summary; if the app has never run they show an invitation to open it.

@@ -14,7 +14,7 @@
 
 ### Added
 - Russian and Uzbek: the whole app and all quotes, with a Language setting (System, English, Русский, Oʻzbekcha) that is shared through Notion and Obsidian.
-- Home-screen widgets on Android: timer with a live countdown ring and a today summary, in the app's language, light and dark. A macOS WidgetKit version is built into the app, but macOS does not offer it while the app is ad-hoc signed.
+- Home-screen widgets on Android: timer with a live countdown ring and a today summary, in the app's language, light and dark. A macOS WidgetKit version is built into the app; macOS offers it when the app is signed with a developer certificate (`FOCUSFLOW_SIGN_IDENTITY`).
 - "Now playing" for focus music: the video title, animated equalizer and a pause/resume button in the menu-bar popover and in the notch island.
 - Calendar sync (macOS): next meeting in the popover with a warning when a focus block would run into it, and finished focus blocks written to a calendar you choose. Works with Mac Calendar, iCloud, Google and Exchange through the Mac's own accounts (no sign-in, no tokens).
 - GitHub release packaging: checksum-verified one-line Mac installer (`scripts/install.sh`, 12 offline tests) and a release assembler; fixed asset names so `releases/latest/download` always works.

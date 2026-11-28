@@ -2,7 +2,10 @@
 # Builds the macOS widget extension and embeds it in FocusFlow.app, then signs both.
 #   usage: scripts/embed-widget.sh [path/to/FocusFlow.app]
 # The widget needs macOS 14 and the Xcode command-line tools (swiftc). Without them the app is left as it is.
+# Signing: ad-hoc by default. FOCUSFLOW_SIGN_IDENTITY=<certificate name or SHA-1 fingerprint> signs with
+# that identity instead (needed for macOS to offer the widget: it ignores widgets without a Team ID).
 set -euo pipefail
+IDENTITY="${FOCUSFLOW_SIGN_IDENTITY:--}"
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP="${1:-$ROOT/src-tauri/target/universal-apple-darwin/release/bundle/macos/FocusFlow.app}"
@@ -28,8 +31,8 @@ mkdir -p "$APPEX/Contents/MacOS"
 lipo -create "$OUT/widget-arm64" "$OUT/widget-x86_64" -output "$APPEX/Contents/MacOS/FocusFlowWidget"
 cp "$SRC/Info.plist" "$APPEX/Contents/Info.plist"
 
-# Same ad-hoc identity as the app. The extension first (it is sandboxed), then the app around it.
-codesign --force --sign - --entitlements "$SRC/Widget.entitlements" "$APPEX"
-codesign --force --sign - --entitlements "$ROOT/src-tauri/Entitlements.plist" "$APP"
+# The extension first (it is sandboxed), then the app around it, both with the hardened runtime.
+codesign --force --sign "$IDENTITY" --options runtime --timestamp=none --entitlements "$SRC/Widget.entitlements" "$APPEX"
+codesign --force --sign "$IDENTITY" --options runtime --timestamp=none --entitlements "$ROOT/src-tauri/Entitlements.plist" "$APP"
 codesign --verify --deep --strict "$APP"
 echo "Widget embedded: $APPEX ($(lipo -archs "$APPEX/Contents/MacOS/FocusFlowWidget"))"

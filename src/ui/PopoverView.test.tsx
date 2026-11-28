@@ -12,6 +12,7 @@ const base: IslandState = {
   kind: 'focus', status: 'running', endsAt: NOW + 25_000, remainingMs: 0, plannedSeconds: 1500, theme: 'aurora', locked: false,
   sessionsToday: 3, goal: 8, skippedToday: 0, cycleDone: 2, cycleLength: 4, focusMinutesToday: 100, breaksTakenToday: 3, streakDays: 4,
   cycleGoal: '', blockGoal: '', quoteId: null, quoteLiked: false, nextEvent: null, calendarWarnMinutes: 10, music: null, lang: 'en',
+  week: { days: [0, 0, 0, 0, 0, 0, 0], minutes: 0, sessions: 0, skipped: 0, completion: 0 },
 };
 const view = (over: Partial<IslandState> = {}, onAction = vi.fn()) => {
   render(<PopoverView state={{ ...base, ...over }} now={NOW} onAction={onAction} />);

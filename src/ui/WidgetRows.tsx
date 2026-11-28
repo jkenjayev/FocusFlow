@@ -11,13 +11,14 @@ export function WidgetRows() {
   const [note, setNote] = useState<'asked' | 'failed' | null>(null);
   if (!phone) return null;
 
-  const add = async (kind: 'timer' | 'today') => setNote((await c.pinWidget(kind)) ? 'asked' : 'failed');
+  const add = async (kind: 'timer' | 'today' | 'dashboard') => setNote((await c.pinWidget(kind)) ? 'asked' : 'failed');
 
   return (
     <SettingRow name={t('settings.widgets.name')} desc={t('settings.widgets.desc')}>
       <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
         <button className="btn sm" onClick={() => void add('timer')}>{t('settings.widgets.timer')}</button>
         <button className="btn sm" onClick={() => void add('today')}>{t('settings.widgets.today')}</button>
+        <button className="btn sm" onClick={() => void add('dashboard')}>{t('settings.widgets.dashboard')}</button>
         {note && <span className={`chip ${note === 'failed' ? 'warn' : 'ok'}`} role="status">{t(`settings.widgets.${note}`)}</span>}
       </div>
     </SettingRow>

@@ -18,6 +18,12 @@
     <string name="widget_unit_h">h</string>
     <string name="widget_unit_m">m</string>
     <string name="widget_pin_failed">Your launcher cannot add widgets from here. Long-press the home screen and choose Widgets.</string>
+    <string name="widget_dashboard_name">FocusFlow dashboard</string>
+    <string name="widget_dashboard_desc">The last seven days: focus time, sessions, streak and a chart</string>
+    <string name="widget_week">Last 7 days</string>
+    <string name="widget_completed">completed</string>
+    <string name="widget_streak_label">streak</string>
+    <string name="widget_today_progress">Today %1$d/%2$d %3$s</string>
     <plurals name="widget_streak">
         <item quantity="one">%d-day streak</item>
         <item quantity="other">%d-day streak</item>

@@ -12,6 +12,7 @@ const base: IslandState = {
   locked: false, sessionsToday: 3, goal: 8, skippedToday: 0, cycleDone: 1, cycleLength: 4,
   focusMinutesToday: 75, breaksTakenToday: 2, streakDays: 3,
   cycleGoal: '', blockGoal: '', quoteId: null, quoteLiked: false, nextEvent: null, calendarWarnMinutes: 10, music: null, lang: 'en',
+  week: { days: [0, 0, 0, 0, 0, 0, 0], minutes: 0, sessions: 0, skipped: 0, completion: 0 },
 };
 const view = (over: Partial<IslandState> = {}, expanded = false, onAction = vi.fn()) =>
   render(<IslandView state={{ ...base, ...over }} now={NOW} shape="notch" expanded={expanded} onAction={onAction} />);

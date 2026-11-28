@@ -43,6 +43,10 @@ describe('WidgetRows', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Add today widget' }));
     });
     expect(env.calls).toContain('widgets:pin(today)');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Add dashboard widget' }));
+    });
+    expect(env.calls).toContain('widgets:pin(dashboard)');
   });
 
   it('explains the manual way when the launcher cannot be asked', async () => {
@@ -60,6 +64,7 @@ describe('WidgetRows', () => {
       await controller.updateSettings({ language: 'ru' });
     });
     expect(screen.getByRole('button', { name: 'Добавить виджет таймера' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Добавить виджет «Панель»' })).toBeTruthy();
     await act(async () => {
       await controller.updateSettings({ language: 'uz' });
     });

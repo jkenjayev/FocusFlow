@@ -50,7 +50,7 @@ export interface WidgetsPort {
   /** This device can show FocusFlow widgets. */
   readonly available: boolean;
   /** Asks the launcher to add a widget (the user confirms in a system dialog). false = it could not be asked. */
-  pin(kind: 'timer' | 'today'): Promise<boolean>;
+  pin(kind: 'timer' | 'today' | 'dashboard'): Promise<boolean>;
 }
 
 export interface OverlayRequest {

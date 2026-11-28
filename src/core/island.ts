@@ -30,6 +30,8 @@ export interface IslandState {
   /** The next calendar event (Mac Calendar), or null: off, none, or nothing left today. */
   nextEvent: { title: string; startsAt: number; endsAt: number } | null;
   calendarWarnMinutes: number;
+  /** The last seven days, for the Dashboard widget: focus minutes per day (oldest first, today last) and the week's totals. */
+  week: { days: number[]; minutes: number; sessions: number; skipped: number; completion: number };
   /** Language of the text the popover and island show (they are separate windows). */
   lang: Lang;
   /** Focus music that is loaded (playing, paused or loading), or null. */
@@ -45,8 +47,9 @@ export function buildIslandState(
   nextEvent: IslandState['nextEvent'] = null,
   music: IslandState['music'] = null,
 ): IslandState {
-  const dash = computeDashboard(records, now, settings.dailyGoalSessions, 1);
+  const dash = computeDashboard(records, now, settings.dailyGoalSessions, 7);
   const today = dash.today;
+  const weekFocusStarted = dash.week.focusSessions + dash.week.interruptedFocus;
   return {
     kind: snap.kind,
     status: snap.status,
@@ -71,6 +74,14 @@ export function buildIslandState(
     nextEvent,
     calendarWarnMinutes: settings.calendarWarnMinutes,
     music,
+    week: {
+      days: dash.daily.map((d) => Math.round(d.focusMinutes)),
+      minutes: Math.round(dash.week.focusMinutes),
+      sessions: dash.week.focusSessions,
+      skipped: dash.week.skippedBreaks,
+      // Completed focus blocks out of all focus blocks that were started this week (0..100).
+      completion: weekFocusStarted > 0 ? Math.round((100 * dash.week.focusSessions) / weekFocusStarted) : 0,
+    },
     lang: resolveLanguage(settings.language, deviceLocales()),
   };
 }

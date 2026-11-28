@@ -78,4 +78,36 @@ class WidgetLogicTest {
         assertEquals(Palette.accent("aurora", "focus"), Palette.accent("nope", "focus"))
         assertEquals(Palette.accent("aurora", "focus"), Palette.accent("aurora", "weird"))
     }
+
+    @Test fun barHeightsScaleToTheBusiestDayButNeverFromLessThanThirtyMinutes() {
+        assertEquals(listOf(10, 50, 100, 25), WidgetLogic.barHeights(listOf(0, 30, 60, 15), 100, 10).let { listOf(it[0], it[1], it[2], it[3]) }.map { it })
+        // one short day does not fill the chart
+        assertEquals(listOf(10, 50), WidgetLogic.barHeights(listOf(0, 15), 100, 10))
+        // an empty week is all stubs, never zero-height or a crash
+        assertEquals(List(7) { 10 }, WidgetLogic.barHeights(List(7) { 0 }, 100, 10))
+        assertEquals(emptyList<Int>(), WidgetLogic.barHeights(emptyList(), 100, 10))
+        // a tiny day still gets a visible bar
+        assertEquals(10, WidgetLogic.barHeights(listOf(1, 600), 100, 10)[0])
+    }
+
+    @Test fun weekdayLabelsRunFromSixDaysAgoToToday() {
+        val cal = java.util.Calendar.getInstance()
+        cal.clear()
+        cal.set(2026, java.util.Calendar.NOVEMBER, 28, 12, 0) // a Saturday
+        assertEquals(listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"), WidgetLogic.weekdayLabels(cal.timeInMillis, java.util.Locale.ENGLISH))
+    }
+
+    @Test fun weekdayLabelsAreAlwaysSevenShortNonBlankNames() {
+        for (tag in listOf("ru", "uz", "en", "de")) {
+            val labels = WidgetLogic.weekdayLabels(1_700_000_000_000L, java.util.Locale.forLanguageTag(tag))
+            assertEquals(7, labels.size)
+            assertTrue(tag, labels.all { it.isNotBlank() && it.length <= 3 && it.first().isUpperCase() })
+        }
+    }
+
+    @Test fun anEmptyWeekIsSevenZeros() {
+        val w = Week()
+        assertEquals(List(7) { 0 }, w.days)
+        assertEquals(0, WidgetState().week.minutes)
+    }
 }

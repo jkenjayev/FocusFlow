@@ -18,6 +18,12 @@
     <string name="widget_unit_h">ч</string>
     <string name="widget_unit_m">мин</string>
     <string name="widget_pin_failed">Ваш лаунчер не позволяет добавить виджет отсюда. Нажмите и удерживайте главный экран и выберите «Виджеты».</string>
+    <string name="widget_dashboard_name">FocusFlow: панель</string>
+    <string name="widget_dashboard_desc">Последние семь дней: время фокуса, сессии, серия и график</string>
+    <string name="widget_week">За 7 дней</string>
+    <string name="widget_completed">завершено</string>
+    <string name="widget_streak_label">серия</string>
+    <string name="widget_today_progress">Сегодня %1$d/%2$d %3$s</string>
     <plurals name="widget_streak">
         <item quantity="one">Серия: %d день</item>
         <item quantity="few">Серия: %d дня</item>

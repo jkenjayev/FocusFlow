@@ -18,6 +18,12 @@
     <string name="widget_unit_h">soat</string>
     <string name="widget_unit_m">daq</string>
     <string name="widget_pin_failed">Launcheringiz bu yerdan vidjet qoʻshishga ruxsat bermaydi. Bosh ekranni bosib turing va «Vidjetlar»ni tanlang.</string>
+    <string name="widget_dashboard_name">FocusFlow: panel</string>
+    <string name="widget_dashboard_desc">Soʻnggi yetti kun: fokus vaqti, seanslar, seriya va grafik</string>
+    <string name="widget_week">Soʻnggi 7 kun</string>
+    <string name="widget_completed">yakunlangan</string>
+    <string name="widget_streak_label">seriya</string>
+    <string name="widget_today_progress">Bugun %1$d/%2$d %3$s</string>
     <plurals name="widget_streak">
         <item quantity="one">%d kunlik seriya</item>
         <item quantity="other">%d kunlik seriya</item>

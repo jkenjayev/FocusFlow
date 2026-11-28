@@ -1,6 +1,12 @@
 # ADR 0008: Home-screen widgets (Android) and macOS widgets
 
+Three widgets on both platforms: **Timer** (live countdown ring), **Today** (focus time, goal ring, streak, skipped breaks, next meeting on the Mac) and **Dashboard** (the last seven days: focus time, sessions, streak, completion rate, a bar chart, today's goal). The app's summary carries a `week` object (seven daily focus minutes plus totals) for the Dashboard.
+
 Status: Android accepted and verified on an emulator; macOS accepted by the system when the app is signed with a developer certificate, not seen on a screen (see "macOS result"). Display plus tap-to-open.
+
+## Design (macOS)
+- Neutral glass: the system's translucent material with a faint highlight and a whisper of the theme colour. Text uses the system's primary/secondary styles (so light, dark and the tinted desktop style all work); the theme colour appears only on rings, dots, bars and small symbols, marked `widgetAccentable` for the tinted style.
+- Views are plain SwiftUI (`macos-widget/Content.swift`) and can be rendered to images without macOS showing a widget: `scripts/preview-widget.sh <folder>` writes light and dark contact sheets of every state in all three languages. The first version was fixed after a screenshot showed flat green blocks and overlapping text.
 
 ## Android
 - Two widgets (`TimerWidget`, `TodayWidget`) drawn with `RemoteViews` from the app's own summary (the same JSON the Mac popover gets). The app pushes it through `island.update` to the Kotlin plugin, which stores it and redraws.

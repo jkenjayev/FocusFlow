@@ -12,7 +12,7 @@ use tauri::AppHandle;
 const FIELDS: &[&str] = &[
     "kind", "status", "endsAt", "remainingMs", "plannedSeconds", "theme", "lang", "sessionsToday", "goal",
     "skippedToday", "cycleDone", "cycleLength", "focusMinutesToday", "streakDays", "blockGoal", "cycleGoal",
-    "nextEvent",
+    "nextEvent", "week",
 ];
 const MAX_TEXT_CHARS: usize = 120;
 pub const FILE: &str = "widget.json";
@@ -109,6 +109,14 @@ mod tests {
             assert!(project(bad).is_none(), "{bad}");
         }
         assert_eq!(project("{}").as_deref(), Some("{}"));
+    }
+
+    #[test]
+    fn the_week_for_the_dashboard_widget_is_kept_whole() {
+        let p = project(r#"{"week":{"days":[0,10,25,0,50,25,60],"minutes":170,"sessions":7,"skipped":1,"completion":86},"quoteId":"q1"}"#).unwrap();
+        let v: Value = serde_json::from_str(&p).unwrap();
+        assert_eq!(v["week"]["days"], serde_json::json!([0, 10, 25, 0, 50, 25, 60]));
+        assert_eq!(v["week"]["completion"], 86);
     }
 
     #[test]

@@ -22,7 +22,7 @@ fi
 for arch in arm64 x86_64; do
   xcrun swiftc -parse-as-library -O -application-extension -target "$arch-apple-macos14.0" \
     -module-name FocusFlowWidget -framework WidgetKit -framework SwiftUI \
-    -Xlinker -e -Xlinker _NSExtensionMain "$SRC/FocusFlowWidget.swift" -o "$OUT/widget-$arch"
+    -Xlinker -e -Xlinker _NSExtensionMain "$SRC/Data.swift" "$SRC/Content.swift" "$SRC/FocusFlowWidget.swift" -o "$OUT/widget-$arch"
 done
 
 APPEX="$APP/Contents/PlugIns/FocusFlowWidget.appex"

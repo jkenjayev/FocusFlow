@@ -3,6 +3,7 @@ package com.focusflow.desktop
 import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import com.focusflow.desktop.widget.DashboardWidget
 import com.focusflow.desktop.widget.TimerWidget
 import com.focusflow.desktop.widget.TodayWidget
 import com.focusflow.desktop.widget.WidgetRenderer
@@ -30,7 +31,7 @@ class WidgetArgs {
 
 @InvokeArg
 class PinArgs {
-    /** "timer" or "today". */
+    /** "timer", "today" or "dashboard". */
     var kind: String = "timer"
 }
 
@@ -80,7 +81,14 @@ class TimerPlugin(private val activity: Activity) : Plugin(activity) {
     fun pinWidget(invoke: Invoke) {
         val args = invoke.parseArgs(PinArgs::class.java)
         val mgr = AppWidgetManager.getInstance(activity)
-        val target = ComponentName(activity, if (args.kind == "today") TodayWidget::class.java else TimerWidget::class.java)
+        val target = ComponentName(
+            activity,
+            when (args.kind) {
+                "today" -> TodayWidget::class.java
+                "dashboard" -> DashboardWidget::class.java
+                else -> TimerWidget::class.java
+            },
+        )
         val ok = mgr.isRequestPinAppWidgetSupported && mgr.requestPinAppWidget(target, null, null)
         val result = app.tauri.plugin.JSObject()
         result.put("requested", ok)

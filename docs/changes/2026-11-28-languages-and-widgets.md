@@ -6,10 +6,15 @@
 - macOS widgets: the same two, built as a WidgetKit extension and embedded by the Mac build. macOS only offers it when the app is signed with a Team ID: build with `FOCUSFLOW_SIGN_IDENTITY=<fingerprint> npm run build:mac` (ad-hoc signing is ignored by macOS). With the owner's Apple Development certificate macOS loads it (ADR 0008).
 - Fixes found on the way: the island did not grow when a music row appeared while it was open; the widgets row would have been hidden on phones (checked on the emulator).
 
+## Widget redesign and the Dashboard widget (follow-up)
+- macOS widgets redesigned as neutral glass (no flat theme-coloured blocks, hierarchical text, accent only on rings/dots/bars) after the owner's screenshot of the gallery; checked as rendered images, light and dark, three languages.
+- New **Dashboard** widget (Mac large, Android 4x3): this week's focus time, sessions, streak, completion rate, seven-day bar chart with today highlighted, today's goal, skipped breaks. The app summary gained `week` (tests in `island.test.ts`, Rust `widget.rs`, Kotlin `WidgetLogicTest`).
+- Short weekday names (Mon / Пн / Dush) in the chart; durations get a thin space before long units (1 ч 40 мин, 1 soat 40 daq).
+
 ## How to test
 1. Settings > Appearance > Language: switch; every screen, the popover, island, break screen and the right-click tray menu follow. "System" follows the Mac/phone language.
 2. Two devices with the same Notion (or vault): change the language on one, sync, the other follows.
-3. Android: Settings > Add timer widget / Add today widget; start a timer, leave the app: the widget counts down.
+3. Android: Settings > Add timer / today / dashboard widget; start a timer, leave the app: the widget counts down.
 4. Mac (signed build): Edit Widgets > FocusFlow; add the small timer and the medium today widget; press Start in the app and watch the widget follow within a second. Behind the scenes: `~/Library/Application Support/com.focusflow.desktop/widget.json` is rewritten when the timer or today's numbers change, and `pluginkit -mAvvv -p com.apple.widgetkit-extension | grep focusflow` lists the extension.
 5. `npm test`, `cd src-tauri && cargo test`, `npm run test:install`.
 

@@ -416,7 +416,7 @@ export class AppController {
   refreshCalendar = (): void => void this.calendar.refresh();
 
   /** Asks the launcher to add a home-screen widget (phones). false = it could not be asked. */
-  pinWidget(kind: 'timer' | 'today'): Promise<boolean> {
+  pinWidget(kind: 'timer' | 'today' | 'dashboard'): Promise<boolean> {
     return this.platform.widgets.pin(kind).catch(() => false);
   }
 

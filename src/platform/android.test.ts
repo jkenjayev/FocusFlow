@@ -47,6 +47,9 @@ describe('Android platform', () => {
     h.invoke.mockResolvedValueOnce({ requested: true });
     await expect(p.widgets.pin('today')).resolves.toBe(true);
     expect(h.invoke).toHaveBeenLastCalledWith('plugin:timer|pinWidget', { kind: 'today' });
+    h.invoke.mockResolvedValueOnce({ requested: true });
+    await expect(p.widgets.pin('dashboard')).resolves.toBe(true);
+    expect(h.invoke).toHaveBeenLastCalledWith('plugin:timer|pinWidget', { kind: 'dashboard' });
     h.invoke.mockResolvedValueOnce({ requested: false });
     await expect(p.widgets.pin('timer')).resolves.toBe(false);
     h.invoke.mockRejectedValueOnce(new Error('no launcher'));

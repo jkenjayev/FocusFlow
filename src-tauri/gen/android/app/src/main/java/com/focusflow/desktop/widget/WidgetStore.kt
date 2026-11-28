@@ -38,8 +38,27 @@ object WidgetStore {
             streakDays = o.optInt("streakDays", d.streakDays),
             blockGoal = o.optString("blockGoal", ""),
             cycleGoal = o.optString("cycleGoal", ""),
+            week = parseWeek(o.optJSONObject("week")),
         )
     } catch (e: Exception) {
         null
+    }
+
+    /** Seven non-negative minutes (padded or cut), counts clamped; anything unreadable gives an empty week. */
+    private fun parseWeek(o: org.json.JSONObject?): Week {
+        if (o == null) return Week()
+        val arr = o.optJSONArray("days")
+        val days = MutableList(7) { 0 }
+        if (arr != null) {
+            val n = minOf(7, arr.length())
+            for (i in 0 until n) days[7 - n + i] = maxOf(0, arr.optInt(arr.length() - n + i, 0))
+        }
+        return Week(
+            days = days,
+            minutes = maxOf(0, o.optInt("minutes", 0)),
+            sessions = maxOf(0, o.optInt("sessions", 0)),
+            skipped = maxOf(0, o.optInt("skipped", 0)),
+            completion = o.optInt("completion", 0).coerceIn(0, 100),
+        )
     }
 }

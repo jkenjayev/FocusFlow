@@ -1,8 +1,21 @@
 package com.focusflow.desktop.widget
 
+import java.text.DateFormatSymbols
+import java.util.Calendar
+import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
+
+/** The last seven days for the Dashboard widget. `days` are focus minutes, oldest first, today last. */
+data class Week(
+    val days: List<Int> = List(7) { 0 },
+    val minutes: Int = 0,
+    val sessions: Int = 0,
+    val skipped: Int = 0,
+    val completion: Int = 0,
+)
 
 /** What the widgets show, taken from the app's summary (the same one the Mac popover gets). No Android classes: unit tested on the JVM. */
 data class WidgetState(
@@ -22,6 +35,7 @@ data class WidgetState(
     val streakDays: Int = 0,
     val blockGoal: String = "",
     val cycleGoal: String = "",
+    val week: Week = Week(),
 )
 
 /** Accent colours per theme, the same as the app's palettes (ARGB). */
@@ -103,4 +117,25 @@ object WidgetLogic {
 
     /** The goal line under the clock: the block goal, else the cycle goal, else empty. */
     fun goalLine(s: WidgetState): String = s.blockGoal.ifBlank { s.cycleGoal }.trim()
+
+    /**
+     * Bar heights in pixels for the chart. The tallest day is scaled to `maxPx`, but never from less than
+     * 30 minutes (one short day must not look like a full bar); an empty day still shows a small stub.
+     */
+    fun barHeights(days: List<Int>, maxPx: Int, stubPx: Int): List<Int> {
+        val peak = max(30, days.maxOrNull() ?: 0)
+        return days.map { if (it <= 0) stubPx else max(stubPx, (it.toFloat() / peak * maxPx).roundToInt()) }
+    }
+
+    /** Seven short weekday names, the last seven days ending at `endMillis` (oldest first), first letter capital, at most three letters. */
+    fun weekdayLabels(endMillis: Long, locale: Locale): List<String> {
+        val names = DateFormatSymbols.getInstance(locale).shortWeekdays // 1 = Sunday
+        val cal = Calendar.getInstance()
+        return (6 downTo 0).map { back ->
+            cal.timeInMillis = endMillis
+            cal.add(Calendar.DAY_OF_YEAR, -back)
+            val name = names[cal.get(Calendar.DAY_OF_WEEK)].trim('.', ' ')
+            name.take(3).replaceFirstChar { it.uppercase() }
+        }
+    }
 }

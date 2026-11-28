@@ -15,6 +15,8 @@ export interface FakeEnv {
   chimes: string[];
   notifications: string[];
   scheduled: Array<{ at: number; title: string }>;
+  /** Every live-countdown notice: null = removed. */
+  notices: Array<{ title: string; text: string; endsAt: number | null; paused: boolean } | null>;
   cancels: { n: number };
   overlays: Array<{ kind: string; allowSkip: boolean; theme: string; quoteId?: string; blockGoal?: string; cycleGoal?: string; liked?: boolean }>;
   clickModes: string[];
@@ -26,6 +28,7 @@ export interface FakeEnv {
   tray: Array<string | null>;
   trayHandlers: Array<(id: string) => void>;
   skipHandlers: Array<() => void>;
+  playerHandlers: Array<(s: import('../platform/ports').PlayerStatus) => void>;
 }
 
 /** A complete in-memory Platform: records every OS call so tests can assert on them. */
@@ -40,6 +43,7 @@ export function fakePlatform(features?: PlatformFeatures): FakeEnv {
   const chimes: string[] = [];
   const notifications: string[] = [];
   const scheduled: Array<{ at: number; title: string }> = [];
+  const notices: Array<{ title: string; text: string; endsAt: number | null; paused: boolean } | null> = [];
   const cancels = { n: 0 };
   const overlays: Array<{ kind: string; allowSkip: boolean; theme: string; quoteId?: string; blockGoal?: string; cycleGoal?: string; liked?: boolean }> = [];
   const clickModes: string[] = [];
@@ -51,6 +55,7 @@ export function fakePlatform(features?: PlatformFeatures): FakeEnv {
   const tray: Array<string | null> = [];
   const trayHandlers: Array<(id: string) => void> = [];
   const skipHandlers: Array<() => void> = [];
+  const playerHandlers: Array<(s: import('../platform/ports').PlayerStatus) => void> = [];
 
   const rec = (name: string, value?: unknown) => async () => {
     calls.push(name);
@@ -91,7 +96,21 @@ export function fakePlatform(features?: PlatformFeatures): FakeEnv {
         return names.length;
       },
       appsRunning: async () => ['Safari', 'Telegram'],
-      shortcutsList: async () => ['FocusFlow Focus On'],
+      shortcutsList: async () => ['FocusFlow Focus On', 'FocusFlow Sounds On'],
+      bgSoundsEnable: async (on, off) => {
+        calls.push(`bgs:on(${on},${off})`);
+        if (failing.has('bgs')) throw new Error("Couldn't find shortcut");
+      },
+      bgSoundsDisable: rec('bgs:off'),
+    },
+    player: {
+      start: async (src, vol) => {
+        calls.push(`player:start(${src.videoId ?? ''}|${src.playlistId ?? ''}@${vol})`);
+        if (failing.has('player')) throw new Error('player failed');
+      },
+      pause: rec('player:pause'),
+      setVolume: async (v) => void calls.push(`player:volume(${v})`),
+      stop: rec('player:stop'),
     },
     overlay: {
       show: async (r) => {
@@ -115,6 +134,7 @@ export function fakePlatform(features?: PlatformFeatures): FakeEnv {
       notify: async (title) => void notifications.push(title),
       schedule: async (at, title) => void scheduled.push({ at, title }),
       cancelScheduled: async () => void (cancels.n += 1),
+      timerNotice: async (n) => void notices.push(n),
     },
     events: {
       onTrayAction: async (h) => {
@@ -126,8 +146,12 @@ export function fakePlatform(features?: PlatformFeatures): FakeEnv {
         return () => undefined;
       },
       onHeartbeat: async () => () => undefined,
+      onPlayerStatus: async (h) => {
+        playerHandlers.push(h);
+        return () => undefined;
+      },
     },
     openNotion: async (id) => void calls.push(`open:${id}`),
   };
-  return { platform, calls, kv, notion, secret, failing, chimes, notifications, scheduled, cancels, overlays, clickModes, dock, vault, picked, islandModes, islandStates, tray, trayHandlers, skipHandlers };
+  return { platform, calls, kv, notion, secret, failing, chimes, notifications, scheduled, notices, cancels, overlays, clickModes, dock, vault, picked, islandModes, islandStates, tray, trayHandlers, skipHandlers, playerHandlers };
 }

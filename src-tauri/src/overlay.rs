@@ -149,6 +149,10 @@ pub fn sync(app: &AppHandle, req: &OverlayRequest) -> Result<(), String> {
             .visible(false)
             .build()
             .map_err(|e| e.to_string())?;
+        // Above the menu bar and the Dock, on every desktop and over full-screen apps.
+        // Set BEFORE placing, so the window may cover the menu bar area.
+        crate::level::set(&win, crate::level::OVERLAY);
+        crate::level::set_behavior(&win, crate::level::OVERLAY_BEHAVIOR);
         place(&win, &monitors[i]);
         let _ = win.show();
         if i == 0 {
@@ -163,6 +167,11 @@ pub fn sync(app: &AppHandle, req: &OverlayRequest) -> Result<(), String> {
         if let Some(w) = app.get_webview_window(&label(i)) {
             place(&w, m);
         }
+    }
+    // A break (not the quote screen) also takes away the ways of leaving it: menu bar, Dock,
+    // Cmd+Tab. Force Quit and log out stay available. The "Skip" button is the way out.
+    if req.kind != "quote" {
+        crate::level::set_presentation(app, crate::level::BREAK_LOCK);
     }
     Ok(())
 }
@@ -208,6 +217,8 @@ pub fn hide(app: &AppHandle) {
         }
     }
     destroy_all(app);
+    // Give back the menu bar, Dock and app switching.
+    crate::level::set_presentation(app, 0);
 }
 
 /// The quote screen's heart: the app toggles the like (the id is validated here).

@@ -85,7 +85,9 @@ describe('timer and recording', () => {
     expect(env.overlays[0]).toMatchObject({ kind: 'shortBreak', allowSkip: true, theme: 'aurora' });
     c.skip();
     await c.idle();
-    expect(env.calls.at(-1)).toBe('overlay:hide');
+    // the break screen closes first, then the quote screen takes its place
+    expect(env.calls.slice(-2)).toEqual(['overlay:hide', 'overlay:show']);
+    expect(env.overlays.at(-1)?.kind).toBe('quote');
     expect(store.getState().snapshot).toMatchObject({ kind: 'focus', status: 'idle' });
   });
 
@@ -586,6 +588,58 @@ describe('background alerts (phones)', () => {
   });
 });
 
+describe('live countdown notice (phones)', () => {
+  beforeEach(async () => {
+    await c.createProfile('Me');
+  });
+
+  it('a running phase shows a countdown to its end time, with the phase and block goal', async () => {
+    c.setGoals({ blockGoal: 'Tenses' });
+    c.start();
+    await c.idle();
+    const end = store.getState().snapshot.endsAt as number;
+    expect(env.notices.at(-1)).toEqual({ title: 'Focus · Tenses', text: 'Time left', endsAt: end, paused: false });
+  });
+
+  it('pausing shows "paused" with the time left and no end time; resuming counts down again', async () => {
+    c.start();
+    clock.advance(3 * MIN);
+    c.pause();
+    await c.idle();
+    expect(env.notices.at(-1)).toEqual({ title: 'Focus · paused', text: '22:00 left', endsAt: null, paused: true });
+    clock.advance(10 * MIN);
+    c.start();
+    await c.idle();
+    expect(env.notices.at(-1)).toEqual({ title: 'Focus', text: 'Time left', endsAt: clock.now() + 22 * MIN, paused: false });
+  });
+
+  it('finishing a phase swaps the notice to the break that starts (auto-start)', async () => {
+    c.start();
+    await c.idle();
+    clock.advance(25 * MIN);
+    c.tick();
+    await c.idle();
+    expect(env.notices.at(-1)).toMatchObject({ title: 'Short break', endsAt: clock.now() + 5 * MIN, paused: false });
+  });
+
+  it('reset and an idle timer leave no notice behind', async () => {
+    c.start();
+    await c.idle();
+    c.reset();
+    await c.idle();
+    expect(env.notices.at(-1)).toBeNull();
+  });
+
+  it('is cleared when a break ends and the next focus is not auto-started', async () => {
+    await c.updateSettings({ autoStartFocus: false });
+    await finishFocus();
+    clock.advance(5 * MIN);
+    c.tick();
+    await c.idle();
+    expect(env.notices.at(-1)).toBeNull();
+  });
+});
+
 describe('menu-bar click mode', () => {
   beforeEach(async () => {
     await c.createProfile('Me');
@@ -672,9 +726,29 @@ describe('quotes after a break', () => {
     expect(env.overlays.some((o) => o.kind === 'quote')).toBe(false);
   });
 
-  it('a SKIPPED break is not rewarded with a quote', async () => {
+  it('a SKIPPED break also gets a quote, and it is still counted as skipped', async () => {
     await finishFocus();
     c.skip();
+    await c.idle();
+    expect(store.getState().quote.id).toMatch(/^q\d{3}$/);
+    expect(env.overlays.some((o) => o.kind === 'quote')).toBe(true);
+    expect(store.getState().records.some((r) => r.kind === 'shortBreak' && !r.completed)).toBe(true);
+  });
+
+  it('skipping a break that had not started yet also shows a quote', async () => {
+    await c.updateSettings({ autoStartBreaks: false });
+    await finishFocus(); // break is idle
+    c.skip();
+    await c.idle();
+    expect(store.getState().quote.id).not.toBeNull();
+  });
+
+  it('abandoning a focus block or resetting does not trigger a quote', async () => {
+    c.start();
+    clock.advance(3 * MIN);
+    c.skip(); // focus abandoned
+    await c.idle();
+    c.reset();
     await c.idle();
     expect(store.getState().quote.id).toBeNull();
   });
@@ -1002,6 +1076,88 @@ describe('Notion connection', () => {
 describe('helpers', () => {
   it('lists running apps and shortcuts for the settings pickers', async () => {
     expect(await c.listRunningApps()).toEqual(['Safari', 'Telegram']);
-    expect(await c.listShortcuts()).toEqual(['FocusFlow Focus On']);
+    expect(await c.listShortcuts()).toEqual(['FocusFlow Focus On', 'FocusFlow Sounds On']);
+  });
+});
+
+describe('focus music and Background Sounds', () => {
+  const LINK = 'https://youtu.be/dQw4w9WgXcQ';
+
+  it('plays the saved link for a focus block and pauses it for the break', async () => {
+    await c.createProfile('Me');
+    await c.updateSettings({ focusMusicEnabled: true, focusMusicUrl: LINK, focusMusicVolume: 25 });
+    c.start();
+    await c.idle();
+    expect(env.calls).toContain('player:start(dQw4w9WgXcQ|@25)');
+    clock.advance(25 * MIN);
+    c.tick();
+    await c.idle();
+    expect(env.calls).toContain('player:pause');
+  });
+
+  it('turns Background Sounds on for focus and off for the break', async () => {
+    await c.createProfile('Me');
+    await c.updateSettings({ bgSoundsDuringFocus: true });
+    c.start();
+    await c.idle();
+    expect(env.calls).toContain('bgs:on(FocusFlow Sounds On,FocusFlow Sounds Off)');
+    clock.advance(25 * MIN);
+    c.tick();
+    await c.idle();
+    expect(env.calls).toContain('bgs:off');
+  });
+
+  it('shows what the player reports and warns about an invalid saved link', async () => {
+    await c.createProfile('Me');
+    env.playerHandlers.forEach((h) => h({ state: 'playing' }));
+    expect(store.getState().music).toEqual({ state: 'playing' });
+    await c.updateSettings({ focusMusicEnabled: true, focusMusicUrl: 'https://example.com/x' });
+    c.start();
+    await c.idle();
+    expect(store.getState().warnings.join(' ')).toContain('Focus music');
+  });
+
+  it('"try it" starts the link now and rejects a bad one without calling the player', async () => {
+    await c.createProfile('Me');
+    await c.updateSettings({ focusMusicUrl: 'nonsense' });
+    await c.testMusic();
+    expect(store.getState().music).toMatchObject({ state: 'error' });
+    expect(env.calls.some((x) => x.startsWith('player:start'))).toBe(false);
+
+    await c.updateSettings({ focusMusicUrl: LINK });
+    await c.testMusic();
+    expect(env.calls).toContain('player:start(dQw4w9WgXcQ|@40)');
+    expect(store.getState().music).toEqual({ state: 'loading' });
+    await c.stopMusicTest();
+    expect(env.calls).toContain('player:stop');
+    expect(store.getState().music).toBeNull();
+  });
+
+  it('a player failure while testing is shown, not thrown', async () => {
+    await c.createProfile('Me');
+    await c.updateSettings({ focusMusicUrl: LINK });
+    env.failing.add('player');
+    await c.testMusic();
+    expect(store.getState().music).toMatchObject({ state: 'error', message: 'player failed' });
+  });
+
+  it('switching music off, or changing the link, stops the player; the volume follows the slider', async () => {
+    await c.createProfile('Me');
+    await c.updateSettings({ focusMusicEnabled: true, focusMusicUrl: LINK });
+    env.playerHandlers.forEach((h) => h({ state: 'playing' }));
+    await c.updateSettings({ focusMusicVolume: 70 });
+    expect(env.calls).toContain('player:volume(70)');
+    await c.updateSettings({ focusMusicEnabled: false });
+    expect(env.calls).toContain('player:stop');
+    expect(store.getState().music).toBeNull();
+  });
+
+  it('closing the preview never cuts the music of a running focus block', async () => {
+    await c.createProfile('Me');
+    await c.updateSettings({ focusMusicEnabled: true, focusMusicUrl: LINK });
+    c.start();
+    await c.idle();
+    await c.stopMusicTest();
+    expect(env.calls).not.toContain('player:stop');
   });
 });

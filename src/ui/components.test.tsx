@@ -112,11 +112,14 @@ describe('BarChart', () => {
 });
 
 describe('ringSizeFor', () => {
-  it('is full size on a desktop window and shrinks to fit a phone, never below a usable minimum', () => {
+  it('is full size on a desktop window', () => {
     expect(ringSizeFor(1200)).toBe(320);
-    expect(ringSizeFor(412)).toBe(320);
-    expect(ringSizeFor(360)).toBe(288);
-    expect(ringSizeFor(320)).toBe(248);
+    expect(ringSizeFor(700)).toBe(320);
+  });
+  it('is compact on phones so Start stays visible, and never below a usable minimum', () => {
+    expect(ringSizeFor(412)).toBe(250);
+    expect(ringSizeFor(360)).toBe(250);
+    expect(ringSizeFor(320)).toBe(210);
     expect(ringSizeFor(200)).toBe(200);
   });
 });

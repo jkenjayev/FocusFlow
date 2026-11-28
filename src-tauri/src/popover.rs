@@ -128,7 +128,7 @@ fn show(app: &AppHandle, rect: &tauri::Rect) -> Result<(), String> {
                 .visible(false)
                 .build()
                 .map_err(|e| e.to_string())?;
-            crate::level::set(&w, crate::level::POP_UP_MENU);
+            crate::level::set(&w, crate::level::POPOVER);
             w
         }
     };

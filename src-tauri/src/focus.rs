@@ -170,11 +170,12 @@ pub struct FocusController<R: Runner> {
     runner: R,
     audio: Mutex<Option<AudioRestore>>,
     dnd_off: Mutex<Option<String>>,
+    bgs_off: Mutex<Option<String>>,
 }
 
 impl<R: Runner> FocusController<R> {
     pub fn new(runner: R) -> Self {
-        Self { runner, audio: Mutex::new(None), dnd_off: Mutex::new(None) }
+        Self { runner, audio: Mutex::new(None), dnd_off: Mutex::new(None), bgs_off: Mutex::new(None) }
     }
 
     fn osa(&self, lines: &[&str], args: &[String]) -> Result<String, String> {
@@ -194,6 +195,26 @@ impl<R: Runner> FocusController<R> {
     /// Runs the stored "off" shortcut, only if we turned Focus on ourselves.
     pub fn dnd_disable(&self) -> Result<(), String> {
         let off = self.dnd_off.lock().map_err(|e| e.to_string())?.take();
+        match off {
+            Some(name) => self.runner.run(SHORTCUTS, &["run".into(), name]).map(|_| ()),
+            None => Ok(()),
+        }
+    }
+
+    // ---- Background Sounds (macOS Hearing), same Shortcuts approach ------------
+
+    /// Runs the user's "turn Background Sounds on" shortcut and remembers the "off" one.
+    pub fn bgsounds_enable(&self, on_shortcut: &str, off_shortcut: &str) -> Result<(), String> {
+        let on = validate_label(on_shortcut, "shortcut")?;
+        let off = validate_label(off_shortcut, "shortcut")?;
+        self.runner.run(SHORTCUTS, &["run".into(), on])?;
+        *self.bgs_off.lock().map_err(|e| e.to_string())? = Some(off);
+        Ok(())
+    }
+
+    /// Runs the "off" shortcut, only if we turned the sounds on ourselves.
+    pub fn bgsounds_disable(&self) -> Result<(), String> {
+        let off = self.bgs_off.lock().map_err(|e| e.to_string())?.take();
         match off {
             Some(name) => self.runner.run(SHORTCUTS, &["run".into(), name]).map(|_| ()),
             None => Ok(()),
@@ -295,6 +316,7 @@ impl<R: Runner> FocusController<R> {
     pub fn release_all(&self) {
         let _ = self.audio_restore();
         let _ = self.dnd_disable();
+        let _ = self.bgsounds_disable();
     }
 }
 
@@ -525,5 +547,39 @@ mod tests {
         assert_eq!(runner.run("/bin/echo", &["hi".into()]).unwrap(), "hi");
         assert!(runner.run("/usr/bin/false", &[]).is_err());
         assert!(runner.run("/nonexistent/binary", &[]).is_err());
+    }
+
+    #[test]
+    fn background_sounds_run_the_on_shortcut_then_the_remembered_off_one() {
+        let (c, r) = controller();
+        c.bgsounds_enable("Sounds On", "Sounds Off").unwrap();
+        c.bgsounds_disable().unwrap();
+        c.bgsounds_disable().unwrap(); // second call: nothing to undo
+        assert_eq!(r.joined(), vec!["/usr/bin/shortcuts run Sounds On", "/usr/bin/shortcuts run Sounds Off"]);
+    }
+
+    #[test]
+    fn background_sounds_failure_leaves_nothing_to_undo() {
+        let (c, r) = controller();
+        r.reply(SHORTCUTS, "run Sounds On", Err("Couldn't find shortcut"));
+        assert!(c.bgsounds_enable("Sounds On", "Sounds Off").is_err());
+        c.bgsounds_disable().unwrap();
+        assert_eq!(r.calls().len(), 1);
+    }
+
+    #[test]
+    fn background_sounds_reject_option_like_shortcut_names() {
+        let (c, r) = controller();
+        assert!(c.bgsounds_enable("-x", "Off").is_err());
+        assert!(c.bgsounds_enable("On", "").is_err());
+        assert!(r.calls().is_empty());
+    }
+
+    #[test]
+    fn release_all_turns_background_sounds_off() {
+        let (c, r) = controller();
+        c.bgsounds_enable("On", "Off").unwrap();
+        c.release_all();
+        assert!(r.joined().last().unwrap().ends_with("run Off"));
     }
 }

@@ -4,7 +4,6 @@ const h = vi.hoisted(() => ({
   invoke: vi.fn(async (_cmd: string, _args?: unknown): Promise<unknown> => null),
   sendNotification: vi.fn(),
   cancel: vi.fn(async () => undefined),
-  removeActive: vi.fn(async () => undefined),
   createChannel: vi.fn(async () => undefined),
   isPermissionGranted: vi.fn(async () => true),
   requestPermission: vi.fn(async () => 'granted'),
@@ -17,7 +16,6 @@ vi.mock('@tauri-apps/plugin-notification', () => ({
   Schedule: { at: (date: Date, repeating?: boolean, allowWhileIdle?: boolean) => ({ at: { date, repeating, allowWhileIdle } }) },
   sendNotification: h.sendNotification,
   cancel: h.cancel,
-  removeActive: h.removeActive,
   createChannel: h.createChannel,
   isPermissionGranted: h.isPermissionGranted,
   requestPermission: h.requestPermission,
@@ -25,7 +23,7 @@ vi.mock('@tauri-apps/plugin-notification', () => ({
 vi.mock('@tauri-apps/plugin-opener', () => ({ openUrl: h.openUrl }));
 vi.mock('@tauri-apps/plugin-http', () => ({ fetch: vi.fn() }));
 
-import { ALERT_ID, CHANNEL_ALERTS, CHANNEL_TIMER, ONGOING_ID, createAndroidPlatform } from './android';
+import { ALERT_ID, CHANNEL_ALERTS, createAndroidPlatform } from './android';
 import { isAndroid } from './index';
 
 beforeEach(() => {
@@ -64,26 +62,51 @@ describe('Android platform', () => {
     expect(h.invoke.mock.calls.map((c) => c[0])).toEqual(['storage_get', 'storage_set', 'storage_remove', 'secret_set', 'secret_get', 'secret_delete']);
   });
 
-  it('schedule: the OS alert at the end time (allowed while idle) plus a quiet ongoing notice', async () => {
+  it('schedule: the OS posts the alert at the end time even while idle (and nothing else)', async () => {
     const p = createAndroidPlatform();
     const at = new Date(2026, 2, 15, 10, 25).getTime();
     await p.notifier.schedule(at, 'Focus session complete', 'Time for a break.');
-    expect(h.createChannel).toHaveBeenCalledTimes(2);
-    const calls = h.sendNotification.mock.calls.map((c) => c[0] as Record<string, any>);
-    const alert = calls.find((c) => c.id === ALERT_ID)!;
-    expect(alert).toMatchObject({ title: 'Focus session complete', channelId: CHANNEL_ALERTS });
+    expect(h.createChannel).toHaveBeenCalledTimes(1);
+    expect(h.sendNotification).toHaveBeenCalledTimes(1);
+    const alert = h.sendNotification.mock.calls[0]![0] as Record<string, any>;
+    expect(alert).toMatchObject({ id: ALERT_ID, title: 'Focus session complete', channelId: CHANNEL_ALERTS });
     expect(alert.schedule.at.date.getTime()).toBe(at);
     expect(alert.schedule.at.allowWhileIdle).toBe(true);
-    const ongoing = calls.find((c) => c.id === ONGOING_ID)!;
-    expect(ongoing).toMatchObject({ ongoing: true, autoCancel: false, channelId: CHANNEL_TIMER });
-    expect(ongoing.body).toMatch(/^Ends at /);
   });
 
-  it('cancelScheduled removes exactly our two notifications', async () => {
+  it('timerNotice: the live countdown goes to the native timer plugin with the end time', async () => {
+    const p = createAndroidPlatform();
+    await p.notifier.timerNotice({ title: 'Focus · Tenses', text: 'Time left', endsAt: 1_700_000_000_000, paused: false });
+    expect(h.invoke).toHaveBeenCalledWith('plugin:timer|show', { title: 'Focus · Tenses', text: 'Time left', endsAt: 1_700_000_000_000, paused: false });
+  });
+
+  it('timerNotice: a paused timer is sent without an end time so the system stops counting', async () => {
+    const p = createAndroidPlatform();
+    await p.notifier.timerNotice({ title: 'Focus · paused', text: '22:22 left', endsAt: null, paused: true });
+    expect(h.invoke).toHaveBeenCalledWith('plugin:timer|show', { title: 'Focus · paused', text: '22:22 left', endsAt: 0, paused: true });
+  });
+
+  it('timerNotice(null) removes the notice, and a failure of the native plugin never throws', async () => {
+    const p = createAndroidPlatform();
+    h.invoke.mockRejectedValueOnce(new Error('plugin missing'));
+    await expect(p.notifier.timerNotice(null)).resolves.toBeUndefined();
+    expect(h.invoke).toHaveBeenCalledWith('plugin:timer|hide');
+    h.invoke.mockRejectedValueOnce(new Error('plugin missing'));
+    await expect(p.notifier.timerNotice({ title: 't', text: 'x', endsAt: 5, paused: false })).resolves.toBeUndefined();
+  });
+
+  it('no countdown notice without notification permission', async () => {
+    h.isPermissionGranted.mockResolvedValue(false);
+    h.requestPermission.mockResolvedValue('denied');
+    const p = createAndroidPlatform();
+    await p.notifier.timerNotice({ title: 't', text: 'x', endsAt: 5, paused: false });
+    expect(h.invoke).not.toHaveBeenCalled();
+  });
+
+  it('cancelScheduled removes exactly the scheduled alert', async () => {
     const p = createAndroidPlatform();
     await p.notifier.cancelScheduled();
     expect(h.cancel).toHaveBeenCalledWith([ALERT_ID]);
-    expect(h.removeActive).toHaveBeenCalledWith([{ id: ONGOING_ID }]);
   });
 
   it('without notification permission nothing is posted and the user is asked once per call', async () => {

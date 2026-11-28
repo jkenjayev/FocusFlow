@@ -3,7 +3,7 @@ import { useStore } from 'zustand';
 import { DEFAULT_SETTINGS } from '../core/settings';
 import type { EngineSnapshot } from '../core/engine';
 import type { Profile, SessionRecord, Settings } from '../core/types';
-import type { IslandStatus, PlatformFeatures } from '../platform/ports';
+import type { IslandStatus, PlatformFeatures, PlayerStatus } from '../platform/ports';
 import type { QuoteLikes } from '../core/quotes';
 
 export type Tab = 'focus' | 'dashboard' | 'history' | 'quotes' | 'settings';
@@ -35,6 +35,8 @@ export interface AppState {
   /** The quote shown after the last break (null before the first one). */
   quote: { id: string | null };
   likes: QuoteLikes;
+  /** What the focus-music player reports; null while it is not running. */
+  music: PlayerStatus | null;
 }
 
 export const initialSnapshot: EngineSnapshot = {
@@ -66,6 +68,7 @@ export function createAppStore(): StoreApi<AppState> {
     obsidian: { status: 'idle', lastSyncAt: null, message: null, pending: 0 },
     quote: { id: null },
     likes: {},
+    music: null,
   }));
 }
 

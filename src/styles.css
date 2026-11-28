@@ -460,3 +460,22 @@ html[data-platform='mobile'] body { overscroll-behavior: none; }
 .shell.mobile .goal-table { display: block; overflow-x: auto; }
 .shell.mobile .session { gap: 10px; flex-wrap: wrap; }
 .shell.mobile .banner { flex-wrap: wrap; }
+
+/* phone: timer and controls first, goals below, compact fields */
+.shell.mobile .hero { order: 1; }
+.shell.mobile .page > .grid.cols-3 { order: 1; }
+.shell.mobile .goals { order: 2; gap: 10px; }
+.shell.mobile .goals .hint { display: none; }
+.shell.mobile .hero { padding: 16px 10px 14px; gap: 12px; }
+.shell.mobile .page-head p.sub { display: none; }
+
+/* Cycle steps: the CURRENT step is the wide one. The long-break marker is a small square until it is current. */
+.cycle { align-items: center; }
+.cycle i { transition: width .25s ease, background .25s ease, border-radius .25s ease; }
+.cycle i.now { width: 30px; border-radius: 6px; transform: none; background: var(--focus); box-shadow: 0 0 0 4px rgba(var(--focus-rgb), .2); }
+.cycle i.long { width: 10px; height: 10px; border-radius: 3px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); }
+.cycle i.long.now { width: 30px; background: var(--long); box-shadow: 0 0 0 4px rgba(var(--long-rgb), .22); }
+.pop-dots i { transition: width .25s ease, background .25s ease, border-radius .25s ease; }
+.pop-dots i.now { width: 28px; border-radius: 6px; background: var(--c); box-shadow: 0 0 0 3px rgba(var(--focus-rgb), .2); }
+.pop-dots i.long { width: 11px; height: 11px; border-radius: 3px; background: var(--surface-2); opacity: 1; box-shadow: inset 0 0 0 1px var(--border); }
+.pop-dots i.long.now { width: 28px; background: var(--c); box-shadow: 0 0 0 3px rgba(var(--long-rgb), .22); }

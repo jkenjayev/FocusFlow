@@ -157,3 +157,26 @@ describe('menu-bar click setting', () => {
     expect(extractShared(DEFAULT_SETTINGS)).not.toHaveProperty('menuBarClick');
   });
 });
+
+describe('focus audio settings (YouTube + macOS Background Sounds)', () => {
+  it('defaults: both off, quiet volume, shortcut names ready', () => {
+    expect(sanitizeDevice({})).toMatchObject({
+      focusMusicEnabled: false, focusMusicUrl: '', focusMusicVolume: 40,
+      bgSoundsDuringFocus: false, bgSoundsShortcutOn: 'FocusFlow Sounds On', bgSoundsShortcutOff: 'FocusFlow Sounds Off',
+    });
+  });
+  it('keeps a valid link and volume, clamps the volume, trims and caps the link', () => {
+    expect(sanitizeDevice({ focusMusicEnabled: true, focusMusicUrl: '  https://youtu.be/dQw4w9WgXcQ \n', focusMusicVolume: 25 })).toMatchObject({ focusMusicEnabled: true, focusMusicUrl: 'https://youtu.be/dQw4w9WgXcQ', focusMusicVolume: 25 });
+    expect(sanitizeDevice({ focusMusicVolume: 900 }).focusMusicVolume).toBe(100);
+    expect(sanitizeDevice({ focusMusicVolume: -1 }).focusMusicVolume).toBe(0);
+    expect(sanitizeDevice({ focusMusicUrl: 'x'.repeat(900) }).focusMusicUrl).toHaveLength(300);
+  });
+  it('shortcut names cannot be option-like or contain control characters', () => {
+    expect(sanitizeDevice({ bgSoundsShortcutOn: 'A\nB' }).bgSoundsShortcutOn).toBe('AB');
+    expect(sanitizeDevice({ bgSoundsShortcutOff: '  ' }).bgSoundsShortcutOff).toBe('FocusFlow Sounds Off');
+  });
+  it('all of it stays on this device', () => {
+    const shared = extractShared(DEFAULT_SETTINGS);
+    for (const k of ['focusMusicEnabled', 'focusMusicUrl', 'focusMusicVolume', 'bgSoundsDuringFocus', 'bgSoundsShortcutOn', 'bgSoundsShortcutOff']) expect(shared).not.toHaveProperty(k);
+  });
+});

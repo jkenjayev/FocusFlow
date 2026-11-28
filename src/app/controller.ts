@@ -3,6 +3,7 @@ import { TimerEngine, systemClock, type Clock, type PersistedEngine } from '../c
 import { formatClock } from '../core/format';
 import { buildIslandState } from '../core/island';
 import { isLiked, pickQuote, quoteById } from '../core/quotes';
+import { parseYouTubeLink } from '../core/youtube';
 import {
   DEFAULT_DEVICE,
   extractShared,
@@ -93,7 +94,7 @@ export class AppController {
 
     this.orchestrator = new Orchestrator({
       engine: this.engine,
-      focusEnv: new FocusEnvironment(platform.focus),
+      focusEnv: new FocusEnvironment(platform.focus, undefined, platform.player),
       overlay: platform.overlay,
       notifier: platform.notifier,
       sound: platform.sound,
@@ -168,6 +169,7 @@ export class AppController {
       await this.platform.events.onOverlaySkip(() => this.skip()),
       // Rust heartbeat: the webview may throttle its own timers while the window is hidden.
       await this.platform.events.onHeartbeat(() => this.tick()),
+      await this.platform.events.onPlayerStatus((status) => this.store.setState({ music: status })),
     );
     if (typeof window !== 'undefined') {
       const online = () => this.scheduler.onOnline();
@@ -350,9 +352,54 @@ export class AppController {
       }
       this.refreshObsidianView();
     }
+    await this.applyMusicSettings(current, nextDevice);
     if (nextDevice.menuBarClick !== current.menuBarClick) await this.platform.tray.setClickMode(nextDevice.menuBarClick).catch(() => undefined);
     if (nextDevice.showInDock !== current.showInDock) await this.platform.app.setDockVisible(nextDevice.showInDock).catch(() => undefined);
     this.pushIsland();
+  }
+
+  // ---- focus music -------------------------------------------------------
+
+  private get focusRunning(): boolean {
+    const snap = this.engine.getSnapshot();
+    return snap.kind === 'focus' && snap.status === 'running';
+  }
+
+  /** Settings changed: stop music that is no longer wanted, follow the volume slider. */
+  private async applyMusicSettings(before: DeviceSettings, after: DeviceSettings): Promise<void> {
+    const gone = before.focusMusicEnabled && !after.focusMusicEnabled;
+    const switched = before.focusMusicUrl !== after.focusMusicUrl && !this.focusRunning && this.store.getState().music !== null;
+    if (gone || switched) {
+      await this.platform.player.stop().catch(() => undefined);
+      this.store.setState({ music: null });
+      return;
+    }
+    if (before.focusMusicVolume !== after.focusMusicVolume && this.store.getState().music) {
+      await this.platform.player.setVolume(after.focusMusicVolume).catch(() => undefined);
+    }
+  }
+
+  /** "Try it" button in Settings: plays the saved link now so a bad link shows up at once. */
+  async testMusic(): Promise<void> {
+    const d = this.device.settings;
+    const src = parseYouTubeLink(d.focusMusicUrl);
+    if (!src) {
+      this.store.setState({ music: { state: 'error', message: 'That is not a YouTube video or playlist link.' } });
+      return;
+    }
+    this.store.setState({ music: { state: 'loading' } });
+    try {
+      await this.platform.player.start(src, d.focusMusicVolume);
+    } catch (e) {
+      this.store.setState({ music: { state: 'error', message: e instanceof Error ? e.message : String(e) } });
+    }
+  }
+
+  /** Stops the preview. A running focus block keeps its music. */
+  async stopMusicTest(): Promise<void> {
+    if (this.focusRunning && this.device.settings.focusMusicEnabled) return;
+    await this.platform.player.stop().catch(() => undefined);
+    this.store.setState({ music: null });
   }
 
   // ---- island ------------------------------------------------------------

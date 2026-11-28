@@ -2,6 +2,14 @@
 
 ## [0.1.0] - 2026-11-27
 ### Added
+- GitHub release packaging: checksum-verified one-line Mac installer (`scripts/install.sh`, 12 offline tests) and a release assembler; fixed asset names so `releases/latest/download` always works.
+- Focus music: a YouTube video or playlist plays during focus blocks (pauses for breaks, resumes next block), with volume and a "Try it now" check. macOS only.
+- Background Sounds (macOS Hearing) switched on for focus and off for breaks through two Shortcuts, with in-app setup and a shortcut check.
+- The current cycle step is a wide pill in the popover and on the Focus screen.
+- Optimised Android release APK (arm64, armv7, x86_64) for sideloading.
+- Android app (first version): phone layout, live countdown notification (native Kotlin plugin), scheduled alerts, launcher icon identical to the desktop logo; desktop-only code compiled out on phones.
+- Menu-bar break overlay now covers the menu bar and Dock at screen-saver level, on every desktop and over full-screen apps, and locks app/desktop switching during breaks (Force Quit and log out stay available).
+- A quote follows a skipped break too.
 - Cycle goal and block goal (engine, Notion columns with automatic upgrade of older databases, History grouping/filter, Dashboard time per goal, popover/island/break screen).
 - 197 quotes with a no-repeat picker, quote card and full-screen quote after a completed break, likes (merged per quote with tombstones), Quotes tab; likes sync through Notion.
 - Obsidian two-way sync (note per session, daily note, liked quotes note), confined vault file access in Rust (no traversal, no symlink escape, atomic writes), native folder picker.

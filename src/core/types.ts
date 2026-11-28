@@ -81,6 +81,15 @@ export interface DeviceSettings {
   islandMode: IslandMode;
   /** Obsidian vault sync (device specific: the path only exists on this machine). */
   quotesAfterBreak: QuoteMode;
+  /** Play a YouTube video/playlist quietly while you focus (desktop). */
+  focusMusicEnabled: boolean;
+  focusMusicUrl: string;
+  /** 0..100 */
+  focusMusicVolume: number;
+  /** macOS Hearing > Background Sounds on during focus, via two Shortcuts. */
+  bgSoundsDuringFocus: boolean;
+  bgSoundsShortcutOn: string;
+  bgSoundsShortcutOff: string;
   menuBarClick: MenuBarClick;
   /** false (default): runs in the menu bar only, no Dock icon. */
   showInDock: boolean;

@@ -70,7 +70,7 @@ export function PopoverView({ state, now, onAction }: PopoverViewProps) {
         {Array.from({ length: state.cycleLength }, (_, i) => (
           <i key={i} className={i < state.cycleDone ? 'done' : i === state.cycleDone && state.kind === 'focus' ? 'now' : ''} />
         ))}
-        <i className="long" />
+        <i className={`long${state.kind === 'longBreak' ? ' now' : ''}`} title="Long break" />
       </div>
 
       {state.locked ? (

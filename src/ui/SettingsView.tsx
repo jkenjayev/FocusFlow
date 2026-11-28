@@ -6,6 +6,7 @@ import { SIGNAL_SOUNDS, type IslandMode, type SignalSoundId, type ThemeId } from
 import type { IslandStatus } from '../platform/ports';
 import { Stepper, SettingRow, Toggle } from './components';
 import { IconCloud, IconExternal, IconVolume } from './Icons';
+import { FocusSoundRows } from './FocusSoundRows';
 import { NotionForm } from './NotionForm';
 import { useApp, useController } from './context';
 
@@ -253,6 +254,7 @@ function FocusControlCard() {
 
       <SettingRow name="Pause music" desc="Pauses Music and Spotify when a focus block starts."><Toggle label="Pause music" checked={s.pauseMusicDuringFocus} onChange={(v) => set({ pauseMusicDuringFocus: v })} /></SettingRow>
       <SettingRow name="Mute all sound" desc="Mutes the Mac during focus and restores it afterwards. Sound you muted yourself stays muted."><Toggle label="Mute all sound" checked={s.muteAudioDuringFocus} onChange={(v) => set({ muteAudioDuringFocus: v })} /></SettingRow>
+      <FocusSoundRows />
 
       <SettingRow name="Distracting apps" desc="Hidden (or quit) when a focus block starts, and kept hidden while it runs.">
         <div className="seg" role="group" aria-label="Blocked apps action">

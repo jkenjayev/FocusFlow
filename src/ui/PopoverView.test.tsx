@@ -146,4 +146,23 @@ describe('PopoverView', () => {
     view({ quoteId: 'q99999' });
     expect(document.querySelector('.pop-quote')).toBeNull();
   });
+
+  it('the current focus step is marked (wide); the long-break marker is not current during focus', () => {
+    view({ cycleDone: 2 });
+    const dots = Array.from(screen.getByLabelText('2 of 4 focus sessions done').querySelectorAll('i'));
+    expect(dots.map((d) => d.className)).toEqual(['done', 'done', 'now', '', 'long']);
+  });
+
+  it('during the long break the long-break marker becomes the current (wide) one', () => {
+    view({ kind: 'longBreak', cycleDone: 4 });
+    const dots = Array.from(screen.getByLabelText('4 of 4 focus sessions done').querySelectorAll('i'));
+    expect(dots.at(-1)?.className).toBe('long now');
+    expect(dots.slice(0, 4).every((d) => d.className === 'done')).toBe(true);
+  });
+
+  it('during a short break no focus step is current', () => {
+    view({ kind: 'shortBreak', cycleDone: 1 });
+    const dots = Array.from(screen.getByLabelText('1 of 4 focus sessions done').querySelectorAll('i'));
+    expect(dots.some((d) => d.className === 'now')).toBe(false);
+  });
 });

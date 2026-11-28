@@ -7,6 +7,8 @@ export function NotionForm({ onConnected, compact = false }: { onConnected?: () 
   const c = useController();
   const profile = useApp((s) => s.profile);
   const hasToken = useApp((s) => s.hasToken);
+  const platform = useApp((s) => s.platform);
+  const where = platform === 'android' ? 'in this app’s private storage on your phone (other apps cannot read it)' : platform === 'tauri' ? 'in your Mac Keychain, not in a file' : 'in memory only (this is a browser preview)';
   const [url, setUrl] = useState(profile?.notionPageUrl ?? '');
   const [token, setToken] = useState('');
   const [busy, setBusy] = useState(false);
@@ -28,7 +30,7 @@ export function NotionForm({ onConnected, compact = false }: { onConnected?: () 
       {!compact && (
         <ol className="steps">
           <li>In Notion open <b>Settings → Connections → Develop or manage integrations</b> and create an <b>internal</b> integration (free).</li>
-          <li>Copy its <b>Internal Integration Secret</b>. Paste it below. It is stored in your Mac Keychain, not in a file.</li>
+          <li>Copy its <b>Internal Integration Secret</b>. Paste it below. It is stored {where}.</li>
           <li>Create or open a Notion page, <b>••• → Connections</b> → add your integration, then copy the page link.</li>
         </ol>
       )}

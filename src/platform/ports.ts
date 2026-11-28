@@ -1,3 +1,4 @@
+import type { YouTubeSource } from '../core/youtube';
 import type { DeviceSettings, IslandMode, PhaseKind, SignalSoundId, ThemeId } from '../core/types';
 
 /** OS features, behind interfaces so logic is testable and other platforms can plug in later. */
@@ -10,6 +11,24 @@ export interface FocusPort {
   appsHide(names: string[], quit: boolean): Promise<number>;
   appsRunning(): Promise<string[]>;
   shortcutsList(): Promise<string[]>;
+  /** macOS Hearing > Background Sounds, switched with two user-made Shortcuts (like Do Not Disturb). */
+  bgSoundsEnable(onShortcut: string, offShortcut: string): Promise<void>;
+  bgSoundsDisable(): Promise<void>;
+}
+
+/** Focus music: a YouTube video or playlist in a hidden player. */
+export interface PlayerStatus {
+  state: 'loading' | 'playing' | 'paused' | 'error';
+  message?: string;
+}
+
+export interface PlayerPort {
+  /** Starts the source (or resumes it if it is already loaded) at the given volume 0..100. */
+  start(src: YouTubeSource, volume: number): Promise<void>;
+  pause(): Promise<void>;
+  setVolume(volume: number): Promise<void>;
+  /** Closes the hidden player. */
+  stop(): Promise<void>;
 }
 
 export interface OverlayRequest {
@@ -50,6 +69,15 @@ export interface AppPort {
   setDockVisible(visible: boolean): Promise<void>;
 }
 
+/** What the Android status bar / notification shade shows while a phase runs or is paused. */
+export interface TimerNotice {
+  title: string;
+  text: string;
+  /** Epoch ms when the running phase ends (the system counts down to it by itself); null when paused. */
+  endsAt: number | null;
+  paused: boolean;
+}
+
 export interface NotifierPort {
   notify(title: string, body: string): Promise<void>;
   /**
@@ -57,8 +85,13 @@ export interface NotifierPort {
    * background, and keep an ongoing notice while the timer runs. No-ops on the desktop.
    */
   schedule(at: number, title: string, body: string): Promise<void>;
-  /** Removes the scheduled alert and the ongoing notice (pause, skip, reset, phase over). */
+  /** Removes the scheduled end-of-phase alert (pause, skip, reset, phase over). */
   cancelScheduled(): Promise<void>;
+  /**
+   * Phones: the live countdown in the status bar / shade (the Mac's menu-bar timer). `null` removes it.
+   * No-op on the desktop, where the menu bar shows it.
+   */
+  timerNotice(notice: TimerNotice | null): Promise<void>;
 }
 
 export interface SoundPort {
@@ -81,6 +114,8 @@ export interface EventsPort {
   onOverlaySkip(handler: () => void): Promise<Unlisten>;
   /** Native once-per-second pulse: keeps the timer exact while the window is hidden. */
   onHeartbeat(handler: () => void): Promise<Unlisten>;
+  /** What the hidden YouTube player is doing (playing, blocked from embedding, ...). */
+  onPlayerStatus(handler: (s: PlayerStatus) => void): Promise<Unlisten>;
 }
 
 /** What this device can do. The UI hides what is not available instead of showing dead switches. */
@@ -101,6 +136,7 @@ export interface Platform {
   readonly name: 'tauri' | 'android' | 'browser';
   readonly features: PlatformFeatures;
   focus: FocusPort;
+  player: PlayerPort;
   overlay: OverlayPort;
   tray: TrayPort;
   island: IslandPort;
@@ -127,4 +163,10 @@ export type FocusFeatures = Pick<
   | 'pauseMusicDuringFocus'
   | 'blockedApps'
   | 'blockedAppsAction'
+  | 'focusMusicEnabled'
+  | 'focusMusicUrl'
+  | 'focusMusicVolume'
+  | 'bgSoundsDuringFocus'
+  | 'bgSoundsShortcutOn'
+  | 'bgSoundsShortcutOff'
 >;

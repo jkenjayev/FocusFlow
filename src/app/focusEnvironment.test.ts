@@ -94,4 +94,75 @@ describe('FocusEnvironment', () => {
     const w = await f.leave();
     expect(w[0]).toContain('Restore sound');
   });
+
+  describe('focus soundscape', () => {
+    const LINK = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
+    const music = (over = {}) => features({ focusMusicEnabled: true, focusMusicUrl: LINK, focusMusicVolume: 30, ...over });
+
+    it('starts the YouTube link at the chosen volume and pauses it when leaving', async () => {
+      const env = fakePlatform();
+      const f = new FocusEnvironment(env.platform.focus, new FakeInterval(), env.platform.player);
+      expect(await f.enter(music())).toEqual([]);
+      await f.leave();
+      expect(env.calls).toEqual(['player:start(dQw4w9WgXcQ|@30)', 'audio:restore', 'player:pause']);
+    });
+
+    it('turns Background Sounds on with the two shortcuts and off again', async () => {
+      const env = fakePlatform();
+      const f = new FocusEnvironment(env.platform.focus, new FakeInterval(), env.platform.player);
+      await f.enter(features({ bgSoundsDuringFocus: true }));
+      await f.leave();
+      expect(env.calls).toEqual(['bgs:on(FocusFlow Sounds On,FocusFlow Sounds Off)', 'audio:restore', 'bgs:off']);
+    });
+
+    it('lets focus music win over muting the Mac', async () => {
+      const env = fakePlatform();
+      const f = new FocusEnvironment(env.platform.focus, new FakeInterval(), env.platform.player);
+      await f.enter(music({ muteAudioDuringFocus: true }));
+      expect(env.calls).not.toContain('audio:silence');
+      expect(env.calls.some((c) => c.startsWith('player:start'))).toBe(true);
+    });
+
+    it('warns about an invalid link and never starts the player', async () => {
+      const env = fakePlatform();
+      const f = new FocusEnvironment(env.platform.focus, new FakeInterval(), env.platform.player);
+      const w = await f.enter(music({ focusMusicUrl: 'https://evil.example/watch?v=dQw4w9WgXcQ' }));
+      expect(w[0]).toContain('Focus music');
+      expect(env.calls).toEqual([]);
+      expect(await f.leave()).toEqual([]);
+      expect(env.calls.filter((c) => c.startsWith('player'))).toEqual([]);
+    });
+
+    it('a failing player or shortcut never blocks the other protections', async () => {
+      const env = fakePlatform();
+      env.failing.add('player');
+      env.failing.add('bgs');
+      const f = new FocusEnvironment(env.platform.focus, new FakeInterval(), env.platform.player);
+      const w = await f.enter(music({ bgSoundsDuringFocus: true, dndDuringFocus: true }));
+      expect(w.some((x) => x.startsWith('Background Sounds'))).toBe(true);
+      expect(w.some((x) => x.startsWith('Focus music'))).toBe(true);
+      expect(env.calls).toContain('dnd:on(FocusFlow Focus On,FocusFlow Focus Off)');
+      await f.leave();
+      // Neither was switched on, so neither is switched off.
+      expect(env.calls).not.toContain('bgs:off');
+      expect(env.calls).not.toContain('player:pause');
+    });
+
+    it('reports a player that cannot pause', async () => {
+      const env = fakePlatform();
+      const f = new FocusEnvironment(env.platform.focus, new FakeInterval(), env.platform.player);
+      await f.enter(music());
+      env.platform.player.pause = async () => {
+        throw new Error('gone');
+      };
+      expect((await f.leave())[0]).toContain('Focus music off');
+    });
+
+    it('does nothing for music without a player port (phones)', async () => {
+      const env = fakePlatform();
+      const f = new FocusEnvironment(env.platform.focus, new FakeInterval());
+      expect(await f.enter(music({ muteAudioDuringFocus: true }))).toEqual([]);
+      expect(env.calls).toEqual(['audio:silence']);
+    });
+  });
 });

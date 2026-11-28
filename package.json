@@ -10,10 +10,13 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "tauri": "tauri",
-    "icons": "node scripts/generate-icons.mjs && tauri icon scripts/out/app-icon.png",
+    "icons": "node scripts/generate-icons.mjs && tauri icon scripts/out/app-icon.png && node scripts/generate-android-icons.mjs",
+    "icons:android": "node scripts/generate-android-icons.mjs",
     "build:mac": "tauri build --target universal-apple-darwin --bundles app",
     "build:dmg": "tauri build --target universal-apple-darwin --bundles dmg",
-    "install:mac": "bash scripts/install-mac.sh"
+    "install:mac": "bash scripts/install-mac.sh",
+    "release:assemble": "bash scripts/make-release.sh",
+    "test:install": "bash scripts/test-install.sh"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.1.1",

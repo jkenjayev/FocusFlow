@@ -63,18 +63,22 @@ export function createBrowserPlatform(): Platform {
       appsHide: async () => 0,
       appsRunning: async () => ['Safari', 'Slack', 'Telegram', 'Notes'],
       shortcutsList: async () => [],
+      bgSoundsEnable: noop,
+      bgSoundsDisable: noop,
     },
+    player: { start: noop, pause: noop, setVolume: noop, stop: noop },
     overlay: { show: noop, hide: noop },
     tray: { setTitle: noop, setClickMode: noop },
     island: { configure: async () => 'browser', update: noop },
     vault: new MemoryVault(), // preview only: nothing is written to disk in a browser
     pickFolder: async () => '/Browser preview vault',
     app: { setDockVisible: noop },
-    notifier: { notify: noop, schedule: noop, cancelScheduled: noop },
+    notifier: { notify: noop, schedule: noop, cancelScheduled: noop, timerNotice: noop },
     events: {
       onTrayAction: async () => () => undefined,
       onOverlaySkip: async () => () => undefined,
       onHeartbeat: async () => () => undefined,
+      onPlayerStatus: async () => () => undefined,
     },
     openNotion: async (pageId) => {
       window.open(`https://www.notion.so/${pageId.replace(/-/g, '')}`, '_blank', 'noopener,noreferrer');

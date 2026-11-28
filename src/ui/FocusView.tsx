@@ -11,7 +11,9 @@ import { useApp, useController } from './context';
 
 /** The ring shrinks on phones so it never overflows the screen. */
 export function ringSizeFor(viewportWidth: number): number {
-  return Math.max(200, Math.min(320, viewportWidth - 72));
+  // Phones: a compact ring so the Start button is visible without scrolling.
+  if (viewportWidth < 600) return Math.max(200, Math.min(250, viewportWidth - 110));
+  return Math.min(320, viewportWidth - 72);
 }
 
 function useRingSize(): number {
@@ -101,7 +103,7 @@ export function FocusView() {
           {Array.from({ length: n }, (_, i) => (
             <i key={i} className={i < snap.focusCountInCycle ? 'done' : i === currentIndex ? 'now' : ''} />
           ))}
-          <i className="long" style={{ background: snap.kind === 'longBreak' ? 'var(--long)' : undefined }} title={`Long break (${settings.longBreakMinutes} min)`} />
+          <i className={`long${snap.kind === 'longBreak' ? ' now' : ''}`} title={`Long break (${settings.longBreakMinutes} min)`} />
         </div>
 
         {locked ? (

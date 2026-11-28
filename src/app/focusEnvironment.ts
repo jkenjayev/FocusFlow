@@ -1,4 +1,5 @@
-import type { FocusFeatures, FocusPort } from '../platform/ports';
+import { parseYouTubeLink } from '../core/youtube';
+import type { FocusFeatures, FocusPort, PlayerPort } from '../platform/ports';
 
 export interface IntervalApi {
   setInterval(fn: () => void, ms: number): unknown;
@@ -15,17 +16,21 @@ export const REAPPLY_MS = 20_000;
 
 /**
  * Turns the "quiet room" on for a focus block and back off afterwards:
- * Do Not Disturb, silence, paused music and hidden distracting apps.
+ * Do Not Disturb, silence, paused music, hidden distracting apps, and the optional focus
+ * soundscape (a YouTube link and/or macOS Background Sounds).
  * A failing feature never stops the others or the timer: failures come back as warnings.
  */
 export class FocusEnvironment {
   private active = false;
   private reapply: unknown = null;
   private dndOn = false;
+  private bgSoundsOn = false;
+  private musicOn = false;
 
   constructor(
     private readonly port: FocusPort,
     private readonly timers: IntervalApi = realInterval,
+    private readonly player?: PlayerPort,
   ) {}
 
   get isActive(): boolean {
@@ -51,7 +56,24 @@ export class FocusEnvironment {
       });
     }
     if (f.pauseMusicDuringFocus) await attempt('Pause music', () => this.port.mediaPause());
-    if (f.muteAudioDuringFocus) await attempt('Mute sound', () => this.port.audioSilence());
+    // Focus music is the sound the user asked for: muting the Mac would silence it, so it wins.
+    const wantsMusic = f.focusMusicEnabled && this.player !== undefined;
+    if (f.muteAudioDuringFocus && !wantsMusic) await attempt('Mute sound', () => this.port.audioSilence());
+    if (f.bgSoundsDuringFocus) {
+      await attempt('Background Sounds', async () => {
+        await this.port.bgSoundsEnable(f.bgSoundsShortcutOn, f.bgSoundsShortcutOff);
+        this.bgSoundsOn = true;
+      });
+    }
+    if (wantsMusic && this.player) {
+      const player = this.player;
+      await attempt('Focus music', async () => {
+        const src = parseYouTubeLink(f.focusMusicUrl);
+        if (!src) throw new Error('add a valid YouTube link in Settings');
+        await player.start(src, f.focusMusicVolume);
+        this.musicOn = true;
+      });
+    }
     if (f.blockedApps.length > 0) {
       const hide = () => this.port.appsHide(f.blockedApps, f.blockedAppsAction === 'quit');
       await attempt('Hide apps', hide);
@@ -73,6 +95,23 @@ export class FocusEnvironment {
       await this.port.audioRestore();
     } catch (e) {
       warnings.push(`Restore sound: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    if (this.musicOn && this.player) {
+      this.musicOn = false;
+      try {
+        // Pause, do not stop: the next focus block resumes the same track.
+        await this.player.pause();
+      } catch (e) {
+        warnings.push(`Focus music off: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+    if (this.bgSoundsOn) {
+      this.bgSoundsOn = false;
+      try {
+        await this.port.bgSoundsDisable();
+      } catch (e) {
+        warnings.push(`Background Sounds off: ${e instanceof Error ? e.message : String(e)}`);
+      }
     }
     if (this.dndOn) {
       this.dndOn = false;

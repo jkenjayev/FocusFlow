@@ -395,4 +395,58 @@ describe('App', () => {
       expect(screen.getAllByText(shown).length, shown).toBeGreaterThan(0);
     }
   });
+
+  it('Settings: focus music link is validated, saved on blur and can be tried', async () => {
+    const { env } = await mount();
+    await createProfile();
+    fireEvent.click(await screen.findByRole('button', { name: /Skip for now/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+    expect(screen.queryByLabelText('YouTube link')).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText('Focus music'));
+    });
+    const input = (await screen.findByLabelText('YouTube link')) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'https://evil.example/x' } });
+    expect(screen.getByRole('alert').textContent).toContain('not a YouTube');
+    expect((screen.getByRole('button', { name: 'Try it now' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(input, { target: { value: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' } });
+    await act(async () => {
+      fireEvent.blur(input);
+    });
+    await waitFor(() => expect(controller.store.getState().settings.focusMusicUrl).toContain('dQw4w9WgXcQ'));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Try it now' }));
+    });
+    expect(env.calls.some((x) => x.startsWith('player:start(dQw4w9WgXcQ'))).toBe(true);
+    await act(async () => {
+      env.playerHandlers.forEach((h) => h({ state: 'playing' }));
+    });
+    expect(await screen.findByText('Playing')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeTruthy();
+  });
+
+  it('Settings: Background Sounds shows the setup steps and checks the two shortcuts', async () => {
+    await mount();
+    await createProfile();
+    fireEvent.click(await screen.findByRole('button', { name: /Skip for now/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText('Background Sounds'));
+    });
+    expect(await screen.findByText(/Set Background Sounds/)).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: 'Check my shortcuts' }).at(-1) as HTMLElement);
+    });
+    expect(await screen.findByText('On: found')).toBeTruthy();
+    expect(screen.getByText('Off: missing')).toBeTruthy();
+  });
+
+  it('phone layout has no focus-music or Background Sounds controls', async () => {
+    await mount(undefined, PHONE_FEATURES);
+    await createProfile();
+    fireEvent.click(await screen.findByRole('button', { name: /Skip for now/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+    expect(screen.queryByLabelText('Focus music')).toBeNull();
+    expect(screen.queryByLabelText('Background Sounds')).toBeNull();
+  });
 });

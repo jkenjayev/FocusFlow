@@ -1,3 +1,4 @@
+import { formatClock } from '../core/format';
 import { PHASE_LABEL, type PhaseKind, type SessionRecord, type Settings } from '../core/types';
 import type { EngineEvent, EngineSnapshot, TimerEngine } from '../core/engine';
 import type { NotifierPort, OverlayPort, SoundPort } from '../platform/ports';
@@ -15,7 +16,7 @@ export interface OrchestratorDeps {
   /** Called after every state change worth persisting (engine snapshot). */
   persist: () => void;
   onWarnings: (w: string[]) => void;
-  /** A break ran to its end (not skipped): the controller shows a quote. */
+  /** A break ended (ran out or was skipped): the controller shows a quote. */
   onBreakCompleted?: () => Promise<void> | void;
 }
 
@@ -59,18 +60,34 @@ export class Orchestrator {
         break;
       case 'paused':
         await this.leavePhase();
+        await this.showNotice(e.snapshot); // "paused, 22:22 left"
         break;
       case 'phaseEnded':
         await this.leavePhase();
         if (e.record) this.d.saveRecord(e.record);
         if (e.reason === 'completed' && e.record) await this.announce(e.record.kind, e.snapshot);
-        if (e.reason === 'completed' && e.record && e.record.kind !== 'focus') await this.d.onBreakCompleted?.();
+        // A quote follows every break that ends, whether it ran out or was skipped.
+        if ((e.reason === 'completed' || e.reason === 'skipped') && e.record && e.record.kind !== 'focus') await this.d.onBreakCompleted?.();
         break;
     }
     this.d.persist();
   }
 
   /** Phones: let the OS post the end-of-phase alert even if the app is backgrounded. */
+  private async showNotice(snap: EngineSnapshot): Promise<void> {
+    const label = PHASE_LABEL[snap.kind];
+    const goal = snap.blockGoal ? ` · ${snap.blockGoal}` : '';
+    const running = snap.status === 'running' && snap.endsAt !== null;
+    await this.d.notifier
+      .timerNotice({
+        title: `${label}${running ? '' : ' · paused'}${goal}`,
+        text: running ? 'Time left' : `${formatClock(snap.remainingMs / 1000)} left`,
+        endsAt: running ? snap.endsAt : null,
+        paused: !running,
+      })
+      .catch(() => undefined);
+  }
+
   private async scheduleAlert(snap: EngineSnapshot): Promise<void> {
     if (snap.status !== 'running' || snap.endsAt === null) return;
     const focus = snap.kind === 'focus';
@@ -82,6 +99,7 @@ export class Orchestrator {
   private async enterPhase(snap: EngineSnapshot): Promise<void> {
     const s = this.d.getSettings();
     await this.scheduleAlert(snap);
+    await this.showNotice(snap);
     if (snap.kind === 'focus') {
       await this.d.overlay.hide().catch(() => undefined);
       this.d.onWarnings(await this.d.focusEnv.enter(s));
@@ -106,6 +124,7 @@ export class Orchestrator {
 
   private async leavePhase(): Promise<void> {
     await this.d.notifier.cancelScheduled().catch(() => undefined);
+    await this.d.notifier.timerNotice(null).catch(() => undefined);
     this.d.onWarnings(await this.d.focusEnv.leave());
     await this.d.overlay.hide().catch(() => undefined);
   }

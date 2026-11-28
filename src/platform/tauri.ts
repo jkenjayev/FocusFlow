@@ -8,6 +8,7 @@ import {
 } from '@tauri-apps/plugin-notification';
 import type { KeyValueStore } from '../storage/kv';
 import { TauriHttpClient } from '../sync/tauriHttp';
+import { playerQuery, type YouTubeSource } from '../core/youtube';
 import type { Platform } from './ports';
 
 class TauriKv implements KeyValueStore {
@@ -21,6 +22,32 @@ class TauriKv implements KeyValueStore {
     return invoke<void>('storage_remove', { name: key });
   }
 }
+
+/** Remembers what is loaded so the same source resumes (keeps its position) instead of restarting. */
+function createPlayerPort(): import('./ports').PlayerPort {
+  let loaded: string | null = null;
+  const keyOf = (src: YouTubeSource) => `${src.videoId ?? ''}|${src.playlistId ?? ''}`;
+  return {
+    async start(src, volume) {
+      const key = keyOf(src);
+      if (loaded === key) {
+        await invoke('player_resume');
+        await invoke('player_volume', { volume });
+        return;
+      }
+      loaded = key;
+      await invoke('player_start', { video: src.videoId ?? null, list: src.playlistId ?? null, volume });
+    },
+    pause: () => invoke('player_pause'),
+    setVolume: (volume) => invoke('player_volume', { volume }),
+    async stop() {
+      loaded = null;
+      await invoke('player_stop');
+    },
+  };
+}
+
+export { playerQuery };
 
 export function createTauriPlatform(): Platform {
   return {
@@ -46,7 +73,10 @@ export function createTauriPlatform(): Platform {
       appsHide: (names, quit) => invoke('focus_apps_hide', { names, quit }),
       appsRunning: () => invoke('focus_apps_running'),
       shortcutsList: () => invoke('focus_shortcuts_list'),
+      bgSoundsEnable: (on, off) => invoke('focus_bgsounds_enable', { on, off }),
+      bgSoundsDisable: () => invoke('focus_bgsounds_disable'),
     },
+    player: createPlayerPort(),
     overlay: {
       show: (request) => invoke('overlay_show', { request }),
       hide: () => invoke('overlay_hide'),
@@ -78,11 +108,13 @@ export function createTauriPlatform(): Platform {
       },
       schedule: async () => undefined, // desktop alerts fire from the running app
       cancelScheduled: async () => undefined,
+      timerNotice: async () => undefined, // the menu bar shows the countdown on the desktop
     },
     events: {
       onTrayAction: (handler) => listen<string>('tray-action', (e) => handler(e.payload)),
       onOverlaySkip: (handler) => listen('overlay-skip', () => handler()),
       onHeartbeat: (handler) => listen('heartbeat', () => handler()),
+      onPlayerStatus: (handler) => listen<{ state: 'loading' | 'playing' | 'paused' | 'error'; message?: string }>('player-status', (e) => handler(e.payload)),
     },
     openNotion: (pageId) => invoke('open_notion_page', { pageId }),
   };

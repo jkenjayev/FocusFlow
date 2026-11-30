@@ -1,0 +1,21 @@
+# ADR 0009: Background video playback that recovers by itself
+
+Status: accepted (2026-11-30). Replaces "play in a hidden 2x2 window and trust the page's state".
+
+## Problem (from the macOS log and `~/Library/Logs/FocusFlow/player.log`)
+1. A window parked at (-20000, -20000), or covered by the break overlay, counts as hidden to WebKit: it suspends the video and will not resume it (`PageConsentRequired: !autoplay`).
+2. A 2x2 pt player made YouTube stop buffering: the buffer ahead of the playhead fell one second per second to zero (stall about two minutes in), and every seek froze with the playhead outside any buffered range.
+3. The app said "Now playing" while the position did not move, and the old watchdog skipped "seeking" states, so a seek that never arrived was never retried.
+
+## Decision
+- **Visible but invisible.** The player is a real 16:9 window (480x270 pt) on the primary display, alpha 0.01, click-through, above every window (level 1002, above the break overlay), on every Space.
+- **Measure progress, not state.** The page script reports "playing" only while the position moves; a frozen or seeking video is reported as "loading".
+- **A recovery ladder.** Page: nudge at 4 s, re-seek the same spot at 9 s, reload and return to the same place at 16 s. App (Rust supervisor, `verdict`): re-create the whole window at the same position and playlist item after 30 s (then 45 s, 60 s, ... up to 2 min); after six restarts without 20 s of real progress it shows an honest error and retries every 5 minutes for as long as music is wanted. Pausing on purpose is never "stuck".
+- **A seek is remembered** until the video has played a second past it, so a stalled seek is repeated and survives a reload; the user ends up where they clicked.
+- **The small things:** a single video loops at its end, "Continue watching?" is confirmed, offline waits without burning the ladder and recovers on `online`, a page that becomes visible again plays at once, quality is set to the lowest only when it is not already (at most every 30 s), and muted/volume are only assigned when wrong.
+- **A player log** (no titles) with buffer ahead, ready/network state, visibility, seeking and the recovery rung, so a failure can be read instead of guessed.
+
+## Consequences
+- A stall now shows "Loading…" instead of a false "Now playing", and clears by itself in seconds; the worst case (no connection to YouTube) shows an error and recovers when the connection returns.
+- A 480x270 invisible window sits in the bottom-left corner; it takes no clicks.
+- Not verified by listening to hours of real playback: the ladder is tested against a simulated page and the supervisor as pure functions; the log is how to check the real thing.

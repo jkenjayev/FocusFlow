@@ -2,6 +2,7 @@
 
 ## [0.1.0] - 2026-11-27
 ### Fixed
+- Background video recovers by itself: the player is now a real-size invisible window (a tiny one made YouTube stop buffering), shows "Loading…" instead of a false "Now playing" when the time stops, retries a stuck jump, restarts at the same place when the page cannot recover, loops a single video, confirms "Continue watching?", and waits out a lost connection.
 - Background video keeps going through breaks: its window stays above the break screen (macOS used to suspend it as "hidden"), and a watchdog restarts it if its time stops moving.
 - Background video no longer stalls (animation playing, time frozen) after seeking, pausing or resuming: the hidden player window now stays on a display so macOS does not suspend it, and the un-mute loop on YouTube's helper element is gone.
 - The notch island fades in and out smoothly, with a short delay, and its open panel fades before it shrinks.

@@ -2,12 +2,15 @@
 //  1. plays or pauses as the app wants (window.__ff, kept in Rust and re-applied on every page load),
 //  2. keeps the SOUND on: YouTube mutes itself again after an ad, the next playlist item or an
 //     autoplay fallback, so the player's own un-mute and volume calls are used, not just video.volume,
+//     (also reacting at once to the video's own volumechange/play events, and when the app calls tick()),
 //  3. reports back through the URL fragment: state, title, position, length, and whether it is silent.
 // Numbers only travel from the app to the page; the page's report is parsed and bounded in Rust.
 (function () {
   if (window.top !== window || window.__ff) return;
   window.__ff = { paused: false, volume: 40 };
   var ticks = 0, clicks = 0, mutedTicks = 0;
+  // Set by the video's own events when something muted it between two ticks; the next tick counts it.
+  var mutedSinceTick = false, fixing = false, watched = null;
 
   function title() {
     var t = (document.title || '').replace(/^\(\d+\)\s*/, '').replace(/\s*-\s*YouTube\s*$/, '');
@@ -51,22 +54,66 @@
     return wasMuted;
   }
 
-  setInterval(function () {
+  /** Pause/resume through YouTube's own player when it has one, so its state (and its mute memory)
+   *  stays in step with the video; the raw video element otherwise. */
+  function pauseIt(v) {
+    var player = document.getElementById('movie_player');
+    try {
+      if (player && typeof player.pauseVideo === 'function') { player.pauseVideo(); if (!v.paused) v.pause(); return; }
+    } catch (e) {}
+    v.pause();
+  }
+  function playIt(v) {
+    var player = document.getElementById('movie_player');
+    try {
+      if (player && typeof player.playVideo === 'function') player.playVideo();
+    } catch (e) {}
+    if (v.paused) {
+      var p = v.play();
+      if (p && p.catch) p.catch(function () {});
+    }
+  }
+
+  /** Reacts at once when the player mutes or zeroes the sound: no waiting for the next tick, which
+   *  WebKit may delay a lot in this tiny off-screen window. */
+  function onSoundEvent() {
+    if (fixing || window.__ff.paused || window.__ff.volume <= 0) return;
+    var v = watched;
+    if (!v) return;
+    if (v.muted || v.volume === 0) {
+      fixing = true;
+      try { if (keepSoundOn(v)) mutedSinceTick = true; } finally { fixing = false; }
+    }
+  }
+
+  /** YouTube may swap the <video> element (next item, ad), so listeners follow the current one. */
+  function watch(v) {
+    if (watched === v) return;
+    watched = v;
+    ['volumechange', 'play', 'playing', 'loadeddata', 'emptied'].forEach(function (ev) {
+      try { v.addEventListener(ev, onSoundEvent); } catch (e) {}
+    });
+  }
+
+  /** `counted` is true for the page's own timer only: the app's extra calls must not shorten the 30 s wait. */
+  function tick(counted) {
     var v = document.querySelector('video');
-    if (!v) { ticks++; report(ticks > 30 ? 'error' : 'loading', null, false); return; }
+    if (!v) { if (counted) ticks++; report(ticks > 30 ? 'error' : 'loading', null, false); return; }
     ticks = 0;
-    var wasMuted = keepSoundOn(v);
+    watch(v);
+    var wasMuted = keepSoundOn(v) || mutedSinceTick;
+    mutedSinceTick = false;
     mutedTicks = wasMuted ? mutedTicks + 1 : 0;
     // Muted again and again in spite of un-muting: say so, instead of pretending to play.
     var silent = mutedTicks >= 2;
     if (window.__ff.paused) {
-      if (!v.paused) v.pause();
+      if (!v.paused) pauseIt(v);
       report('paused', v, false);
       return;
     }
     if (v.paused) {
-      var p = v.play();
-      if (p && p.catch) p.catch(function () {});
+      playIt(v);
+      keepSoundOn(v); // starting playback is when YouTube re-applies a muted state
       if (++clicks % 4 === 0) {
         var b = document.querySelector('.ytp-large-play-button, .ytp-play-button');
         if (b && v.paused) b.click();
@@ -76,5 +123,21 @@
       clicks = 0;
       report('playing', v, silent);
     }
-  }, 1000);
+  }
+  /** Jumps to `s` seconds (a whole number from the app), through YouTube's player when it has one. */
+  window.__ff.seek = function (s) {
+    var v = document.querySelector('video');
+    if (!v || typeof s !== 'number' || !isFinite(s) || s < 0) return;
+    var len = v.duration;
+    var to = isFinite(len) && len > 0 ? Math.min(s, Math.max(0, len - 1)) : s;
+    var player = document.getElementById('movie_player');
+    try {
+      if (player && typeof player.seekTo === 'function') player.seekTo(to, true);
+      else v.currentTime = to;
+    } catch (e) {}
+    tick(false);
+  };
+  // The app also calls this once a second from outside (webview eval), which is not throttled.
+  window.__ff.tick = function () { tick(false); };
+  setInterval(function () { tick(true); }, 1000);
 })();

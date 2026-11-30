@@ -49,7 +49,7 @@ function Island() {
   if (!state) return null;
   return (
     <div onMouseEnter={enter} onMouseLeave={leave} style={{ height: '100vh' }}>
-      <IslandView state={state} now={now} shape={shape} expanded={expanded} onAction={(id) => void invoke('island_action', { id }).catch(() => undefined)} />
+      <IslandView state={state} now={now} shape={shape} expanded={expanded} onAction={(id) => void invoke('island_action', { id }).catch(() => undefined)} onSeek={(seconds) => void invoke('player_seek', { seconds }).catch(() => undefined)} />
     </div>
   );
 }

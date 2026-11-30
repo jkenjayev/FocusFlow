@@ -185,4 +185,13 @@ describe('IslandView music progress and muted state', () => {
     expect(screen.getByText('Live')).toBeTruthy();
     expect(screen.queryByRole('progressbar', { name: 'Video progress' })).toBeNull();
   });
+
+  it('the music progress bar seeks only when the window gives it a seek handler', () => {
+    const music = { state: 'playing', title: 'Rain', silent: false, position: 10, duration: 600 } as unknown as IslandState['music'];
+    const { unmount } = render(<IslandView state={{ ...base, music }} now={NOW} shape="notch" expanded onAction={vi.fn()} />);
+    expect(screen.queryByRole('slider')).toBeNull();
+    unmount();
+    render(<IslandView state={{ ...base, music }} now={NOW} shape="notch" expanded onAction={vi.fn()} onSeek={vi.fn()} />);
+    expect(screen.getByRole('slider')).toBeTruthy();
+  });
 });

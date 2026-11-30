@@ -13,6 +13,7 @@
     "icons": "node scripts/generate-icons.mjs && tauri icon scripts/out/app-icon.png && node scripts/generate-android-icons.mjs",
     "icons:android": "node scripts/generate-android-icons.mjs",
     "build:mac": "tauri build --target universal-apple-darwin --bundles app && bash scripts/embed-widget.sh",
+    "build:mac:arm": "tauri build --target aarch64-apple-darwin --bundles app && bash scripts/embed-widget.sh src-tauri/target/aarch64-apple-darwin/release/bundle/macos/FocusFlow.app",
     "build:dmg": "tauri build --target universal-apple-darwin --bundles dmg",
     "install:mac": "bash scripts/install-mac.sh",
     "release:assemble": "bash scripts/make-release.sh",

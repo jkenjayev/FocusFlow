@@ -298,7 +298,10 @@ code, .code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size:
 .overlay { height: 100vh; display: grid; place-items: center; text-align: center; padding: 40px; background:
   radial-gradient(900px 600px at 50% 30%, var(--ov, rgba(var(--short-rgb),.45)), transparent 70%), #0b0b14; }
 .overlay[data-kind='longBreak'] { --ov: rgba(var(--long-rgb),.45); }
-.overlay .inner { display: grid; gap: 22px; justify-items: center; max-width: 640px; animation: rise .6s ease both; }
+.overlay { animation: overlay-fade .45s ease-out both; }
+/* a pure fade: no sliding, so the screen never looks like it scrolls down when it opens */
+.overlay .inner { display: grid; gap: 22px; justify-items: center; max-width: 640px; }
+@keyframes overlay-fade { from { opacity: 0; } to { opacity: 1; } }
 .overlay .kind { letter-spacing: 3px; text-transform: uppercase; font-weight: 700; opacity: .75; font-size: 14px; }
 .overlay .big { font-family: var(--font-display); font-size: 160px; line-height: 1; font-weight: 700; letter-spacing: -6px; }
 .overlay .tip { font-size: 22px; opacity: .92; line-height: 1.4; }
@@ -545,6 +548,10 @@ html[data-platform='mobile'] body { overscroll-behavior: none; }
 .music-progress { grid-column: 1 / -1; display: grid; gap: 3px; min-width: 0; }
 .music-bar { height: 4px; border-radius: 2px; background: rgba(127,127,127,.22); overflow: hidden; }
 .music-bar i { display: block; height: 100%; border-radius: 2px; background: var(--c, var(--focus)); transition: width 1s linear; }
+.music-seek { padding: 5px 0; margin: -5px 0; cursor: pointer; touch-action: none; outline: none; }
+.music-seek:focus-visible .music-bar { box-shadow: 0 0 0 2px var(--c, var(--focus)); }
+.music-seek:hover .music-bar, .music-seek.dragging .music-bar { height: 6px; margin: -1px 0; }
+.music-seek.dragging .music-bar i { transition: none; }
 .music-times { display: flex; justify-content: space-between; font-size: 10px; color: var(--text-3); }
 .music-progress.live { display: flex; align-items: center; justify-content: space-between; font-size: 10px; color: var(--text-3); }
 .music-live { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: var(--c, var(--focus)); }

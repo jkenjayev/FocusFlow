@@ -165,9 +165,12 @@ pub fn sync(app: &AppHandle, req: &OverlayRequest) -> Result<(), String> {
             .always_on_top(true)
             .skip_taskbar(true)
             .visible_on_all_workspaces(true)
+            // The page's own dark colour, so an unpainted window is never white or see-through.
+            .background_color(tauri::window::Color(11, 11, 20, 255))
             .visible(false)
             .build()
             .map_err(|e| e.to_string())?;
+        crate::level::set_no_animation(&win);
         // Above the menu bar and the Dock, on every desktop and over full-screen apps.
         // Set BEFORE placing, so the window may cover the menu bar area.
         crate::level::set(&win, crate::level::OVERLAY);

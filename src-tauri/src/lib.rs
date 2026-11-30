@@ -94,6 +94,7 @@ pub fn run() {
         desktop::player_resume,
         desktop::player_pause,
         desktop::player_volume,
+        desktop::player_seek,
         desktop::player_stop,
         desktop::focus_audio_silence,
         desktop::focus_audio_restore,

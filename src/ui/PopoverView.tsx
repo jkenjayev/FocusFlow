@@ -15,6 +15,8 @@ export interface PopoverViewProps {
   state: IslandState;
   now: number;
   onAction: (id: PopoverAction) => void;
+  /** Jump to this many seconds in the background video (the progress bar is then clickable). */
+  onSeek?: (seconds: number) => void;
 }
 
 /** "1h 40m" / "1 ч 40 мин" / "1 soat 40 daq". */
@@ -32,7 +34,7 @@ const COLOR = { focus: 'var(--focus)', shortBreak: 'var(--short)', longBreak: 'v
  * The card that drops from the menu-bar timer: phase, big countdown, cycle dots, one round
  * play/pause button, and a summary of the day. It sits above every other window.
  */
-export function PopoverView({ state, now, onAction }: PopoverViewProps) {
+export function PopoverView({ state, now, onAction, onSeek }: PopoverViewProps) {
   const [menu, setMenu] = useState(false);
   const seconds = islandSeconds(state, now);
   const running = state.status === 'running';
@@ -115,7 +117,7 @@ export function PopoverView({ state, now, onAction }: PopoverViewProps) {
           >
             {state.music.state === 'paused' ? <IconPlay width={16} height={16} /> : <IconPause width={16} height={16} />}
           </button>
-          <MusicProgress position={state.music.position} duration={state.music.duration} lang={lang} />
+          <MusicProgress position={state.music.position} duration={state.music.duration} lang={lang} onSeek={onSeek} />
         </div>
       )}
 

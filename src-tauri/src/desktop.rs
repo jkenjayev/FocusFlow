@@ -56,6 +56,11 @@ pub async fn player_volume(app: AppHandle, volume: i64) -> Result<(), String> {
 }
 
 #[tauri::command]
+pub async fn player_seek(app: AppHandle, seconds: i64) -> Result<(), String> {
+    player::seek(&app, seconds)
+}
+
+#[tauri::command]
 pub async fn player_stop(app: AppHandle) -> Result<(), String> {
     player::stop(&app);
     Ok(())

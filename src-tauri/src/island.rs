@@ -59,6 +59,54 @@ pub fn looks_like_notch(builtin: bool, menu_bar_pt: f64) -> bool {
     builtin && menu_bar_pt >= NOTCH_MENU_BAR_PT
 }
 
+/// Sizes in points (width, height) of the displays macOS itself says have a camera housing
+/// (`NSScreen.safeAreaInsets.top > 0`). Empty on other systems or older macOS.
+#[cfg(target_os = "macos")]
+fn os_notch_screens() -> Vec<(f64, f64)> {
+    use objc2::runtime::AnyObject;
+    use objc2_foundation::{NSEdgeInsets, NSRect};
+    let mut out = Vec::new();
+    // SAFETY: read-only AppKit calls on NSScreen; every pointer is checked before use and
+    // `safeAreaInsets` is only called when the screen responds to it (macOS 12+).
+    unsafe {
+        let screens: *mut AnyObject = objc2::msg_send![objc2::class!(NSScreen), screens];
+        if screens.is_null() {
+            return out;
+        }
+        let count: usize = objc2::msg_send![screens, count];
+        for i in 0..count.min(16) {
+            let screen: *mut AnyObject = objc2::msg_send![screens, objectAtIndex: i];
+            if screen.is_null() {
+                continue;
+            }
+            let responds: bool = objc2::msg_send![screen, respondsToSelector: objc2::sel!(safeAreaInsets)];
+            if !responds {
+                continue;
+            }
+            let insets: NSEdgeInsets = objc2::msg_send![screen, safeAreaInsets];
+            if insets.top > 0.0 {
+                let frame: NSRect = objc2::msg_send![screen, frame];
+                out.push((frame.size.width, frame.size.height));
+            }
+        }
+    }
+    out
+}
+
+#[cfg(not(target_os = "macos"))]
+fn os_notch_screens() -> Vec<(f64, f64)> {
+    Vec::new()
+}
+
+/// True when a monitor of this pixel size (at this scale) is one of the displays macOS says has a notch.
+pub fn matches_notch_screen(notch_sizes_pt: &[(f64, f64)], width_px: u32, height_px: u32, scale: f64) -> bool {
+    if scale <= 0.0 {
+        return false;
+    }
+    let (w, h) = (f64::from(width_px) / scale, f64::from(height_px) / scale);
+    notch_sizes_pt.iter().any(|(nw, nh)| (nw - w).abs() <= 1.5 && (nh - h).abs() <= 1.5)
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub struct Geometry {
     pub x: i32,
@@ -125,12 +173,16 @@ fn find_target(app: &AppHandle, mode: Mode) -> Option<Target> {
     let monitors = app.available_monitors().ok()?;
     let mut best_float: Option<Target> = None;
     let primary_pos = app.primary_monitor().ok().flatten().map(|m| (m.position().x, m.position().y));
+    let os_notch = os_notch_screens();
     for m in &monitors {
         let scale = m.scale_factor();
         let menu_bar_px = (m.work_area().position.y - m.position().y).max(0);
         let builtin = m.name().map(|n| n.contains("Built-in")).unwrap_or(false);
         let t = |shape| Target { shape, x: m.position().x, y: m.position().y, w: m.size().width, scale, menu_bar_px };
-        if looks_like_notch(builtin, f64::from(menu_bar_px) / scale) {
+        // macOS's own answer first; the name and menu-bar guess only when it gives none
+        // (older macOS, or a display name that is not "Built-in ...").
+        let os_says = matches_notch_screen(&os_notch, m.size().width, m.size().height, scale);
+        if os_says || looks_like_notch(builtin, f64::from(menu_bar_px) / scale) {
             return Some(t(Shape::Notch));
         }
         if Some((m.position().x, m.position().y)) == primary_pos || best_float.is_none() {
@@ -303,6 +355,16 @@ mod tests {
         assert!(!looks_like_notch(true, 24.0)); // classic menu bar (Intel, older Macs)
         assert!(!looks_like_notch(true, 0.0)); // auto-hidden menu bar: do not guess
         assert!(!looks_like_notch(false, 37.0)); // external display
+    }
+
+    #[test]
+    fn a_display_the_os_reports_as_notched_is_matched_by_its_size() {
+        let notched = [(1512.0, 982.0)]; // 14" MacBook Pro, default scaled mode
+        assert!(matches_notch_screen(&notched, 3024, 1964, 2.0));
+        assert!(matches_notch_screen(&notched, 3024, 1965, 2.0)); // off by half a point
+        assert!(!matches_notch_screen(&notched, 2560, 1440, 1.0)); // an external display
+        assert!(!matches_notch_screen(&[], 3024, 1964, 2.0)); // OS reports no notch
+        assert!(!matches_notch_screen(&notched, 3024, 1964, 0.0)); // bad scale never panics
     }
 
     #[test]

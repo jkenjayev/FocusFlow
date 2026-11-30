@@ -11,6 +11,8 @@ export interface IslandViewProps {
   shape: 'notch' | 'float';
   expanded: boolean;
   onAction: (id: 'toggle' | 'skip' | 'music') => void;
+  /** Jump to this many seconds in the background video (the progress bar is then clickable). */
+  onSeek?: (seconds: number) => void;
 }
 
 const COLOR = { focus: 'var(--focus)', shortBreak: 'var(--short)', longBreak: 'var(--long)' } as const;
@@ -20,7 +22,7 @@ export function islandSeconds(s: IslandState, now: number): number {
 }
 
 /** The pill around the notch: phase on the left wing, countdown on the right, controls on hover. */
-export function IslandView({ state, now, shape, expanded, onAction }: IslandViewProps) {
+export function IslandView({ state, now, shape, expanded, onAction, onSeek }: IslandViewProps) {
   const seconds = islandSeconds(state, now);
   const progress = state.plannedSeconds > 0 ? 1 - seconds / state.plannedSeconds : 0;
   const running = state.status === 'running';
@@ -55,7 +57,7 @@ export function IslandView({ state, now, shape, expanded, onAction }: IslandView
               <button className="mbtn" aria-label={tr(music.state === 'paused' ? 'windows.music.resume' : 'windows.music.pause')} onClick={() => onAction('music')}>
                 {music.state === 'paused' ? <IconPlay width={15} height={15} /> : <IconPause width={15} height={15} />}
               </button>
-              <MusicProgress position={music.position} duration={music.duration} lang={lang} />
+              <MusicProgress position={music.position} duration={music.duration} lang={lang} onSeek={onSeek} />
             </div>
           )}
           <div className="acts">

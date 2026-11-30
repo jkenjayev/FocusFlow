@@ -11,6 +11,9 @@ pub const OVERLAY: isize = 1000;
 /// One above the overlay, so the menu-bar popover stays reachable during a break.
 pub const POPOVER: isize = 1001;
 
+/// NSWindowAnimationBehaviorNone: the window appears and disappears without the system's zoom.
+pub const NO_ANIMATION: isize = 2;
+
 // NSWindowCollectionBehavior bits
 pub const CAN_JOIN_ALL_SPACES: usize = 1 << 0;
 pub const STATIONARY: usize = 1 << 4;
@@ -54,6 +57,22 @@ mod mac {
         });
     }
 
+    /// NSWindow `setAnimationBehavior:` on the main thread (2 = none: no system zoom when it opens or closes).
+    pub fn set_no_animation(win: &tauri::WebviewWindow) {
+        let w = win.clone();
+        let _ = win.run_on_main_thread(move || {
+            if let Ok(ptr) = w.ns_window() {
+                // SAFETY: as above; NSWindowAnimationBehaviorNone is 2 (NSInteger).
+                unsafe {
+                    let obj: *mut AnyObject = ptr.cast();
+                    if !obj.is_null() {
+                        let _: () = objc2::msg_send![obj, setAnimationBehavior: super::NO_ANIMATION];
+                    }
+                }
+            }
+        });
+    }
+
     /// NSWindow `setCollectionBehavior:` on the main thread.
     pub fn set_behavior(win: &tauri::WebviewWindow, mask: usize) {
         let w = win.clone();
@@ -89,10 +108,12 @@ mod mac {
 }
 
 #[cfg(target_os = "macos")]
-pub use mac::{set, set_behavior, set_presentation};
+pub use mac::{set, set_behavior, set_no_animation, set_presentation};
 
 #[cfg(not(target_os = "macos"))]
 pub fn set(_win: &tauri::WebviewWindow, _level: isize) {}
+#[cfg(not(target_os = "macos"))]
+pub fn set_no_animation(_win: &tauri::WebviewWindow) {}
 #[cfg(not(target_os = "macos"))]
 pub fn set_behavior(_win: &tauri::WebviewWindow, _mask: usize) {}
 #[cfg(not(target_os = "macos"))]
@@ -128,6 +149,12 @@ mod tests {
     fn break_lock_never_removes_the_emergency_exits() {
         assert_eq!(BREAK_LOCK & DISABLE_FORCE_QUIT, 0);
         assert_eq!(BREAK_LOCK & DISABLE_SESSION_TERMINATION, 0);
+    }
+
+    #[test]
+    fn the_overlay_opens_without_a_system_animation() {
+        // NSWindowAnimationBehaviorNone
+        assert_eq!(NO_ANIMATION, 2);
     }
 
     #[test]

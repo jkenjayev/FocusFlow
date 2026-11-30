@@ -185,13 +185,22 @@ pub fn status_from_url(url: &Url) -> Status {
     }
 }
 
-/// The script that tells the page what to do. Numbers only: nothing user-made is ever inserted.
+/// The script that tells the page what to do, then runs one check right away (the page's own timer
+/// can be throttled while the window is hidden). Numbers only: nothing user-made is ever inserted.
 pub fn control_script(paused: bool, volume: u8) -> String {
     format!(
-        "window.__ff && (window.__ff.paused = {}, window.__ff.volume = {});",
+        "window.__ff && (window.__ff.paused = {}, window.__ff.volume = {}, window.__ff.tick && window.__ff.tick());",
         paused,
         volume.min(100)
     )
+}
+
+/// Longest position the page accepts (matches the longest video length it reports, in seconds).
+pub const MAX_SEEK_SECONDS: i64 = 172_800;
+
+/// The script that jumps to a position. A whole number only: nothing user-made is inserted.
+pub fn seek_script(seconds: i64) -> String {
+    format!("window.__ff && window.__ff.seek && window.__ff.seek({});", seconds.clamp(0, MAX_SEEK_SECONDS))
 }
 
 pub fn clamp_volume(v: i64) -> u8 {
@@ -268,6 +277,9 @@ pub fn start(app: &AppHandle, video: Option<String>, list: Option<String>, volum
         .focused(false)
         .skip_taskbar(true)
         .initialization_script(&script)
+        // The window is 2x2 px and off-screen: without this WebKit slows or suspends the page's timers
+        // and media handling, so pause/resume and un-muting could lag or be missed.
+        .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)
         .on_navigation(|u| allowed_url(u))
         .build()
         .map_err(|e| e.to_string())?;
@@ -318,6 +330,11 @@ pub fn pause(app: &AppHandle) -> Result<(), String> {
 pub fn set_volume(app: &AppHandle, volume: i64) -> Result<(), String> {
     let d = app.state::<PlayerState>().update(|d| d.volume = clamp_volume(volume));
     with_window(app, &control_script(d.paused, d.volume))
+}
+
+/// Jumps to `seconds` in the loaded video (the progress bar in the popover and island).
+pub fn seek(app: &AppHandle, seconds: i64) -> Result<(), String> {
+    with_window(app, &seek_script(seconds))
 }
 
 pub fn close(app: &AppHandle) {
@@ -472,14 +489,21 @@ mod tests {
         st.update(|d| d.volume = 15);
         // The script a fresh page gets (and the monitor re-applies each second) keeps it paused.
         let d = st.desired();
-        assert_eq!(control_script(d.paused, d.volume), "window.__ff && (window.__ff.paused = true, window.__ff.volume = 15);");
+        assert_eq!(control_script(d.paused, d.volume), "window.__ff && (window.__ff.paused = true, window.__ff.volume = 15, window.__ff.tick && window.__ff.tick());");
         st.update(|d| d.paused = false);
         assert!(!st.desired().paused);
     }
 
     #[test]
+    fn seek_script_is_one_bounded_whole_number() {
+        assert_eq!(seek_script(125), "window.__ff && window.__ff.seek && window.__ff.seek(125);");
+        assert!(seek_script(-9).ends_with("seek(0);"));
+        assert!(seek_script(i64::MAX).ends_with("seek(172800);"));
+    }
+
+    #[test]
     fn control_scripts_contain_only_numbers_and_booleans() {
-        assert_eq!(control_script(true, 30), "window.__ff && (window.__ff.paused = true, window.__ff.volume = 30);");
+        assert_eq!(control_script(true, 30), "window.__ff && (window.__ff.paused = true, window.__ff.volume = 30, window.__ff.tick && window.__ff.tick());");
         assert!(control_script(false, 250).contains("volume = 100"));
         assert_eq!(clamp_volume(-5), 0);
         assert_eq!(clamp_volume(500), 100);

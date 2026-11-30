@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.1.0] - 2026-11-27
+## [0.1.1] - 2026-11-30
 ### Fixed
 - The notch opens and closes smoothly: it opens when the cursor rests on the camera and closes when the cursor leaves the open notch or clicks elsewhere; the shape morphs instead of the window snapping, and a closed notch no longer blocks clicks.
 - Background video no longer freezes after about two minutes or after a jump: YouTube now gets a normal Safari user agent (it limited streaming for a bare webview). It also recovers by itself: a real-size invisible player window, shows "Loading…" instead of a false "Now playing" when the time stops, retries a stuck jump, restarts at the same place when the page cannot recover, loops a single video, confirms "Continue watching?", and waits out a lost connection.
@@ -31,6 +31,9 @@
 - Home-screen widgets on Android: timer with a live countdown ring, a today summary and a seven-day dashboard, in the app's language, light and dark. A macOS WidgetKit version (timer, today, dashboard, in a neutral glass design) is built into the app; macOS offers it when the app is signed with a developer certificate (`FOCUSFLOW_SIGN_IDENTITY`).
 - "Now playing" for focus music: the video title, animated equalizer and a pause/resume button in the menu-bar popover and in the notch island.
 - Calendar sync (macOS): next meeting in the popover with a warning when a focus block would run into it, and finished focus blocks written to a calendar you choose. Works with Mac Calendar, iCloud, Google and Exchange through the Mac's own accounts (no sign-in, no tokens).
+
+## [0.1.0] - 2026-11-27
+### Added
 - GitHub release packaging: checksum-verified one-line Mac installer (`scripts/install.sh`, 12 offline tests) and a release assembler; fixed asset names so `releases/latest/download` always works.
 - Focus music: a YouTube video or playlist plays during focus blocks (pauses for breaks, resumes next block), with volume and a "Try it now" check. macOS only.
 - Background Sounds (macOS Hearing) switched on for focus and off for breaks through two Shortcuts, with in-app setup and a shortcut check.

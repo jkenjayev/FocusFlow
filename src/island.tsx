@@ -8,12 +8,17 @@ import './i18n/messages'; // each window is its own JS context: register the tra
 import { IslandView } from './ui/IslandView';
 import './styles.css';
 
+/** How long the open panel fades before the window shrinks (ms). */
+const CLOSE_FADE_MS = 180;
+
 const shape = new URLSearchParams(window.location.search).get('shape') === 'float' ? 'float' : 'notch';
 
 function Island() {
   const [state, setState] = useState<IslandState | null>(null);
   const [now, setNow] = useState(Date.now());
   const [expanded, setExpanded] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const [shown, setShown] = useState(true);
   const collapseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -27,29 +32,45 @@ function Island() {
         /* ignore a malformed update */
       }
     });
+    // The app fades the island out before it removes the window, and back in if it returns.
+    const fade = listen<boolean>('island-fade', (e) => setShown(e.payload === true));
     return () => {
       clearInterval(t);
       void un.then((f) => f());
+      void fade.then((f) => f());
     };
   }, []);
 
   const grow = (open: boolean) => {
-    setExpanded(open);
-    void invoke('island_set_expanded', { expanded: open }).catch(() => undefined);
+    if (open) {
+      setClosing(false);
+      setExpanded(true);
+      void invoke('island_set_expanded', { expanded: true }).catch(() => undefined);
+      return;
+    }
+    // Let the open panel fade away first, then shrink the window (no abrupt cut).
+    setClosing(true);
+    if (collapseTimer.current) clearTimeout(collapseTimer.current);
+    collapseTimer.current = setTimeout(() => {
+      setExpanded(false);
+      setClosing(false);
+      void invoke('island_set_expanded', { expanded: false }).catch(() => undefined);
+    }, CLOSE_FADE_MS);
   };
   const enter = () => {
     if (collapseTimer.current) clearTimeout(collapseTimer.current);
-    if (!expanded) grow(true);
+    if (!expanded || closing) grow(true);
   };
   // A short grace period so a slight cursor wobble does not collapse it under the user.
   const leave = () => {
+    if (collapseTimer.current) clearTimeout(collapseTimer.current);
     collapseTimer.current = setTimeout(() => grow(false), 450);
   };
 
   if (!state) return null;
   return (
-    <div onMouseEnter={enter} onMouseLeave={leave} style={{ height: '100vh' }}>
-      <IslandView state={state} now={now} shape={shape} expanded={expanded} onAction={(id) => void invoke('island_action', { id }).catch(() => undefined)} onSeek={(seconds) => void invoke('player_seek', { seconds }).catch(() => undefined)} />
+    <div className="island-fade" data-shown={shown} onMouseEnter={enter} onMouseLeave={leave} style={{ height: '100vh' }}>
+      <IslandView state={state} now={now} shape={shape} expanded={expanded} closing={closing} onAction={(id) => void invoke('island_action', { id }).catch(() => undefined)} onSeek={(seconds) => void invoke('player_seek', { seconds }).catch(() => undefined)} />
     </div>
   );
 }

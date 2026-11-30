@@ -16,7 +16,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager, Url, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, Url, WebviewUrl, WebviewWindowBuilder};
 
 pub const LABEL: &str = "player";
 
@@ -195,6 +195,17 @@ pub fn control_script(paused: bool, volume: u8) -> String {
     )
 }
 
+/// Where the nearly invisible player window sits: the bottom-left corner of the primary display, inside it
+/// (physical pixels). It has to be ON a display: a window parked far off-screen counts as hidden, and
+/// WebKit then suspends the video and will not resume it (the "plays, then silently stops" bug).
+pub fn corner_position(mon_x: i32, mon_y: i32, mon_h: u32, scale: f64) -> (i32, i32) {
+    let side = (PLAYER_SIDE_PT * scale).ceil() as i32;
+    (mon_x, mon_y + mon_h as i32 - side)
+}
+
+/// Side of the player window in points.
+pub const PLAYER_SIDE_PT: f64 = 2.0;
+
 /// Longest position the page accepts (matches the longest video length it reports, in seconds).
 pub const MAX_SEEK_SECONDS: i64 = 172_800;
 
@@ -267,22 +278,34 @@ pub fn start(app: &AppHandle, video: Option<String>, list: Option<String>, volum
     let want = app.state::<PlayerState>().update(|d| *d = Desired { paused: false, volume: vol });
     // Every page load starts from what the user wants now, never from a default.
     let script = format!("{PAGE_SCRIPT}\n{}", control_script(want.paused, want.volume));
+    let (cx, cy) = app
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .map(|m| corner_position(m.position().x, m.position().y, m.size().height, m.scale_factor()))
+        .unwrap_or((0, 0));
     let win = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::External(url))
         .title("FocusFlow music")
-        .inner_size(2.0, 2.0)
-        .position(-20000.0, -20000.0)
+        .inner_size(PLAYER_SIDE_PT, PLAYER_SIDE_PT)
         .decorations(false)
         .resizable(false)
         .shadow(false)
         .focused(false)
         .skip_taskbar(true)
+        .visible_on_all_workspaces(true)
         .initialization_script(&script)
-        // The window is 2x2 px and off-screen: without this WebKit slows or suspends the page's timers
-        // and media handling, so pause/resume and un-muting could lag or be missed.
+        // Without this WebKit slows or suspends the page's timers and media handling.
         .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)
         .on_navigation(|u| allowed_url(u))
         .build()
         .map_err(|e| e.to_string())?;
+    // Kept on a display (so the page counts as visible and the video is never suspended), but a
+    // 2 pt dot that is almost transparent, above other windows, and ignores the mouse.
+    let _ = win.set_position(PhysicalPosition::new(cx, cy));
+    let _ = win.set_ignore_cursor_events(true);
+    crate::level::set(&win, crate::level::MAIN_MENU);
+    crate::level::set_behavior(&win, crate::level::OVERLAY_BEHAVIOR);
+    crate::level::set_alpha(&win, 0.01);
     let _ = win.eval(&control_script(want.paused, want.volume));
 
     let handle = app.clone();
@@ -492,6 +515,16 @@ mod tests {
         assert_eq!(control_script(d.paused, d.volume), "window.__ff && (window.__ff.paused = true, window.__ff.volume = 15, window.__ff.tick && window.__ff.tick());");
         st.update(|d| d.paused = false);
         assert!(!st.desired().paused);
+    }
+
+    #[test]
+    fn the_player_window_sits_inside_the_primary_display_not_far_off_screen() {
+        // 14" MacBook Pro, 2x: the 2 pt dot is 4 px, flush with the bottom-left corner.
+        assert_eq!(corner_position(0, 0, 1964, 2.0), (0, 1960));
+        // A display placed left of / above the origin keeps its own offset.
+        assert_eq!(corner_position(-1920, -200, 1080, 1.0), (-1920, -200 + 1080 - 2));
+        let (x, y) = corner_position(0, 0, 982, 1.0);
+        assert!(x >= 0 && y >= 0, "never a large negative position like the old (-20000, -20000)");
     }
 
     #[test]

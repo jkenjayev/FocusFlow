@@ -5,7 +5,9 @@
 //! Modes: `off`; `notch` (only on a display that has a notch); `always` (also a floating pill
 //! under the menu bar on Macs without a notch).
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
+use std::time::Duration;
 
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder};
 
@@ -18,6 +20,13 @@ pub const EXPANDED_MUSIC: (f64, f64) = (440.0, 296.0);
 /// Notch Macs have a menu bar of 32 pt or more; other Macs use about 24 pt.
 const NOTCH_MENU_BAR_PT: f64 = 30.0;
 const MAX_STATE_BYTES: usize = 4000;
+/// The island fades out for this long before its window is removed (the page's fade is a little shorter).
+pub const HIDE_FADE_MS: u64 = 320;
+
+/// A delayed removal only goes ahead if nothing asked for the island again in the meantime.
+pub fn removal_still_wanted(scheduled_gen: u64, current_gen: u64) -> bool {
+    scheduled_gen == current_gen
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
@@ -158,6 +167,8 @@ pub struct IslandState {
     pub shape: Mutex<Option<Shape>>,
     pub expanded: Mutex<bool>,
     pub last_state: Mutex<Option<String>>,
+    /// Bumped whenever the island is wanted or removed; a pending fade-out removal checks it.
+    pub gen: AtomicU64,
 }
 
 struct Target {
@@ -212,12 +223,31 @@ pub fn configure(app: &AppHandle, mode: Mode) -> Result<&'static str, String> {
     let target = if mode == Mode::Off { None } else { find_target(app, mode) };
 
     let Some(target) = target else {
+        let scheduled = state.gen.fetch_add(1, Ordering::SeqCst) + 1;
         if let Some(w) = existing {
-            let _ = w.destroy();
+            // Fade out first, then remove: a vanishing pill pops; a fading one does not.
+            let _ = app.emit_to(LABEL, "island-fade", false);
+            let handle = app.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(HIDE_FADE_MS));
+                let now = handle.state::<IslandState>().gen.load(Ordering::SeqCst);
+                if removal_still_wanted(scheduled, now) {
+                    if let Some(w) = handle.get_webview_window(LABEL) {
+                        let _ = w.destroy();
+                    }
+                    if let Ok(mut sh) = handle.state::<IslandState>().shape.lock() {
+                        *sh = None;
+                    }
+                }
+            });
+            drop(w);
+            return Ok(if mode == Mode::Off { "off" } else { "unavailable" });
         }
         *state.shape.lock().map_err(|e| e.to_string())? = None;
         return Ok(if mode == Mode::Off { "off" } else { "unavailable" });
     };
+    // Wanted again: cancel any pending fade-out removal.
+    state.gen.fetch_add(1, Ordering::SeqCst);
 
     let expanded = *state.expanded.lock().map_err(|e| e.to_string())?;
     let current_shape = *state.shape.lock().map_err(|e| e.to_string())?;
@@ -257,6 +287,8 @@ pub fn configure(app: &AppHandle, mode: Mode) -> Result<&'static str, String> {
     let music = state.last_state.lock().ok().and_then(|g| g.as_deref().map(has_music)).unwrap_or(false);
     place(&win, &target, expanded, music);
     let _ = win.show();
+    // Fade back in if it was on its way out.
+    let _ = app.emit_to(LABEL, "island-fade", true);
     *state.shape.lock().map_err(|e| e.to_string())? = Some(target.shape);
 
     // Newly created pages ask for the current state themselves; this covers an existing page.
@@ -322,6 +354,13 @@ pub fn action(app: &AppHandle, id: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_pending_removal_is_cancelled_when_the_island_is_wanted_again() {
+        assert!(removal_still_wanted(4, 4));
+        assert!(!removal_still_wanted(4, 5));
+        assert!(HIDE_FADE_MS >= 200 && HIDE_FADE_MS <= 600, "long enough to see, short enough to feel instant");
+    }
 
     #[test]
     fn the_music_row_needs_a_taller_island() {

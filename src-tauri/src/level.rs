@@ -57,6 +57,22 @@ mod mac {
         });
     }
 
+    /// NSWindow `setAlphaValue:` on the main thread.
+    pub fn set_alpha(win: &tauri::WebviewWindow, alpha: f64) {
+        let w = win.clone();
+        let _ = win.run_on_main_thread(move || {
+            if let Ok(ptr) = w.ns_window() {
+                // SAFETY: as above; CGFloat argument.
+                unsafe {
+                    let obj: *mut AnyObject = ptr.cast();
+                    if !obj.is_null() {
+                        let _: () = objc2::msg_send![obj, setAlphaValue: alpha];
+                    }
+                }
+            }
+        });
+    }
+
     /// NSWindow `setAnimationBehavior:` on the main thread (2 = none: no system zoom when it opens or closes).
     pub fn set_no_animation(win: &tauri::WebviewWindow) {
         let w = win.clone();
@@ -108,10 +124,12 @@ mod mac {
 }
 
 #[cfg(target_os = "macos")]
-pub use mac::{set, set_behavior, set_no_animation, set_presentation};
+pub use mac::{set, set_alpha, set_behavior, set_no_animation, set_presentation};
 
 #[cfg(not(target_os = "macos"))]
 pub fn set(_win: &tauri::WebviewWindow, _level: isize) {}
+#[cfg(not(target_os = "macos"))]
+pub fn set_alpha(_win: &tauri::WebviewWindow, _alpha: f64) {}
 #[cfg(not(target_os = "macos"))]
 pub fn set_no_animation(_win: &tauri::WebviewWindow) {}
 #[cfg(not(target_os = "macos"))]

@@ -32,7 +32,11 @@
     }
   }
 
-  /** Un-mutes and sets the volume. Returns true when something had muted the sound since the last tick. */
+  /** Un-mutes and sets the volume. Returns true when the video itself had been muted (or zeroed) since the last tick.
+   *  YouTube's own "muted" flag can stay set because of hidden helper elements: it is cleared only now and
+   *  then (re-clearing it every tick made YouTube re-mute them, in a loop), and the volume is only set
+   *  when it differs, so the player's own volume curve is not fought tick after tick. */
+  var lastSoftUnmute = 0;
   function keepSoundOn(v) {
     var vol = Math.min(100, Math.max(0, window.__ff.volume));
     var want = vol / 100;
@@ -40,16 +44,27 @@
     var wasMuted = false;
     try {
       if (vol > 0) {
-        wasMuted = !!v.muted || (v.volume === 0) || !!(player && typeof player.isMuted === 'function' && player.isMuted());
+        var hardMuted = !!v.muted || v.volume === 0;
+        var ytMuted = !!(player && typeof player.isMuted === 'function' && player.isMuted());
+        wasMuted = hardMuted;
         if (player) {
-          if (wasMuted && typeof player.unMute === 'function') player.unMute();
-          if (typeof player.setVolume === 'function') player.setVolume(vol);
+          var now = Date.now();
+          if ((hardMuted || (ytMuted && now - lastSoftUnmute > 5000)) && typeof player.unMute === 'function') {
+            player.unMute();
+            lastSoftUnmute = now;
+          }
+          var cur = typeof player.getVolume === 'function' ? player.getVolume() : null;
+          if (typeof player.setVolume === 'function' && cur !== vol) player.setVolume(vol);
+          v.muted = false;
+          if (cur === null || v.volume === 0) v.volume = want;
+        } else {
+          v.muted = false;
+          v.volume = want;
         }
-        v.muted = false;
-      } else if (player && typeof player.mute === 'function') {
-        player.mute();
+      } else {
+        if (player && typeof player.mute === 'function') player.mute();
+        v.volume = want;
       }
-      v.volume = want;
     } catch (e) {}
     return wasMuted;
   }

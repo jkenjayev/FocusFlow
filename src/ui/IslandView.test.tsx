@@ -194,4 +194,11 @@ describe('IslandView music progress and muted state', () => {
     render(<IslandView state={{ ...base, music }} now={NOW} shape="notch" expanded onAction={vi.fn()} onSeek={vi.fn()} />);
     expect(screen.getByRole('slider')).toBeTruthy();
   });
+
+  it('marks the open panel as closing so it can fade before the island shrinks', () => {
+    const { container, rerender } = render(<IslandView state={base} now={NOW} shape="notch" expanded onAction={vi.fn()} />);
+    expect(container.querySelector('.island')?.getAttribute('data-closing')).toBeNull();
+    rerender(<IslandView state={base} now={NOW} shape="notch" expanded closing onAction={vi.fn()} />);
+    expect(container.querySelector('.island')?.getAttribute('data-closing')).toBe('true');
+  });
 });

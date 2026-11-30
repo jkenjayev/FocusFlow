@@ -7,6 +7,9 @@ function page(over: { duration?: number; withPlayer?: boolean; top?: boolean; ti
     muted: false, volume: 0.4, paused: false, currentTime: 12.7, duration: over.duration ?? 300,
     pause: vi.fn(() => { video.paused = true; }),
     play: vi.fn(() => { video.paused = false; return Promise.resolve(); }),
+    listeners: {} as Record<string, Array<() => void>>,
+    addEventListener: (ev: string, fn: () => void) => { (video.listeners[ev] ??= []).push(fn); },
+    emit: (ev: string) => (video.listeners[ev] ?? []).forEach((fn: () => void) => fn()),
   };
   const player: Record<string, any> = {
     muted: false,
@@ -14,6 +17,9 @@ function page(over: { duration?: number; withPlayer?: boolean; top?: boolean; ti
     unMute: vi.fn(() => { player.muted = false; }),
     mute: vi.fn(() => { player.muted = true; }),
     setVolume: vi.fn(),
+    seekTo: vi.fn(),
+    pauseVideo: vi.fn(() => { video.paused = true; }),
+    playVideo: vi.fn(() => { video.paused = false; }),
   };
   const doc = {
     title: over.title ?? 'Lofi Radio - YouTube',
@@ -119,7 +125,7 @@ describe('the YouTube page script', () => {
     p.win.__ff.paused = true;
     p.video.muted = true; p.tick();
     p.video.muted = true; p.tick();
-    expect(p.video.pause).toHaveBeenCalled();
+    expect(p.video.paused).toBe(true);
     expect(p.loc.hash).toBe('#ff-paused&t=Lofi%20Radio&p=12&d=300');
   });
 
@@ -127,7 +133,7 @@ describe('the YouTube page script', () => {
     const p = page();
     p.video.paused = true;
     p.tick();
-    expect(p.video.play).toHaveBeenCalled();
+    expect(p.player.playVideo).toHaveBeenCalled();
     expect(p.loc.hash).toContain('#ff-loading');
   });
 
@@ -138,6 +144,119 @@ describe('the YouTube page script', () => {
     expect(p.loc.hash).toBe('#ff-loading&t=Lofi%20Radio');
     for (let i = 0; i < 30; i++) p.tick();
     expect(p.loc.hash).toContain('#ff-error');
+  });
+
+  it('un-mutes at once when the video is muted, without waiting for the timer', () => {
+    const p = page();
+    p.tick(); // the first tick finds the video and starts watching it
+    p.video.muted = true;
+    p.player.muted = true;
+    p.video.emit('volumechange');
+    expect(p.video.muted).toBe(false);
+    expect(p.player.unMute).toHaveBeenCalled();
+  });
+
+  it('un-mutes at once when the player zeroes the volume', () => {
+    const p = page();
+    p.tick();
+    p.video.volume = 0;
+    p.video.emit('volumechange');
+    expect(p.video.volume).toBeCloseTo(0.4);
+  });
+
+  it('a mute fixed by an event still counts, so repeated muting is reported as silent', () => {
+    const p = page();
+    p.tick();
+    p.video.muted = true; p.video.emit('volumechange'); p.tick();
+    p.video.muted = true; p.video.emit('volumechange'); p.tick();
+    expect(p.loc.hash).toContain('&m=1');
+  });
+
+  it('leaves the sound alone on purpose when volume is 0 or paused (no event un-mute)', () => {
+    const p = page();
+    p.tick();
+    p.win.__ff.volume = 0;
+    p.video.muted = true;
+    p.video.emit('volumechange');
+    expect(p.player.unMute).not.toHaveBeenCalled();
+    p.win.__ff.volume = 40; p.win.__ff.paused = true;
+    p.video.emit('volumechange');
+    expect(p.player.unMute).not.toHaveBeenCalled();
+  });
+
+  it('listens to a new video element when YouTube swaps it, and only listens once per element', () => {
+    const p = page();
+    p.tick(); p.tick(); p.tick();
+    expect(p.video.listeners['volumechange']).toHaveLength(1);
+  });
+
+  it('the app can run a check from outside without shortening the thirty second wait', () => {
+    const p = page();
+    p.doc.hasVideo = false;
+    for (let i = 0; i < 40; i++) p.win.__ff.tick();
+    expect(p.loc.hash).toBe('#ff-loading&t=Lofi%20Radio');
+    p.doc.hasVideo = true;
+    p.video.muted = true;
+    p.win.__ff.tick();
+    expect(p.video.muted).toBe(false);
+  });
+
+  it('seeks through YouTube\'s player, clamped inside the video', () => {
+    const p = page();
+    p.win.__ff.seek(120);
+    expect(p.player.seekTo).toHaveBeenLastCalledWith(120, true);
+    p.win.__ff.seek(99999);
+    expect(p.player.seekTo).toHaveBeenLastCalledWith(299, true);
+  });
+
+  it('without YouTube\'s player object it pauses and plays the video element itself', () => {
+    const p = page({ withPlayer: false });
+    p.win.__ff.paused = true; p.tick();
+    expect(p.video.pause).toHaveBeenCalled();
+    p.win.__ff.paused = false; p.tick();
+    expect(p.video.play).toHaveBeenCalled();
+  });
+
+  it('seeks the video element itself when there is no YouTube player object', () => {
+    const p = page({ withPlayer: false });
+    p.win.__ff.seek(45);
+    expect(p.video.currentTime).toBe(45);
+  });
+
+  it('ignores a seek that is not a sane number, or when there is no video', () => {
+    const p = page();
+    for (const bad of [-1, NaN, Infinity, '12' as any, null as any]) p.win.__ff.seek(bad);
+    expect(p.player.seekTo).not.toHaveBeenCalled();
+    p.doc.hasVideo = false;
+    p.win.__ff.seek(10);
+    expect(p.player.seekTo).not.toHaveBeenCalled();
+  });
+
+  it('pauses and resumes through YouTube\'s player so its own state stays in step', () => {
+    const p = page();
+    p.win.__ff.paused = true;
+    p.tick();
+    expect(p.player.pauseVideo).toHaveBeenCalled();
+    expect(p.video.paused).toBe(true);
+    p.win.__ff.paused = false;
+    p.tick();
+    expect(p.player.playVideo).toHaveBeenCalled();
+    expect(p.video.paused).toBe(false);
+  });
+
+  it('after a pause and a resume the sound is on again, also when YouTube muted it on the way', () => {
+    const p = page();
+    p.tick();
+    p.win.__ff.paused = true; p.tick();
+    p.video.muted = true; p.player.muted = true; // YouTube mutes while it is paused
+    p.win.__ff.paused = false;
+    p.player.playVideo.mockImplementation(() => { p.video.paused = false; p.video.muted = true; p.player.muted = true; }); // and again as it resumes
+    p.video.paused = true;
+    p.tick();
+    expect(p.video.paused).toBe(false);
+    expect(p.video.muted).toBe(false);
+    expect(p.player.unMute).toHaveBeenCalled();
+    expect(p.player.setVolume).toHaveBeenLastCalledWith(40);
   });
 
   it('does nothing inside an embedded frame, and only starts once per page', () => {

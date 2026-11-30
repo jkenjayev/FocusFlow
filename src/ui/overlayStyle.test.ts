@@ -1,0 +1,26 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+
+const css = readFileSync('src/styles.css', 'utf8');
+
+/** The block of rules for one selector (first match), enough to check what it animates. */
+function rule(selector: string): string {
+  const i = css.indexOf(`${selector} {`);
+  return i < 0 ? '' : css.slice(i, css.indexOf('}', i));
+}
+
+describe('the break overlay opens smoothly', () => {
+  it('fades in as a whole', () => {
+    expect(css).toContain('.overlay { animation: overlay-fade');
+    expect(css).toMatch(/@keyframes overlay-fade \{ from \{ opacity: 0; \} to \{ opacity: 1; \} \}/);
+  });
+  it('does not slide its content (that looked like scrolling down)', () => {
+    expect(rule('.overlay .inner')).toContain('max-width: 640px');
+    expect(rule('.overlay .inner')).not.toMatch(/animation/);
+    const fade = css.slice(css.indexOf('@keyframes overlay-fade'), css.indexOf('@keyframes overlay-fade') + 120);
+    expect(fade).not.toContain('translate');
+  });
+  it('has its own dark background colour behind the page', () => {
+    expect(rule('.overlay-body')).toContain('#0b0b14');
+  });
+});

@@ -19,6 +19,7 @@
 - The menu-bar popover resizes to its content, so the quote card and day summary are never cut off.
 
 ### Added
+- A player log (`~/Library/Logs/FocusFlow/player.log`, no video titles) with buffer, ready and network state of the background video, for diagnosing stalls.
 - Background video plays at the lowest picture quality (it is never seen), saving data and CPU.
 - Setting "Hide the menu-bar icon with the notch" (off by default): hides the icon while the notch island is showing and brings it back when the island cannot show.
 - A Settings (gear) button in the opened notch island.

@@ -46,6 +46,17 @@
     return ahead + '.' + (v.readyState | 0) + '.' + (v.networkState | 0) + '.' + (document.visibilityState === 'visible' ? 'v' : 'h') + '.' + (v.seeking ? 1 : 0) + '.' + level;
   }
 
+  /** For the player log: quality, YouTube's player state (-1 unstarted, 0 ended, 1 playing, 2 paused,
+   *  3 buffering, 5 cued), whether an ad is showing, and the player's size in points. */
+  function diagPlayer() {
+    var p = playerEl(), q = '?', st = '?', ad = 0, sz = '?';
+    try { if (p && typeof p.getPlaybackQuality === 'function') q = p.getPlaybackQuality(); } catch (e) {}
+    try { if (p && typeof p.getPlayerState === 'function') st = p.getPlayerState(); } catch (e) {}
+    try { if (p && p.classList && p.classList.contains('ad-showing')) ad = 1; } catch (e) {}
+    try { if (p && p.getBoundingClientRect) { var r = p.getBoundingClientRect(); sz = Math.round(r.width) + 'x' + Math.round(r.height); } } catch (e) {}
+    return q + '.' + st + '.' + ad + '.' + sz;
+  }
+
   function report(state, v, silent) {
     var want = '#ff-' + state + '&t=' + encodeURIComponent(title());
     if (v) {
@@ -55,7 +66,7 @@
       if (len !== null && len > 0 && len < 172800) want += '&d=' + len;
     }
     if (silent) want += '&m=1';
-    if (v) want += '&dg=' + diag(v);
+    if (v) want += '&dq=' + diagPlayer() + '&dg=' + diag(v);
     if (location.hash !== want) {
       try { history.replaceState(history.state, '', location.pathname + location.search + want); } catch (e) {}
     }
@@ -198,11 +209,16 @@
     try { location.reload(); } catch (e) {}
   }
 
-  /** After a reload: go back to where the video was. */
-  function restorePosition(v) {
+  /** After a reload: go back to where the video was. Only once the video has really been playing for a
+   *  moment: a seek made while YouTube is still setting up is undone when it then starts from 0 (seen in
+   *  the log: after a reload the position was 0, not where it had been). */
+  var startedAt = 0;
+  function restorePosition(v, now) {
+    if (!startedAt && v.readyState >= 3 && !v.paused && v.currentTime > 0.3) startedAt = now;
+    if (!startedAt || now - startedAt < 1500) return;
     var saved = null;
     try { saved = sessionStorage.getItem('ffpos'); } catch (e) {}
-    if (saved === null || !(v.readyState > 0)) return;
+    if (saved === null) return;
     try { sessionStorage.removeItem('ffpos'); } catch (e) {}
     var s = parseInt(saved, 10);
     if (isFinite(s) && s > 0) window.__ff.seek(s);
@@ -243,7 +259,7 @@
     ticks = 0;
     var now = Date.now();
     watch(v);
-    restorePosition(v);
+    restorePosition(v, now);
     keepLowQuality();
     dismissPrompts();
     var wasMuted = keepSoundOn(v) || mutedSinceTick;

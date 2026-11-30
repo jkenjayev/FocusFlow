@@ -195,6 +195,12 @@ pub fn control_script(paused: bool, volume: u8) -> String {
     )
 }
 
+/// A Safari user agent for the player. A bare WKWebView sends no "Version/x Safari/y" part, which YouTube
+/// can treat as an embedded app webview and serve with limited streaming (the log showed the video
+/// never buffering past about two minutes). Not a different browser: the same WebKit, named normally.
+pub const PLAYER_USER_AGENT: &str =
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15";
+
 /// Size of the player window in points. A real 16:9 player size, not a dot: YouTube slows or stops
 /// buffering for a player it thinks nobody can see (a 2x2 window fetched the first ~20 s, then starved,
 /// and seeks never arrived). The window is invisible anyway (see `start`).
@@ -406,6 +412,7 @@ fn launch(app: &AppHandle, url: Url) -> Result<(), String> {
         .skip_taskbar(true)
         .visible_on_all_workspaces(true)
         .initialization_script(&script)
+        .user_agent(PLAYER_USER_AGENT)
         // Without this WebKit slows or suspends the page's timers and media handling.
         .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)
         .on_navigation(|u| allowed_url(u))
@@ -729,6 +736,12 @@ mod tests {
         assert_eq!(l.matches('\n').count(), 1);
         assert_eq!(log_fragment("ff-paused"), "ff-paused");
         assert!(log_line(1, Desired { paused: true, volume: 0 }, "x").contains("want=paused"));
+    }
+
+    #[test]
+    fn the_player_announces_itself_as_safari() {
+        assert!(PLAYER_USER_AGENT.contains("Safari/") && PLAYER_USER_AGENT.contains("Version/"));
+        assert!(PLAYER_USER_AGENT.starts_with("Mozilla/5.0 (Macintosh;"));
     }
 
     #[test]

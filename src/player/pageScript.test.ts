@@ -3,7 +3,7 @@ import script from '../../src-tauri/src/player_page.js?raw';
 
 /** A stand-in for the hidden YouTube page: a video element, YouTube's own player object, the URL. */
 /** The report without its diagnostics suffix (&dg=...), which is only for the player log. */
-export const core = (hash: string) => hash.replace(/&dg=.*$/, '');
+export const core = (hash: string) => hash.replace(/&d[qg]=.*$/, '');
 
 function page(over: { duration?: number; withPlayer?: boolean; top?: boolean; title?: string; confirm?: { click: () => void } } = {}) {
   const video: Record<string, any> = {
@@ -463,12 +463,28 @@ describe('the YouTube page script', () => {
     });
   });
 
-  it('goes back to the remembered place after a reload', () => {
+  it('goes back to the remembered place after a reload, but only once the video has really been playing', () => {
+    vi.useFakeTimers();
     sessionStorage.setItem('ffpos', '120');
-    const p = page();
+    const p = page({ duration: 3600 });
+    p.video.currentTime = 0.1; // still setting up: a seek now would be undone by YouTube starting from 0
     p.tick();
+    expect(p.player.seekTo).not.toHaveBeenCalled();
+    p.video.currentTime = 1; vi.advanceTimersByTime(1000); p.tick(); // started playing
+    expect(p.player.seekTo).not.toHaveBeenCalled(); // not yet: give it a moment
+    p.video.currentTime = 3; vi.advanceTimersByTime(1500); p.tick();
     expect(p.player.seekTo).toHaveBeenCalledWith(120, true);
     expect(sessionStorage.getItem('ffpos')).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it('reports the player\'s quality, state, ad flag and size for the player log', () => {
+    const p = page();
+    p.player.getPlaybackQuality = () => 'tiny';
+    (p.player as any).getPlayerState = () => 1;
+    (p.player as any).getBoundingClientRect = () => ({ width: 480.4, height: 270 });
+    p.tick();
+    expect(p.loc.hash).toMatch(/&dq=tiny\.1\.0\.480x270&dg=/);
   });
 
   it('starts the video again at once when the page becomes visible after being hidden', () => {

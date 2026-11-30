@@ -453,22 +453,27 @@ pub fn log_line(epoch_secs: u64, want: Desired, fragment: &str) -> String {
 }
 
 fn append_log(line: &str) {
+    append_log_file("player.log", line);
+}
+
+/// Appends one line to `~/Library/Logs/FocusFlow/<name>` (best effort, size-bounded like the player log).
+pub fn append_log_file(name: &str, line: &str) {
     use std::io::Write;
     let Some(home) = std::env::var_os("HOME") else { return };
     let dir = std::path::Path::new(&home).join("Library/Logs/FocusFlow");
     if std::fs::create_dir_all(&dir).is_err() {
         return;
     }
-    let file = dir.join("player.log");
+    let file = dir.join(name);
     if std::fs::metadata(&file).map(|m| m.len() > LOG_MAX_BYTES).unwrap_or(false) {
-        let _ = std::fs::rename(&file, dir.join("player.log.1"));
+        let _ = std::fs::rename(&file, dir.join(format!("{name}.1")));
     }
     if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&file) {
         let _ = f.write_all(line.as_bytes());
     }
 }
 
-fn now_secs() -> u64 {
+pub fn now_secs() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 

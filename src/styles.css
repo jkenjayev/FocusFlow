@@ -347,9 +347,12 @@ code, .code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size:
 .island-fade { animation: fade-in .38s ease-out .12s both; transition: opacity .28s ease; }
 .island-fade[data-shown='false'] { opacity: 0; animation: none; }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
-.island[data-closing='true'] .panel { opacity: 0; transition: opacity .16s ease; }
 .island-body { background: transparent !important; overflow: hidden; user-select: none; }
-.island { --notch: 200px; height: 100vh; background: #000; color: #fff; font-family: var(--font); display: grid; align-content: start; overflow: hidden; transition: border-radius .25s ease; cursor: default; }
+.island { --notch: 200px; width: 340px; height: 38px; margin: 0 auto; background: #000; color: #fff; font-family: var(--font); display: grid; align-content: start; overflow: hidden; cursor: default;
+  /* the window never resizes: the shape grows and shrinks here, with a soft ease */
+  transition: width .34s cubic-bezier(.2,.8,.2,1), height .34s cubic-bezier(.2,.8,.2,1), border-radius .34s ease; }
+.island[data-expanded='true'] { width: 440px; height: 204px; }
+.island[data-expanded='true'][data-music='true'] { height: 296px; }
 .island[data-shape='notch'] { border-radius: 0 0 22px 22px; }
 .island[data-shape='notch'][data-expanded='true'] { border-radius: 0 0 30px 30px; }
 .island[data-shape='float'] { border-radius: 22px; box-shadow: 0 8px 30px rgba(0,0,0,.35); }
@@ -361,7 +364,8 @@ code, .code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size:
 .island .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
 .island[data-status='running'] .pulse { animation: pulse 1.6s ease-in-out infinite; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 5px transparent; opacity: .55; } 0%,100% { box-shadow: 0 0 0 0 var(--c); } }
-.island .panel { padding: 4px 20px 18px; display: grid; gap: 12px; animation: fade-in .25s ease both; }
+.island .panel { padding: 4px 20px 18px; display: grid; gap: 12px; opacity: 0; transition: opacity .16s ease; }
+.island .panel.open { opacity: 1; transition: opacity .22s ease .1s; }
 .island .panel .top { display: flex; align-items: baseline; justify-content: space-between; }
 .island .panel .time { font-size: 38px; font-weight: 700; letter-spacing: -1.5px; font-variant-numeric: tabular-nums; }
 .island .panel .label { color: var(--c); font-weight: 700; font-size: 13px; letter-spacing: .4px; text-transform: uppercase; }

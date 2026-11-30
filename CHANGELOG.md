@@ -2,6 +2,7 @@
 
 ## [0.1.0] - 2026-11-27
 ### Fixed
+- The notch opens and closes smoothly: it opens when the cursor rests on the camera and closes when the cursor leaves the open notch or clicks elsewhere; the shape morphs instead of the window snapping, and a closed notch no longer blocks clicks.
 - Background video no longer freezes after about two minutes or after a jump: YouTube now gets a normal Safari user agent (it limited streaming for a bare webview). It also recovers by itself: a real-size invisible player window, shows "Loading…" instead of a false "Now playing" when the time stops, retries a stuck jump, restarts at the same place when the page cannot recover, loops a single video, confirms "Continue watching?", and waits out a lost connection.
 - Background video keeps going through breaks: its window stays above the break screen (macOS used to suspend it as "hidden"), and a watchdog restarts it if its time stops moving.
 - Background video no longer stalls (animation playing, time frozen) after seeking, pausing or resuming: the hidden player window now stays on a display so macOS does not suspend it, and the un-mute loop on YouTube's helper element is gone.

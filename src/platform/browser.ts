@@ -70,7 +70,7 @@ export function createBrowserPlatform(): Platform {
     widgets: { available: false, pin: async () => false },
     calendar: { status: async () => 'unavailable', requestAccess: async () => false, calendars: async () => [], upcoming: async () => [], logSession: async () => '' },
     overlay: { show: noop, hide: noop },
-    tray: { setTitle: noop, setClickMode: noop, setLanguage: noop },
+    tray: { setTitle: noop, setClickMode: noop, setLanguage: noop, setHiddenWithNotch: noop },
     island: { configure: async () => 'browser', update: noop },
     vault: new MemoryVault(), // preview only: nothing is written to disk in a browser
     pickFolder: async () => '/Browser preview vault',

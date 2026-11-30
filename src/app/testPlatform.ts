@@ -29,6 +29,7 @@ export interface FakeEnv {
   tray: Array<string | null>;
   /** Every language the classic tray menu was told about. */
   trayLanguages: string[];
+  hiddenWithNotch: boolean[];
   trayHandlers: Array<(id: string) => void>;
   skipHandlers: Array<() => void>;
   playerHandlers: Array<(s: import('../platform/ports').PlayerStatus) => void>;
@@ -67,6 +68,7 @@ export function fakePlatform(features?: PlatformFeatures): FakeEnv {
   const islandStates: IslandState[] = [];
   const tray: Array<string | null> = [];
   const trayLanguages: string[] = [];
+  const hiddenWithNotch: boolean[] = [];
   const trayHandlers: Array<(id: string) => void> = [];
   const skipHandlers: Array<() => void> = [];
   const playerHandlers: Array<(s: import('../platform/ports').PlayerStatus) => void> = [];
@@ -182,7 +184,7 @@ export function fakePlatform(features?: PlatformFeatures): FakeEnv {
       },
       hide: async () => void calls.push('overlay:hide'),
     },
-    tray: { setTitle: async (t) => void tray.push(t), setClickMode: async (m) => void clickModes.push(m), setLanguage: async (l) => void trayLanguages.push(l) },
+    tray: { setTitle: async (t) => void tray.push(t), setClickMode: async (m) => void clickModes.push(m), setLanguage: async (l) => void trayLanguages.push(l), setHiddenWithNotch: async (h) => void hiddenWithNotch.push(h) },
     vault,
     pickFolder: async () => picked.path,
     app: { setDockVisible: async (v) => void dock.push(v) },
@@ -216,5 +218,5 @@ export function fakePlatform(features?: PlatformFeatures): FakeEnv {
     },
     openNotion: async (id) => void calls.push(`open:${id}`),
   };
-  return { platform, calls, kv, notion, secret, failing, chimes, notifications, scheduled, notices, cancels, overlays, clickModes, dock, vault, picked, islandModes, islandStates, tray, trayLanguages, trayHandlers, skipHandlers, playerHandlers, cal };
+  return { platform, calls, kv, notion, secret, failing, chimes, notifications, scheduled, notices, cancels, overlays, clickModes, dock, vault, picked, islandModes, islandStates, tray, trayLanguages, hiddenWithNotch, trayHandlers, skipHandlers, playerHandlers, cal };
 }

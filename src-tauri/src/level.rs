@@ -10,6 +10,9 @@ pub const MAIN_MENU: isize = 25;
 pub const OVERLAY: isize = 1000;
 /// One above the overlay, so the menu-bar popover stays reachable during a break.
 pub const POPOVER: isize = 1001;
+/// Above everything, the break overlay included: the 2 pt music window must never be covered, or
+/// macOS counts its page as hidden and suspends the video (it then refuses to resume).
+pub const PLAYER: isize = 1002;
 
 /// NSWindowAnimationBehaviorNone: the window appears and disappears without the system's zoom.
 pub const NO_ANIMATION: isize = 2;
@@ -147,6 +150,11 @@ mod tests {
         assert!(OVERLAY >= 1000, "NSScreenSaverWindowLevel covers the Dock too");
         assert!(MAIN_MENU > 3);
         assert!(POPOVER > OVERLAY);
+    }
+
+    #[test]
+    fn the_music_window_stays_above_the_break_overlay() {
+        assert!(PLAYER > OVERLAY && PLAYER > POPOVER);
     }
 
     #[test]

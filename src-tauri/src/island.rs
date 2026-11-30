@@ -5,7 +5,7 @@
 //! Modes: `off`; `notch` (only on a display that has a notch); `always` (also a floating pill
 //! under the menu bar on Macs without a notch).
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -22,6 +22,27 @@ const NOTCH_MENU_BAR_PT: f64 = 30.0;
 const MAX_STATE_BYTES: usize = 4000;
 /// The island fades out for this long before its window is removed (the page's fade is a little shorter).
 pub const HIDE_FADE_MS: u64 = 320;
+
+/// The menu-bar icon is hidden only when the user asked for it AND the notch island is really on screen:
+/// otherwise (island off, no notch display, floating pill) it stays, so the app is never left without a way in.
+pub fn tray_should_show(hide_when_notch: bool, shape: Option<Shape>) -> bool {
+    !(hide_when_notch && shape == Some(Shape::Notch))
+}
+
+fn apply_tray(app: &AppHandle, shape: Option<Shape>) {
+    let hide = app.state::<IslandState>().hide_tray.load(Ordering::SeqCst);
+    if let Some(tray) = app.tray_by_id("main") {
+        let _ = tray.set_visible(tray_should_show(hide, shape));
+    }
+}
+
+/// The setting changed: store it and apply it to the current island at once.
+pub fn set_hide_tray(app: &AppHandle, hide: bool) {
+    let state = app.state::<IslandState>();
+    state.hide_tray.store(hide, Ordering::SeqCst);
+    let shape = state.shape.lock().ok().and_then(|s| *s);
+    apply_tray(app, shape);
+}
 
 /// A delayed removal only goes ahead if nothing asked for the island again in the meantime.
 pub fn removal_still_wanted(scheduled_gen: u64, current_gen: u64) -> bool {
@@ -153,8 +174,9 @@ pub fn has_music(state_json: &str) -> bool {
 }
 
 /// Only these ids may be sent from the island to the timer.
+/// ("settings" also brings the main window to the front, see `action`.)
 pub fn valid_action(id: &str) -> bool {
-    matches!(id, "toggle" | "skip" | "music")
+    matches!(id, "toggle" | "skip" | "music" | "settings")
 }
 
 pub fn valid_state(json: &str) -> bool {
@@ -169,6 +191,8 @@ pub struct IslandState {
     pub last_state: Mutex<Option<String>>,
     /// Bumped whenever the island is wanted or removed; a pending fade-out removal checks it.
     pub gen: AtomicU64,
+    /// Setting: hide the menu-bar icon while the notch island is showing.
+    pub hide_tray: AtomicBool,
 }
 
 struct Target {
@@ -224,6 +248,7 @@ pub fn configure(app: &AppHandle, mode: Mode) -> Result<&'static str, String> {
 
     let Some(target) = target else {
         let scheduled = state.gen.fetch_add(1, Ordering::SeqCst) + 1;
+        apply_tray(app, None);
         if let Some(w) = existing {
             // Fade out first, then remove: a vanishing pill pops; a fading one does not.
             let _ = app.emit_to(LABEL, "island-fade", false);
@@ -290,6 +315,7 @@ pub fn configure(app: &AppHandle, mode: Mode) -> Result<&'static str, String> {
     // Fade back in if it was on its way out.
     let _ = app.emit_to(LABEL, "island-fade", true);
     *state.shape.lock().map_err(|e| e.to_string())? = Some(target.shape);
+    apply_tray(app, Some(target.shape));
 
     // Newly created pages ask for the current state themselves; this covers an existing page.
     if let Some(json) = state.last_state.lock().ok().and_then(|g| g.clone()) {
@@ -348,6 +374,10 @@ pub fn action(app: &AppHandle, id: &str) -> Result<(), String> {
     if !valid_action(id) {
         return Err("invalid island action".into());
     }
+    // The menu-bar icon may be hidden: this button is then the way to the app's settings.
+    if id == "settings" {
+        crate::desktop::show_main(app);
+    }
     app.emit_to("main", "tray-action", id.to_string()).map_err(|e| e.to_string())
 }
 
@@ -369,6 +399,20 @@ mod tests {
         assert!(!has_music(r#"{"status":"idle"}"#));
         assert!(!has_music("not json"));
         assert!(EXPANDED_MUSIC.1 > EXPANDED.1 && EXPANDED_MUSIC.0 == EXPANDED.0);
+    }
+
+    #[test]
+    fn the_menu_bar_icon_is_hidden_only_for_a_notch_island_the_user_asked_for() {
+        assert!(!tray_should_show(true, Some(Shape::Notch)));
+        assert!(tray_should_show(false, Some(Shape::Notch)), "setting off: icon stays");
+        assert!(tray_should_show(true, Some(Shape::Float)), "floating pill: icon stays");
+        assert!(tray_should_show(true, None), "no island on screen: never leave the app without an icon");
+    }
+
+    #[test]
+    fn settings_is_an_allowed_island_action() {
+        assert!(valid_action("settings"));
+        assert!(!valid_action("settings;x") && !valid_action("Settings"));
     }
 
     #[test]

@@ -300,10 +300,10 @@ pub fn start(app: &AppHandle, video: Option<String>, list: Option<String>, volum
         .build()
         .map_err(|e| e.to_string())?;
     // Kept on a display (so the page counts as visible and the video is never suspended), but a
-    // 2 pt dot that is almost transparent, above other windows, and ignores the mouse.
+    // 2 pt dot that is almost transparent, above every window (the break overlay too), and ignores the mouse.
     let _ = win.set_position(PhysicalPosition::new(cx, cy));
     let _ = win.set_ignore_cursor_events(true);
-    crate::level::set(&win, crate::level::MAIN_MENU);
+    crate::level::set(&win, crate::level::PLAYER);
     crate::level::set_behavior(&win, crate::level::OVERLAY_BEHAVIOR);
     crate::level::set_alpha(&win, 0.01);
     let _ = win.eval(&control_script(want.paused, want.volume));

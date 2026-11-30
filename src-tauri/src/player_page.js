@@ -11,6 +11,8 @@
   var ticks = 0, clicks = 0, mutedTicks = 0;
   // Set by the video's own events when something muted it between two ticks; the next tick counts it.
   var mutedSinceTick = false, fixing = false, watched = null;
+  // Stall watchdog: the position that was last seen, since when, and when the page was last reloaded.
+  var lastPos = -1, lastMove = Date.now(), lastReload = 0;
 
   function title() {
     var t = (document.title || '').replace(/^\(\d+\)\s*/, '').replace(/\s*-\s*YouTube\s*$/, '');
@@ -36,7 +38,22 @@
    *  YouTube's own "muted" flag can stay set because of hidden helper elements: it is cleared only now and
    *  then (re-clearing it every tick made YouTube re-mute them, in a loop), and the volume is only set
    *  when it differs, so the player's own volume curve is not fought tick after tick. */
-  var lastSoftUnmute = 0;
+  var lastSoftUnmute = 0, lastQuality = 0;
+  /** The video is never seen (the sound is what matters), so ask YouTube for its lowest picture
+   *  quality: far less data and CPU. Asked again every few seconds, because YouTube picks its own
+   *  quality again at each new video or after buffering. */
+  function keepLowQuality() {
+    var now = Date.now();
+    if (now - lastQuality < 3000) return;
+    lastQuality = now;
+    var player = document.getElementById('movie_player');
+    if (!player) return;
+    try {
+      if (typeof player.setPlaybackQualityRange === 'function') player.setPlaybackQualityRange('tiny', 'tiny');
+      if (typeof player.setPlaybackQuality === 'function') player.setPlaybackQuality('tiny');
+    } catch (e) {}
+  }
+
   function keepSoundOn(v) {
     var vol = Math.min(100, Math.max(0, window.__ff.volume));
     var want = vol / 100;
@@ -110,12 +127,40 @@
     });
   }
 
+  /** Playing (not paused, not seeking) but the position has not moved: first push playback again, and if
+   *  it stays frozen reload the page once a minute at most (the video resumes where it was). This is
+   *  the last resort for a video that macOS or YouTube suspended and will not restart by itself. */
+  function watchStall(v) {
+    var now = Date.now();
+    var pos = typeof v.currentTime === 'number' ? v.currentTime : 0;
+    if (pos !== lastPos || v.seeking || v.ended) { lastPos = pos; lastMove = now; return; }
+    var frozen = now - lastMove;
+    if (frozen > 8000 && frozen <= 25000) playIt(v);
+    if (frozen > 25000 && now - lastReload > 60000) {
+      lastReload = now;
+      try { sessionStorage.setItem('ffpos', String(Math.floor(pos))); } catch (e) {}
+      try { location.reload(); } catch (e) {}
+    }
+  }
+
+  /** After such a reload: go back to where the video was. */
+  function restorePosition(v) {
+    var saved = null;
+    try { saved = sessionStorage.getItem('ffpos'); } catch (e) {}
+    if (saved === null || !(v.readyState > 0)) return;
+    try { sessionStorage.removeItem('ffpos'); } catch (e) {}
+    var s = parseInt(saved, 10);
+    if (isFinite(s) && s > 0) window.__ff.seek(s);
+  }
+
   /** `counted` is true for the page's own timer only: the app's extra calls must not shorten the 30 s wait. */
   function tick(counted) {
     var v = document.querySelector('video');
     if (!v) { if (counted) ticks++; report(ticks > 30 ? 'error' : 'loading', null, false); return; }
     ticks = 0;
     watch(v);
+    restorePosition(v);
+    keepLowQuality();
     var wasMuted = keepSoundOn(v) || mutedSinceTick;
     mutedSinceTick = false;
     mutedTicks = wasMuted ? mutedTicks + 1 : 0;
@@ -123,6 +168,7 @@
     var silent = mutedTicks >= 2;
     if (window.__ff.paused) {
       if (!v.paused) pauseIt(v);
+      lastMove = Date.now();
       report('paused', v, false);
       return;
     }
@@ -136,6 +182,7 @@
       report('loading', v, false);
     } else {
       clicks = 0;
+      watchStall(v);
       report('playing', v, silent);
     }
   }
@@ -152,6 +199,13 @@
     } catch (e) {}
     tick(false);
   };
+  // Coming back from "hidden" (a covered window, a Space change) WebKit leaves the video paused:
+  // start it again at once instead of waiting for the next tick.
+  try {
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') { lastMove = Date.now(); tick(false); }
+    });
+  } catch (e) {}
   // The app also calls this once a second from outside (webview eval), which is not throttled.
   window.__ff.tick = function () { tick(false); };
   setInterval(function () { tick(true); }, 1000);

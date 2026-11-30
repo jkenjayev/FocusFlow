@@ -2,6 +2,7 @@
 
 ## [0.1.0] - 2026-11-27
 ### Fixed
+- Background video keeps going through breaks: its window stays above the break screen (macOS used to suspend it as "hidden"), and a watchdog restarts it if its time stops moving.
 - Background video no longer stalls (animation playing, time frozen) after seeking, pausing or resuming: the hidden player window now stays on a display so macOS does not suspend it, and the un-mute loop on YouTube's helper element is gone.
 - The notch island fades in and out smoothly, with a short delay, and its open panel fades before it shrinks.
 - The notch island now appears on notch MacBooks: the notch is detected through macOS (`safeAreaInsets`) instead of the display name and a menu-bar height guess.
@@ -18,6 +19,9 @@
 - The menu-bar popover resizes to its content, so the quote card and day summary are never cut off.
 
 ### Added
+- Background video plays at the lowest picture quality (it is never seen), saving data and CPU.
+- Setting "Hide the menu-bar icon with the notch" (off by default): hides the icon while the notch island is showing and brings it back when the island cannot show.
+- A Settings (gear) button in the opened notch island.
 - The video's progress bar (menu-bar popover and island) can be clicked or dragged to jump to any part of the video; arrow keys, Home and End work too.
 - A progress bar for the background video in the menu-bar popover and the island (elapsed / length; "Live" for streams).
 - Russian and Uzbek: the whole app and all quotes, with a Language setting (System, English, Русский, Oʻzbekcha) that is shared through Notion and Obsidian.

@@ -80,6 +80,7 @@ describe('break mode, signals, themes and island settings', () => {
     expect(d.focusEndSound).not.toBe(d.breakEndSound);
     expect(d.signalVolume).toBe(70);
     expect(d.islandMode).toBe('notch');
+    expect(d.hideMenuBarIconWithNotch).toBe(false);
     expect(d.theme).toBe('aurora');
     expect(d.appearance).toBe('system');
   });
@@ -226,5 +227,14 @@ describe('language setting', () => {
   it('is a shared setting: it leaves the device (Notion) and old data without it still loads', () => {
     expect(extractShared({ ...DEFAULT_SETTINGS, language: 'uz' })).toMatchObject({ language: 'uz' });
     expect(sanitizeShared({ focusMinutes: 30 }).language).toBe('system');
+  });
+});
+
+describe('hideMenuBarIconWithNotch', () => {
+  it('keeps a real boolean and falls back to off for anything else', () => {
+    expect(sanitizeDevice({ hideMenuBarIconWithNotch: true }).hideMenuBarIconWithNotch).toBe(true);
+    for (const bad of ['yes', 1, null, undefined]) {
+      expect(sanitizeDevice({ hideMenuBarIconWithNotch: bad as never }).hideMenuBarIconWithNotch).toBe(false);
+    }
   });
 });

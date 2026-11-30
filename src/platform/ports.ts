@@ -84,6 +84,8 @@ export interface TrayPort {
   setClickMode(mode: import('../core/types').MenuBarClick): Promise<void>;
   /** The language of the classic right-click menu (the popover and island follow the summary they are sent). */
   setLanguage(lang: import('../i18n').Lang): Promise<void>;
+  /** Hide the menu-bar icon while the notch island is showing (the app keeps it when the island cannot show). */
+  setHiddenWithNotch(hide: boolean): Promise<void>;
 }
 
 /** What happened when the island was configured. */

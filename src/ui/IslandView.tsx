@@ -3,7 +3,7 @@ import type { IslandState } from '../core/island';
 import { isLang, translate, type Lang } from '../i18n';
 import { Equalizer, musicLabel, soundIsPlaying } from './Equalizer';
 import { MusicProgress } from './MusicProgress';
-import { IconPause, IconPlay } from './Icons';
+import { IconPause, IconPlay, IconGear } from './Icons';
 
 export interface IslandViewProps {
   state: IslandState;
@@ -12,7 +12,7 @@ export interface IslandViewProps {
   expanded: boolean;
   /** The open panel is fading away just before the island shrinks. */
   closing?: boolean;
-  onAction: (id: 'toggle' | 'skip' | 'music') => void;
+  onAction: (id: 'toggle' | 'skip' | 'music' | 'settings') => void;
   /** Jump to this many seconds in the background video (the progress bar is then clickable). */
   onSeek?: (seconds: number) => void;
 }
@@ -69,6 +69,7 @@ export function IslandView({ state, now, shape, expanded, closing, onAction, onS
               <>
                 <button className="main" onClick={() => onAction('toggle')}>{tr(running ? 'common.pause' : state.status === 'paused' ? 'common.resume' : 'common.start')}</button>
                 <button onClick={() => onAction('skip')}>{tr(state.kind === 'focus' ? 'windows.island.abandon' : 'windows.skipBreak')}</button>
+                <button className="gear" aria-label={tr('windows.pop.settings')} title={tr('windows.pop.settings')} onClick={() => onAction('settings')}><IconGear width={16} height={16} /></button>
               </>
             )}
             <div className="facts">

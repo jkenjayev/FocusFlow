@@ -94,6 +94,7 @@ export function createTauriPlatform(): Platform {
     tray: {
       setTitle: (title) => invoke('tray_set_title', { title }),
       setClickMode: (mode) => invoke('tray_set_click_mode', { mode }),
+      setHiddenWithNotch: (hide) => invoke('tray_set_hide_when_notch', { hide }),
       setLanguage: (lang) => invoke('tray_set_language', { lang }),
     },
     island: {

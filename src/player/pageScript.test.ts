@@ -4,7 +4,7 @@ import script from '../../src-tauri/src/player_page.js?raw';
 /** A stand-in for the hidden YouTube page: a video element, YouTube's own player object, the URL. */
 function page(over: { duration?: number; withPlayer?: boolean; top?: boolean; title?: string } = {}) {
   const video: Record<string, any> = {
-    muted: false, volume: 0.4, paused: false, currentTime: 12.7, duration: over.duration ?? 300,
+    muted: false, volume: 0.4, paused: false, readyState: 4, seeking: false, ended: false, currentTime: 12.7, duration: over.duration ?? 300,
     pause: vi.fn(() => { video.paused = true; }),
     play: vi.fn(() => { video.paused = false; return Promise.resolve(); }),
     listeners: {} as Record<string, Array<() => void>>,
@@ -18,6 +18,8 @@ function page(over: { duration?: number; withPlayer?: boolean; top?: boolean; ti
     mute: vi.fn(() => { player.muted = true; }),
     setVolume: vi.fn(),
     seekTo: vi.fn(),
+    setPlaybackQualityRange: vi.fn(),
+    setPlaybackQuality: vi.fn(),
     getVolume: undefined as undefined | (() => number),
     pauseVideo: vi.fn(() => { video.paused = true; }),
     playVideo: vi.fn(() => { video.paused = false; }),
@@ -25,10 +27,13 @@ function page(over: { duration?: number; withPlayer?: boolean; top?: boolean; ti
   const doc = {
     title: over.title ?? 'Lofi Radio - YouTube',
     hasVideo: true,
+    visibilityState: 'visible',
+    docListeners: {} as Record<string, Array<() => void>>,
+    addEventListener: (ev: string, fn: () => void) => { (doc.docListeners[ev] ??= []).push(fn); },
     querySelector: (sel: string) => (sel === 'video' ? (doc.hasVideo ? video : null) : null),
     getElementById: (id: string) => (id === 'movie_player' && over.withPlayer !== false ? player : null),
   };
-  const loc = { hash: '', pathname: '/watch', search: '?v=abc' };
+  const loc = { hash: '', pathname: '/watch', search: '?v=abc', reload: vi.fn() };
   const hist = { state: null, replaceState: (_s: unknown, _t: unknown, url: string) => { loc.hash = url.slice(url.indexOf('#')); } };
   const win: Record<string, any> = {};
   win.top = over.top === false ? {} : win;
@@ -291,6 +296,88 @@ describe('the YouTube page script', () => {
     expect(p.player.unMute).toHaveBeenCalledTimes(2);
     expect(p.loc.hash).not.toContain('&m=1'); // the video itself was never muted
     vi.useRealTimers();
+  });
+
+  describe('a video that stops moving', () => {
+    const frozen = () => {
+      vi.useFakeTimers();
+      const p = page();
+      p.tick(); // first look: remembers the position
+      return p;
+    };
+
+    it('is pushed to play again after eight seconds without moving, and not before', () => {
+      const p = frozen();
+      vi.advanceTimersByTime(5000); p.tick();
+      expect(p.player.playVideo).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(4000); p.tick();
+      expect(p.player.playVideo).toHaveBeenCalled();
+      vi.useRealTimers();
+    });
+
+    it('reloads the page after twenty-five seconds, remembers the place, and not again within a minute', () => {
+      const p = frozen();
+      vi.advanceTimersByTime(26000); p.tick();
+      expect(p.loc.reload).toHaveBeenCalledTimes(1);
+      expect(sessionStorage.getItem('ffpos')).toBe('12');
+      vi.advanceTimersByTime(30000); p.tick();
+      expect(p.loc.reload).toHaveBeenCalledTimes(1);
+      sessionStorage.removeItem('ffpos');
+      vi.useRealTimers();
+    });
+
+    it('is left alone while the position keeps moving, while seeking, and while paused', () => {
+      const p = frozen();
+      vi.advanceTimersByTime(20000); p.video.currentTime = 40; p.tick();
+      vi.advanceTimersByTime(20000); p.video.currentTime = 60; p.tick();
+      expect(p.loc.reload).not.toHaveBeenCalled();
+      p.video.seeking = true;
+      vi.advanceTimersByTime(40000); p.tick();
+      expect(p.loc.reload).not.toHaveBeenCalled();
+      p.video.seeking = false; p.win.__ff.paused = true;
+      vi.advanceTimersByTime(60000); p.tick();
+      expect(p.loc.reload).not.toHaveBeenCalled();
+      vi.useRealTimers();
+    });
+  });
+
+  it('goes back to the remembered place after a reload', () => {
+    sessionStorage.setItem('ffpos', '120');
+    const p = page();
+    p.tick();
+    expect(p.player.seekTo).toHaveBeenCalledWith(120, true);
+    expect(sessionStorage.getItem('ffpos')).toBeNull();
+  });
+
+  it('starts the video again at once when the page becomes visible after being hidden', () => {
+    const p = page();
+    p.tick();
+    p.video.paused = true; // WebKit left it paused when the page was hidden
+    (p.doc.docListeners['visibilitychange'] ?? []).forEach((fn) => fn());
+    expect(p.player.playVideo).toHaveBeenCalled();
+    expect(p.video.paused).toBe(false);
+  });
+
+  it('asks YouTube for its lowest picture quality, since the video is never seen', () => {
+    const p = page();
+    p.tick();
+    expect(p.player.setPlaybackQualityRange).toHaveBeenCalledWith('tiny', 'tiny');
+    expect(p.player.setPlaybackQuality).toHaveBeenCalledWith('tiny');
+  });
+
+  it('asks again every few seconds (YouTube picks its own quality at each new video), not every tick', () => {
+    vi.useFakeTimers();
+    const p = page();
+    p.tick(); p.tick(); p.tick();
+    expect(p.player.setPlaybackQualityRange).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(3500); p.tick();
+    expect(p.player.setPlaybackQualityRange).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+
+  it('works without YouTube\'s player object (no quality call to make)', () => {
+    const p = page({ withPlayer: false });
+    expect(() => p.tick()).not.toThrow();
   });
 
   it('does nothing inside an embedded frame, and only starts once per page', () => {

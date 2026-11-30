@@ -61,6 +61,12 @@ pub async fn player_seek(app: AppHandle, seconds: i64) -> Result<(), String> {
 }
 
 #[tauri::command]
+pub async fn tray_set_hide_when_notch(app: AppHandle, hide: bool) -> Result<(), String> {
+    island::set_hide_tray(&app, hide);
+    Ok(())
+}
+
+#[tauri::command]
 pub async fn player_stop(app: AppHandle) -> Result<(), String> {
     player::stop(&app);
     Ok(())

@@ -82,7 +82,7 @@ export function createAndroidPlatform(): Platform {
     player: { start: noop, pause: noop, setVolume: noop, stop: noop },
     calendar: { status: async () => 'unavailable', requestAccess: async () => false, calendars: async () => [], upcoming: async () => [], logSession: async () => '' },
     overlay: { show: noop, hide: noop },
-    tray: { setTitle: noop, setClickMode: noop, setLanguage: noop },
+    tray: { setTitle: noop, setClickMode: noop, setLanguage: noop, setHiddenWithNotch: noop },
     // No island on a phone: its summary feeds the home-screen widgets instead.
     island: {
       configure: async () => 'unavailable',

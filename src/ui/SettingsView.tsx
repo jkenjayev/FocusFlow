@@ -85,6 +85,7 @@ export function SettingsView() {
                 <button aria-pressed={s.islandMode === 'always'} onClick={() => set({ islandMode: 'always' })}>{t('settings.island.always')}</button>
               </div>
             </SettingRow>
+            <SettingRow name={t('settings.island.hideIcon.name')} desc={t('settings.island.hideIcon.desc')}><Toggle label={t('settings.island.hideIcon.name')} checked={s.hideMenuBarIconWithNotch} onChange={(v) => set({ hideMenuBarIconWithNotch: v })} /></SettingRow>
           </>
         )}
       </section>

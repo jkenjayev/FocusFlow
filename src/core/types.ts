@@ -108,6 +108,8 @@ export interface DeviceSettings {
   calendarWarnMinutes: number;
   /** false (default): runs in the menu bar only, no Dock icon. */
   showInDock: boolean;
+  /** Hide the menu-bar icon while the notch island is showing (the island has a Settings button). */
+  hideMenuBarIconWithNotch: boolean;
   obsidianEnabled: boolean;
   obsidianVaultPath: string;
   /** Folder inside the vault that FocusFlow owns. */

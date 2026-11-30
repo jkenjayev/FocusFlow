@@ -201,4 +201,19 @@ describe('IslandView music progress and muted state', () => {
     rerender(<IslandView state={base} now={NOW} shape="notch" expanded closing onAction={vi.fn()} />);
     expect(container.querySelector('.island')?.getAttribute('data-closing')).toBe('true');
   });
+
+  it('the opened island has a Settings button, but not during a firm break (it could undo the lock)', () => {
+    const onAction = vi.fn();
+    const { unmount } = render(<IslandView state={base} now={NOW} shape="notch" expanded onAction={onAction} />);
+    fireEvent.click(screen.getByLabelText('Settings'));
+    expect(onAction).toHaveBeenCalledWith('settings');
+    unmount();
+    render(<IslandView state={{ ...base, locked: true }} now={NOW} shape="notch" expanded onAction={vi.fn()} />);
+    expect(screen.queryByLabelText('Settings')).toBeNull();
+  });
+
+  it('the collapsed island has no buttons', () => {
+    render(<IslandView state={base} now={NOW} shape="notch" expanded={false} onAction={vi.fn()} />);
+    expect(screen.queryByLabelText('Settings')).toBeNull();
+  });
 });

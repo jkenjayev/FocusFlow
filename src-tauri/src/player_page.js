@@ -20,6 +20,19 @@
   }
   function whole(x) { return typeof x === 'number' && isFinite(x) && x >= 0 ? Math.floor(x) : null; }
 
+  /** Buffer ahead of the playhead (whole seconds), ready state, network state, page visibility: for the player log. */
+  function diag(v) {
+    var ahead = -1;
+    try {
+      var b = v.buffered, t = v.currentTime;
+      for (var i = 0; i < b.length; i++) {
+        if (t >= b.start(i) - 0.1 && t <= b.end(i) + 0.1) { ahead = Math.max(0, Math.floor(b.end(i) - t)); break; }
+      }
+      if (ahead < 0 && b.length === 0) ahead = 0;
+    } catch (e) {}
+    return ahead + '.' + (v.readyState | 0) + '.' + (v.networkState | 0) + '.' + (document.visibilityState === 'visible' ? 'v' : 'h');
+  }
+
   function report(state, v, silent) {
     var want = '#ff-' + state + '&t=' + encodeURIComponent(title());
     if (v) {
@@ -29,6 +42,7 @@
       if (len !== null && len > 0 && len < 172800) want += '&d=' + len;
     }
     if (silent) want += '&m=1';
+    if (v) want += '&dg=' + diag(v);
     if (location.hash !== want) {
       try { history.replaceState(history.state, '', location.pathname + location.search + want); } catch (e) {}
     }
@@ -72,15 +86,17 @@
           }
           var cur = typeof player.getVolume === 'function' ? player.getVolume() : null;
           if (typeof player.setVolume === 'function' && cur !== vol) player.setVolume(vol);
-          v.muted = false;
-          if (cur === null || v.volume === 0) v.volume = want;
+          // Only touch what is wrong: every assignment, even to the same value, makes WebKit
+          // re-evaluate the audio session (thousands of times an hour in the log).
+          if (v.muted) v.muted = false;
+          if (v.volume === 0 || (cur === null && Math.abs(v.volume - want) > 0.001)) v.volume = want;
         } else {
-          v.muted = false;
-          v.volume = want;
+          if (v.muted) v.muted = false;
+          if (Math.abs(v.volume - want) > 0.001) v.volume = want;
         }
       } else {
-        if (player && typeof player.mute === 'function') player.mute();
-        v.volume = want;
+        if (player && typeof player.mute === 'function' && !(typeof player.isMuted === 'function' && player.isMuted())) player.mute();
+        if (Math.abs(v.volume - want) > 0.001) v.volume = want;
       }
     } catch (e) {}
     return wasMuted;

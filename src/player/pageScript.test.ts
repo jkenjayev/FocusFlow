@@ -2,6 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import script from '../../src-tauri/src/player_page.js?raw';
 
 /** A stand-in for the hidden YouTube page: a video element, YouTube's own player object, the URL. */
+/** The report without its diagnostics suffix (&dg=...), which is only for the player log. */
+export const core = (hash: string) => hash.replace(/&dg=.*$/, '');
+
 function page(over: { duration?: number; withPlayer?: boolean; top?: boolean; title?: string } = {}) {
   const video: Record<string, any> = {
     muted: false, volume: 0.4, paused: false, readyState: 4, seeking: false, ended: false, currentTime: 12.7, duration: over.duration ?? 300,
@@ -49,7 +52,7 @@ describe('the YouTube page script', () => {
   it('reports what is playing: title, whole seconds played, length', () => {
     const p = page();
     p.tick();
-    expect(p.loc.hash).toBe('#ff-playing&t=Lofi%20Radio&p=12&d=300');
+    expect(core(p.loc.hash)).toBe('#ff-playing&t=Lofi%20Radio&p=12&d=300');
   });
 
   it('strips the notification count and the site name from the title', () => {
@@ -123,7 +126,7 @@ describe('the YouTube page script', () => {
   it('a live stream has no length, so the app can show "Live" instead of a bar', () => {
     const p = page({ duration: Infinity });
     p.tick();
-    expect(p.loc.hash).toBe('#ff-playing&t=Lofi%20Radio&p=12');
+    expect(core(p.loc.hash)).toBe('#ff-playing&t=Lofi%20Radio&p=12');
   });
 
   it('paused means paused, with the position kept and never "silent"', () => {
@@ -132,7 +135,7 @@ describe('the YouTube page script', () => {
     p.video.muted = true; p.tick();
     p.video.muted = true; p.tick();
     expect(p.video.paused).toBe(true);
-    expect(p.loc.hash).toBe('#ff-paused&t=Lofi%20Radio&p=12&d=300');
+    expect(core(p.loc.hash)).toBe('#ff-paused&t=Lofi%20Radio&p=12&d=300');
   });
 
   it('starts a video that is not playing and reports it as loading', () => {
@@ -378,6 +381,25 @@ describe('the YouTube page script', () => {
   it('works without YouTube\'s player object (no quality call to make)', () => {
     const p = page({ withPlayer: false });
     expect(() => p.tick()).not.toThrow();
+  });
+
+  it('does not re-assign muted or volume when they are already right (it makes WebKit redo the audio session)', () => {
+    const p = page();
+    const sets: string[] = [];
+    let muted = false, volume = 0.4;
+    Object.defineProperty(p.video, 'muted', { get: () => muted, set: (x) => { sets.push('muted'); muted = x; } });
+    Object.defineProperty(p.video, 'volume', { get: () => volume, set: (x) => { sets.push('volume'); volume = x; } });
+    p.player.getVolume = () => 40;
+    p.tick(); p.tick(); p.tick();
+    expect(sets).toEqual([]);
+  });
+
+  it('puts buffer, ready state, network state and visibility in the report for the player log', () => {
+    const p = page();
+    p.video.buffered = { length: 1, start: () => 0, end: () => 30 };
+    p.video.networkState = 2;
+    p.tick();
+    expect(p.loc.hash).toMatch(/&dg=17\.4\.2\.v$/); // 30 s buffered, playhead at 12.7
   });
 
   it('does nothing inside an embedded frame, and only starts once per page', () => {

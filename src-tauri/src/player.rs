@@ -313,8 +313,49 @@ pub fn start(app: &AppHandle, video: Option<String>, list: Option<String>, volum
     Ok(())
 }
 
+/// Player diagnostics: `~/Library/Logs/FocusFlow/player.log` (started afresh above this size, the old one kept as `.1`).
+pub const LOG_MAX_BYTES: u64 = 200_000;
+/// How often (in seconds) the monitor writes a log line when nothing changed.
+pub const LOG_EVERY_SECS: u64 = 5;
+
+/// The page's report without the video title (nothing personal goes in the log): `ff-playing&p=12&d=300&dg=17.4.2.v`.
+pub fn log_fragment(fragment: &str) -> String {
+    fragment.split('&').filter(|p| !p.starts_with("t=")).collect::<Vec<_>>().join("&")
+}
+
+pub fn log_line(epoch_secs: u64, want: Desired, fragment: &str) -> String {
+    format!(
+        "{epoch_secs} want={} vol={} | {}\n",
+        if want.paused { "paused" } else { "play" },
+        want.volume,
+        log_fragment(fragment)
+    )
+}
+
+fn append_log(line: &str) {
+    use std::io::Write;
+    let Some(home) = std::env::var_os("HOME") else { return };
+    let dir = std::path::Path::new(&home).join("Library/Logs/FocusFlow");
+    if std::fs::create_dir_all(&dir).is_err() {
+        return;
+    }
+    let file = dir.join("player.log");
+    if std::fs::metadata(&file).map(|m| m.len() > LOG_MAX_BYTES).unwrap_or(false) {
+        let _ = std::fs::rename(&file, dir.join("player.log.1"));
+    }
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&file) {
+        let _ = f.write_all(line.as_bytes());
+    }
+}
+
+fn now_secs() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
 fn monitor(app: AppHandle, gen: u64) {
     let mut last: Option<Status> = None;
+    let mut ticks: u64 = 0;
+    append_log(&format!("{} --- player window started\n", now_secs()));
     loop {
         std::thread::sleep(Duration::from_millis(1000));
         let current = app.state::<PlayerState>().generation.load(Ordering::SeqCst);
@@ -326,7 +367,12 @@ fn monitor(app: AppHandle, gen: u64) {
         let _ = win.eval(&control_script(want.paused, want.volume));
         let Ok(url) = win.url() else { continue };
         let status = status_from_url(&url);
-        if last.as_ref() != Some(&status) {
+        ticks += 1;
+        let changed = last.as_ref() != Some(&status);
+        if changed || ticks % LOG_EVERY_SECS == 0 {
+            append_log(&log_line(now_secs(), want, url.fragment().unwrap_or("(no report yet)")));
+        }
+        if changed {
             emit(&app, &status);
             last = Some(status);
         }
@@ -525,6 +571,16 @@ mod tests {
         assert_eq!(corner_position(-1920, -200, 1080, 1.0), (-1920, -200 + 1080 - 2));
         let (x, y) = corner_position(0, 0, 982, 1.0);
         assert!(x >= 0 && y >= 0, "never a large negative position like the old (-20000, -20000)");
+    }
+
+    #[test]
+    fn the_player_log_has_no_title_and_is_one_line() {
+        let l = log_line(1796023000, Desired { paused: false, volume: 25 }, "ff-playing&t=My%20Private%20Mix&p=122&d=3638&dg=14.4.1.v");
+        assert_eq!(l, "1796023000 want=play vol=25 | ff-playing&p=122&d=3638&dg=14.4.1.v\n");
+        assert!(!l.contains("Private"));
+        assert_eq!(l.matches('\n').count(), 1);
+        assert_eq!(log_fragment("ff-paused"), "ff-paused");
+        assert!(log_line(1, Desired { paused: true, volume: 0 }, "x").contains("want=paused"));
     }
 
     #[test]

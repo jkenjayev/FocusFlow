@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { formatClock } from '../core/format';
 import type { IslandState } from '../core/island';
 import { isLang, translate, type Lang } from '../i18n';
@@ -10,12 +11,13 @@ export interface IslandViewProps {
   now: number;
   shape: 'notch' | 'float';
   expanded: boolean;
-  /** The open panel is fading away just before the island shrinks. */
-  closing?: boolean;
   onAction: (id: 'toggle' | 'skip' | 'music' | 'settings') => void;
   /** Jump to this many seconds in the background video (the progress bar is then clickable). */
   onSeek?: (seconds: number) => void;
 }
+
+/** How long the panel stays mounted after closing (its fade-out plus a little), in ms. */
+export const PANEL_LEAVE_MS = 320;
 
 const COLOR = { focus: 'var(--focus)', shortBreak: 'var(--short)', longBreak: 'var(--long)' } as const;
 
@@ -24,7 +26,7 @@ export function islandSeconds(s: IslandState, now: number): number {
 }
 
 /** The pill around the notch: phase on the left wing, countdown on the right, controls on hover. */
-export function IslandView({ state, now, shape, expanded, closing, onAction, onSeek }: IslandViewProps) {
+export function IslandView({ state, now, shape, expanded, onAction, onSeek }: IslandViewProps) {
   const seconds = islandSeconds(state, now);
   const progress = state.plannedSeconds > 0 ? 1 - seconds / state.plannedSeconds : 0;
   const running = state.status === 'running';
@@ -33,16 +35,30 @@ export function IslandView({ state, now, shape, expanded, closing, onAction, onS
   const label = tr(`phase.${state.kind}`);
   const music = state.music;
   const playing = music ? soundIsPlaying(music) : false;
+  // The panel fades in a moment after the shape starts growing and stays mounted until it has faded out
+  // after the shape shrinks, so opening and closing are one smooth movement, not a cut.
+  const [mounted, setMounted] = useState(expanded);
+  const [open, setOpen] = useState(expanded);
+  useEffect(() => {
+    if (expanded) {
+      setMounted(true);
+      const f = requestAnimationFrame(() => setOpen(true));
+      return () => cancelAnimationFrame(f);
+    }
+    setOpen(false);
+    const t = setTimeout(() => setMounted(false), PANEL_LEAVE_MS);
+    return () => clearTimeout(t);
+  }, [expanded]);
 
   return (
-    <div className="island" data-shape={shape} data-expanded={expanded} data-closing={closing ? "true" : undefined} data-status={state.status} style={{ ['--c' as string]: COLOR[state.kind] }}>
+    <div className="island" data-shape={shape} data-expanded={expanded} data-music={state.music ? "true" : undefined} data-status={state.status} style={{ ['--c' as string]: COLOR[state.kind] }}>
       <div className="bar">
         <div className="left">{playing ? <Equalizer active bars={3} /> : <span className="pulse" />} {label}</div>
         <div aria-hidden="true" />
         <div className="right" aria-label={tr('windows.timeLeft', { phase: label })}>{formatClock(seconds)}{state.status === 'paused' ? ' ⏸' : ''}</div>
       </div>
-      {expanded && (
-        <div className="panel">
+      {mounted && (
+        <div className={`panel${open ? ' open' : ''}`} aria-hidden={open ? undefined : true}>
           <div className="top">
             <span className="label">{label}{state.kind === 'focus' ? ` · ${Math.min(state.cycleDone + 1, state.cycleLength)}/${state.cycleLength}` : ''}</span>
             <span className="time">{formatClock(seconds)}</span>

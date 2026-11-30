@@ -30,12 +30,18 @@ describe('the notch island appears and disappears softly', () => {
     expect(css).toMatch(/\.island-fade \{ animation: fade-in [\d.]+s ease-out [\d.]+s both;/);
     expect(css).toContain(".island-fade[data-shown='false'] { opacity: 0;");
   });
-  it('its panels fade in instead of sliding', () => {
-    expect(rule('.island .panel')).toContain('fade-in');
+  it('its panels fade instead of sliding', () => {
+    expect(rule('.island .panel')).toContain('opacity');
     expect(rule('.island .panel')).not.toContain('rise');
     expect(rule('.island .music-row')).not.toContain('rise');
   });
-  it('the open panel fades before the island shrinks', () => {
-    expect(css).toContain(".island[data-closing='true'] .panel { opacity: 0;");
+  it('the shape grows and shrinks with a transition (the native window never resizes)', () => {
+    expect(rule('.island')).toMatch(/transition: width [\d.]+s .*height [\d.]+s/);
+    expect(css).toContain(".island[data-expanded='true'] { width: 440px; height: 204px; }");
+    expect(css).toContain(".island[data-expanded='true'][data-music='true'] { height: 296px; }");
+  });
+  it('the panel fades in a moment after the shape starts and fades out quickly', () => {
+    expect(rule('.island .panel')).toContain('opacity: 0');
+    expect(css).toMatch(/\.island \.panel\.open \{ opacity: 1; transition: opacity [\d.]+s ease [\d.]+s; \}/);
   });
 });

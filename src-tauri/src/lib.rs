@@ -120,7 +120,7 @@ pub fn run() {
         desktop::app_set_dock_visible,
         desktop::island_configure,
         desktop::island_update,
-        desktop::island_set_expanded,
+        desktop::island_get_expanded,
         desktop::island_action,
         desktop::island_last_state,
         desktop::popover_action,

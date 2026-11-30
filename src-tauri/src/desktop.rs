@@ -193,8 +193,8 @@ pub fn island_update(app: AppHandle, state: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn island_set_expanded(app: AppHandle, expanded: bool) {
-    island::set_expanded(&app, expanded);
+pub fn island_get_expanded(app: AppHandle) -> bool {
+    island::is_expanded(&app)
 }
 
 #[tauri::command]

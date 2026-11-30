@@ -24,3 +24,18 @@ describe('the break overlay opens smoothly', () => {
     expect(rule('.overlay-body')).toContain('#0b0b14');
   });
 });
+
+describe('the notch island appears and disappears softly', () => {
+  it('fades in with a short delay and fades out when told to hide', () => {
+    expect(css).toMatch(/\.island-fade \{ animation: fade-in [\d.]+s ease-out [\d.]+s both;/);
+    expect(css).toContain(".island-fade[data-shown='false'] { opacity: 0;");
+  });
+  it('its panels fade in instead of sliding', () => {
+    expect(rule('.island .panel')).toContain('fade-in');
+    expect(rule('.island .panel')).not.toContain('rise');
+    expect(rule('.island .music-row')).not.toContain('rise');
+  });
+  it('the open panel fades before the island shrinks', () => {
+    expect(css).toContain(".island[data-closing='true'] .panel { opacity: 0;");
+  });
+});

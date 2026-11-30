@@ -18,6 +18,7 @@ function page(over: { duration?: number; withPlayer?: boolean; top?: boolean; ti
     mute: vi.fn(() => { player.muted = true; }),
     setVolume: vi.fn(),
     seekTo: vi.fn(),
+    getVolume: undefined as undefined | (() => number),
     pauseVideo: vi.fn(() => { video.paused = true; }),
     playVideo: vi.fn(() => { video.paused = false; }),
   };
@@ -257,6 +258,39 @@ describe('the YouTube page script', () => {
     expect(p.video.muted).toBe(false);
     expect(p.player.unMute).toHaveBeenCalled();
     expect(p.player.setVolume).toHaveBeenLastCalledWith(40);
+  });
+
+  it('does not re-set a volume YouTube already has, and does not touch the video volume then', () => {
+    const p = page();
+    p.player.getVolume = () => 40;
+    p.video.volume = 0.2336; // YouTube's own curve for 40: it must be left alone
+    p.tick(); p.tick(); p.tick();
+    expect(p.player.setVolume).not.toHaveBeenCalled();
+    expect(p.video.volume).toBeCloseTo(0.2336);
+  });
+
+  it('sets the volume when YouTube has a different one, and repairs a zeroed video volume', () => {
+    const p = page();
+    p.player.getVolume = () => 10;
+    p.tick();
+    expect(p.player.setVolume).toHaveBeenCalledWith(40);
+    p.video.volume = 0;
+    p.tick();
+    expect(p.video.volume).toBeCloseTo(0.4);
+  });
+
+  it('a mute flag that stays set on YouTube\'s side is cleared now and then, not every tick', () => {
+    vi.useFakeTimers();
+    const p = page();
+    p.player.unMute.mockImplementation(() => {}); // the flag does not clear
+    p.player.muted = true;
+    p.tick(); p.tick(); p.tick();
+    expect(p.player.unMute).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(6000);
+    p.tick();
+    expect(p.player.unMute).toHaveBeenCalledTimes(2);
+    expect(p.loc.hash).not.toContain('&m=1'); // the video itself was never muted
+    vi.useRealTimers();
   });
 
   it('does nothing inside an embedded frame, and only starts once per page', () => {

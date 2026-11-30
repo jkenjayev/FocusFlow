@@ -2,6 +2,8 @@
 
 ## [0.1.0] - 2026-11-27
 ### Fixed
+- Background video no longer stalls (animation playing, time frozen) after seeking, pausing or resuming: the hidden player window now stays on a display so macOS does not suspend it, and the un-mute loop on YouTube's helper element is gone.
+- The notch island fades in and out smoothly, with a short delay, and its open panel fades before it shrinks.
 - The notch island now appears on notch MacBooks: the notch is detected through macOS (`safeAreaInsets`) instead of the display name and a menu-bar height guess.
 - Background YouTube music is un-muted immediately when YouTube mutes it (video events plus the app's own once-a-second check), not only from a timer that WebKit throttles in the hidden window.
 - Background YouTube music no longer goes silent while the app still says it is playing: the sound is kept on through ads and playlist changes, and the popover and island say "Sound is off" if YouTube keeps muting it.

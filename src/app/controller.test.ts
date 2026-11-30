@@ -723,6 +723,26 @@ describe('live countdown notice (phones)', () => {
   });
 });
 
+describe('hiding the menu-bar icon with the notch island', () => {
+  beforeEach(async () => {
+    await c.createProfile('Me');
+  });
+
+  it('is off by default and the native layer is told at start', () => {
+    expect(env.hiddenWithNotch[0]).toBe(false);
+  });
+
+  it('tells the native layer when the setting changes, and only then', async () => {
+    await c.updateSettings({ hideMenuBarIconWithNotch: true });
+    expect(env.hiddenWithNotch.at(-1)).toBe(true);
+    const n = env.hiddenWithNotch.length;
+    await c.updateSettings({ focusEndSound: 'Glass' });
+    expect(env.hiddenWithNotch.length).toBe(n);
+    await c.updateSettings({ hideMenuBarIconWithNotch: false });
+    expect(env.hiddenWithNotch.at(-1)).toBe(false);
+  });
+});
+
 describe('menu-bar click mode', () => {
   beforeEach(async () => {
     await c.createProfile('Me');

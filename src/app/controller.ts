@@ -183,6 +183,8 @@ export class AppController {
     void this.calendar.refresh();
     await this.platform.app.setDockVisible(this.device.settings.showInDock).catch(() => undefined);
     await this.platform.tray.setClickMode(this.device.settings.menuBarClick).catch(() => undefined);
+    // Before the island is configured, so the icon is hidden the moment the notch island shows.
+    await this.platform.tray.setHiddenWithNotch(this.device.settings.hideMenuBarIconWithNotch).catch(() => undefined);
     // The tray exists now: say which language its menu uses.
     this.trayLanguage = '';
     this.applyLanguage();
@@ -378,6 +380,9 @@ export class AppController {
     }
     this.store.setState({ settings: this.mergedSettings(), snapshot: this.engine.getSnapshot() });
     this.applyLanguage();
+    if (nextDevice.hideMenuBarIconWithNotch !== current.hideMenuBarIconWithNotch) {
+      await this.platform.tray.setHiddenWithNotch(nextDevice.hideMenuBarIconWithNotch).catch(() => undefined);
+    }
     if (nextDevice.islandMode !== current.islandMode) await this.configureIsland();
     const obsChanged =
       nextDevice.obsidianEnabled !== current.obsidianEnabled ||

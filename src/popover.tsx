@@ -39,7 +39,7 @@ function Popover() {
   useFitHeight('.pop', state !== null, fit);
 
   if (!state) return null;
-  return <PopoverView state={state} now={now} onAction={(id: PopoverAction) => void invoke('popover_action', { id }).catch(() => undefined)} />;
+  return <PopoverView state={state} now={now} onAction={(id: PopoverAction) => void invoke('popover_action', { id }).catch(() => undefined)} onSeek={(seconds) => void invoke('player_seek', { seconds }).catch(() => undefined)} />;
 }
 
 createRoot(document.getElementById('root') as HTMLElement).render(

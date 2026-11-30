@@ -3,14 +3,18 @@ import type { IslandState } from '../core/island';
 import { isLang, translate, type Lang } from '../i18n';
 import { Equalizer, musicLabel, soundIsPlaying } from './Equalizer';
 import { MusicProgress } from './MusicProgress';
-import { IconPause, IconPlay } from './Icons';
+import { IconPause, IconPlay, IconGear } from './Icons';
 
 export interface IslandViewProps {
   state: IslandState;
   now: number;
   shape: 'notch' | 'float';
   expanded: boolean;
-  onAction: (id: 'toggle' | 'skip' | 'music') => void;
+  /** The open panel is fading away just before the island shrinks. */
+  closing?: boolean;
+  onAction: (id: 'toggle' | 'skip' | 'music' | 'settings') => void;
+  /** Jump to this many seconds in the background video (the progress bar is then clickable). */
+  onSeek?: (seconds: number) => void;
 }
 
 const COLOR = { focus: 'var(--focus)', shortBreak: 'var(--short)', longBreak: 'var(--long)' } as const;
@@ -20,7 +24,7 @@ export function islandSeconds(s: IslandState, now: number): number {
 }
 
 /** The pill around the notch: phase on the left wing, countdown on the right, controls on hover. */
-export function IslandView({ state, now, shape, expanded, onAction }: IslandViewProps) {
+export function IslandView({ state, now, shape, expanded, closing, onAction, onSeek }: IslandViewProps) {
   const seconds = islandSeconds(state, now);
   const progress = state.plannedSeconds > 0 ? 1 - seconds / state.plannedSeconds : 0;
   const running = state.status === 'running';
@@ -31,7 +35,7 @@ export function IslandView({ state, now, shape, expanded, onAction }: IslandView
   const playing = music ? soundIsPlaying(music) : false;
 
   return (
-    <div className="island" data-shape={shape} data-expanded={expanded} data-status={state.status} style={{ ['--c' as string]: COLOR[state.kind] }}>
+    <div className="island" data-shape={shape} data-expanded={expanded} data-closing={closing ? "true" : undefined} data-status={state.status} style={{ ['--c' as string]: COLOR[state.kind] }}>
       <div className="bar">
         <div className="left">{playing ? <Equalizer active bars={3} /> : <span className="pulse" />} {label}</div>
         <div aria-hidden="true" />
@@ -55,7 +59,7 @@ export function IslandView({ state, now, shape, expanded, onAction }: IslandView
               <button className="mbtn" aria-label={tr(music.state === 'paused' ? 'windows.music.resume' : 'windows.music.pause')} onClick={() => onAction('music')}>
                 {music.state === 'paused' ? <IconPlay width={15} height={15} /> : <IconPause width={15} height={15} />}
               </button>
-              <MusicProgress position={music.position} duration={music.duration} lang={lang} />
+              <MusicProgress position={music.position} duration={music.duration} lang={lang} onSeek={onSeek} />
             </div>
           )}
           <div className="acts">
@@ -65,6 +69,7 @@ export function IslandView({ state, now, shape, expanded, onAction }: IslandView
               <>
                 <button className="main" onClick={() => onAction('toggle')}>{tr(running ? 'common.pause' : state.status === 'paused' ? 'common.resume' : 'common.start')}</button>
                 <button onClick={() => onAction('skip')}>{tr(state.kind === 'focus' ? 'windows.island.abandon' : 'windows.skipBreak')}</button>
+                <button className="gear" aria-label={tr('windows.pop.settings')} title={tr('windows.pop.settings')} onClick={() => onAction('settings')}><IconGear width={16} height={16} /></button>
               </>
             )}
             <div className="facts">

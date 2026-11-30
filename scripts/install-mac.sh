@@ -3,12 +3,16 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SRC="$ROOT/src-tauri/target/universal-apple-darwin/release/bundle/macos/FocusFlow.app"
+# Universal build if there is one, else the Apple-silicon-only build (`npm run build:mac:arm`).
+SRC="${1:-$ROOT/src-tauri/target/universal-apple-darwin/release/bundle/macos/FocusFlow.app}"
+if [ ! -d "$SRC" ] && [ -z "${1:-}" ]; then
+  SRC="$ROOT/src-tauri/target/aarch64-apple-darwin/release/bundle/macos/FocusFlow.app"
+fi
 DEST="/Applications/FocusFlow.app"
 BUNDLE_ID="com.focusflow.desktop"
 
 if [ ! -d "$SRC" ]; then
-  echo "Build first:  npm run build:mac" >&2
+  echo "Build first:  npm run build:mac  (or build:mac:arm on an Apple-silicon Mac)" >&2
   exit 1
 fi
 

@@ -10,6 +10,12 @@ pub const MAIN_MENU: isize = 25;
 pub const OVERLAY: isize = 1000;
 /// One above the overlay, so the menu-bar popover stays reachable during a break.
 pub const POPOVER: isize = 1001;
+/// Above everything, the break overlay included: the 2 pt music window must never be covered, or
+/// macOS counts its page as hidden and suspends the video (it then refuses to resume).
+pub const PLAYER: isize = 1002;
+
+/// NSWindowAnimationBehaviorNone: the window appears and disappears without the system's zoom.
+pub const NO_ANIMATION: isize = 2;
 
 // NSWindowCollectionBehavior bits
 pub const CAN_JOIN_ALL_SPACES: usize = 1 << 0;
@@ -54,6 +60,38 @@ mod mac {
         });
     }
 
+    /// NSWindow `setAlphaValue:` on the main thread.
+    pub fn set_alpha(win: &tauri::WebviewWindow, alpha: f64) {
+        let w = win.clone();
+        let _ = win.run_on_main_thread(move || {
+            if let Ok(ptr) = w.ns_window() {
+                // SAFETY: as above; CGFloat argument.
+                unsafe {
+                    let obj: *mut AnyObject = ptr.cast();
+                    if !obj.is_null() {
+                        let _: () = objc2::msg_send![obj, setAlphaValue: alpha];
+                    }
+                }
+            }
+        });
+    }
+
+    /// NSWindow `setAnimationBehavior:` on the main thread (2 = none: no system zoom when it opens or closes).
+    pub fn set_no_animation(win: &tauri::WebviewWindow) {
+        let w = win.clone();
+        let _ = win.run_on_main_thread(move || {
+            if let Ok(ptr) = w.ns_window() {
+                // SAFETY: as above; NSWindowAnimationBehaviorNone is 2 (NSInteger).
+                unsafe {
+                    let obj: *mut AnyObject = ptr.cast();
+                    if !obj.is_null() {
+                        let _: () = objc2::msg_send![obj, setAnimationBehavior: super::NO_ANIMATION];
+                    }
+                }
+            }
+        });
+    }
+
     /// NSWindow `setCollectionBehavior:` on the main thread.
     pub fn set_behavior(win: &tauri::WebviewWindow, mask: usize) {
         let w = win.clone();
@@ -89,10 +127,14 @@ mod mac {
 }
 
 #[cfg(target_os = "macos")]
-pub use mac::{set, set_behavior, set_presentation};
+pub use mac::{set, set_alpha, set_behavior, set_no_animation, set_presentation};
 
 #[cfg(not(target_os = "macos"))]
 pub fn set(_win: &tauri::WebviewWindow, _level: isize) {}
+#[cfg(not(target_os = "macos"))]
+pub fn set_alpha(_win: &tauri::WebviewWindow, _alpha: f64) {}
+#[cfg(not(target_os = "macos"))]
+pub fn set_no_animation(_win: &tauri::WebviewWindow) {}
 #[cfg(not(target_os = "macos"))]
 pub fn set_behavior(_win: &tauri::WebviewWindow, _mask: usize) {}
 #[cfg(not(target_os = "macos"))]
@@ -108,6 +150,11 @@ mod tests {
         assert!(OVERLAY >= 1000, "NSScreenSaverWindowLevel covers the Dock too");
         assert!(MAIN_MENU > 3);
         assert!(POPOVER > OVERLAY);
+    }
+
+    #[test]
+    fn the_music_window_stays_above_the_break_overlay() {
+        assert!(PLAYER > OVERLAY && PLAYER > POPOVER);
     }
 
     #[test]
@@ -128,6 +175,12 @@ mod tests {
     fn break_lock_never_removes_the_emergency_exits() {
         assert_eq!(BREAK_LOCK & DISABLE_FORCE_QUIT, 0);
         assert_eq!(BREAK_LOCK & DISABLE_SESSION_TERMINATION, 0);
+    }
+
+    #[test]
+    fn the_overlay_opens_without_a_system_animation() {
+        // NSWindowAnimationBehaviorNone
+        assert_eq!(NO_ANIMATION, 2);
     }
 
     #[test]

@@ -5,7 +5,9 @@
 //! Modes: `off`; `notch` (only on a display that has a notch); `always` (also a floating pill
 //! under the menu bar on Macs without a notch).
 
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
+use std::time::Duration;
 
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder};
 
@@ -18,6 +20,34 @@ pub const EXPANDED_MUSIC: (f64, f64) = (440.0, 296.0);
 /// Notch Macs have a menu bar of 32 pt or more; other Macs use about 24 pt.
 const NOTCH_MENU_BAR_PT: f64 = 30.0;
 const MAX_STATE_BYTES: usize = 4000;
+/// The island fades out for this long before its window is removed (the page's fade is a little shorter).
+pub const HIDE_FADE_MS: u64 = 320;
+
+/// The menu-bar icon is hidden only when the user asked for it AND the notch island is really on screen:
+/// otherwise (island off, no notch display, floating pill) it stays, so the app is never left without a way in.
+pub fn tray_should_show(hide_when_notch: bool, shape: Option<Shape>) -> bool {
+    !(hide_when_notch && shape == Some(Shape::Notch))
+}
+
+fn apply_tray(app: &AppHandle, shape: Option<Shape>) {
+    let hide = app.state::<IslandState>().hide_tray.load(Ordering::SeqCst);
+    if let Some(tray) = app.tray_by_id("main") {
+        let _ = tray.set_visible(tray_should_show(hide, shape));
+    }
+}
+
+/// The setting changed: store it and apply it to the current island at once.
+pub fn set_hide_tray(app: &AppHandle, hide: bool) {
+    let state = app.state::<IslandState>();
+    state.hide_tray.store(hide, Ordering::SeqCst);
+    let shape = state.shape.lock().ok().and_then(|s| *s);
+    apply_tray(app, shape);
+}
+
+/// A delayed removal only goes ahead if nothing asked for the island again in the meantime.
+pub fn removal_still_wanted(scheduled_gen: u64, current_gen: u64) -> bool {
+    scheduled_gen == current_gen
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
@@ -59,6 +89,54 @@ pub fn looks_like_notch(builtin: bool, menu_bar_pt: f64) -> bool {
     builtin && menu_bar_pt >= NOTCH_MENU_BAR_PT
 }
 
+/// Sizes in points (width, height) of the displays macOS itself says have a camera housing
+/// (`NSScreen.safeAreaInsets.top > 0`). Empty on other systems or older macOS.
+#[cfg(target_os = "macos")]
+fn os_notch_screens() -> Vec<(f64, f64)> {
+    use objc2::runtime::AnyObject;
+    use objc2_foundation::{NSEdgeInsets, NSRect};
+    let mut out = Vec::new();
+    // SAFETY: read-only AppKit calls on NSScreen; every pointer is checked before use and
+    // `safeAreaInsets` is only called when the screen responds to it (macOS 12+).
+    unsafe {
+        let screens: *mut AnyObject = objc2::msg_send![objc2::class!(NSScreen), screens];
+        if screens.is_null() {
+            return out;
+        }
+        let count: usize = objc2::msg_send![screens, count];
+        for i in 0..count.min(16) {
+            let screen: *mut AnyObject = objc2::msg_send![screens, objectAtIndex: i];
+            if screen.is_null() {
+                continue;
+            }
+            let responds: bool = objc2::msg_send![screen, respondsToSelector: objc2::sel!(safeAreaInsets)];
+            if !responds {
+                continue;
+            }
+            let insets: NSEdgeInsets = objc2::msg_send![screen, safeAreaInsets];
+            if insets.top > 0.0 {
+                let frame: NSRect = objc2::msg_send![screen, frame];
+                out.push((frame.size.width, frame.size.height));
+            }
+        }
+    }
+    out
+}
+
+#[cfg(not(target_os = "macos"))]
+fn os_notch_screens() -> Vec<(f64, f64)> {
+    Vec::new()
+}
+
+/// True when a monitor of this pixel size (at this scale) is one of the displays macOS says has a notch.
+pub fn matches_notch_screen(notch_sizes_pt: &[(f64, f64)], width_px: u32, height_px: u32, scale: f64) -> bool {
+    if scale <= 0.0 {
+        return false;
+    }
+    let (w, h) = (f64::from(width_px) / scale, f64::from(height_px) / scale);
+    notch_sizes_pt.iter().any(|(nw, nh)| (nw - w).abs() <= 1.5 && (nh - h).abs() <= 1.5)
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub struct Geometry {
     pub x: i32,
@@ -96,8 +174,9 @@ pub fn has_music(state_json: &str) -> bool {
 }
 
 /// Only these ids may be sent from the island to the timer.
+/// ("settings" also brings the main window to the front, see `action`.)
 pub fn valid_action(id: &str) -> bool {
-    matches!(id, "toggle" | "skip" | "music")
+    matches!(id, "toggle" | "skip" | "music" | "settings")
 }
 
 pub fn valid_state(json: &str) -> bool {
@@ -110,6 +189,10 @@ pub struct IslandState {
     pub shape: Mutex<Option<Shape>>,
     pub expanded: Mutex<bool>,
     pub last_state: Mutex<Option<String>>,
+    /// Bumped whenever the island is wanted or removed; a pending fade-out removal checks it.
+    pub gen: AtomicU64,
+    /// Setting: hide the menu-bar icon while the notch island is showing.
+    pub hide_tray: AtomicBool,
 }
 
 struct Target {
@@ -125,12 +208,16 @@ fn find_target(app: &AppHandle, mode: Mode) -> Option<Target> {
     let monitors = app.available_monitors().ok()?;
     let mut best_float: Option<Target> = None;
     let primary_pos = app.primary_monitor().ok().flatten().map(|m| (m.position().x, m.position().y));
+    let os_notch = os_notch_screens();
     for m in &monitors {
         let scale = m.scale_factor();
         let menu_bar_px = (m.work_area().position.y - m.position().y).max(0);
         let builtin = m.name().map(|n| n.contains("Built-in")).unwrap_or(false);
         let t = |shape| Target { shape, x: m.position().x, y: m.position().y, w: m.size().width, scale, menu_bar_px };
-        if looks_like_notch(builtin, f64::from(menu_bar_px) / scale) {
+        // macOS's own answer first; the name and menu-bar guess only when it gives none
+        // (older macOS, or a display name that is not "Built-in ...").
+        let os_says = matches_notch_screen(&os_notch, m.size().width, m.size().height, scale);
+        if os_says || looks_like_notch(builtin, f64::from(menu_bar_px) / scale) {
             return Some(t(Shape::Notch));
         }
         if Some((m.position().x, m.position().y)) == primary_pos || best_float.is_none() {
@@ -160,12 +247,32 @@ pub fn configure(app: &AppHandle, mode: Mode) -> Result<&'static str, String> {
     let target = if mode == Mode::Off { None } else { find_target(app, mode) };
 
     let Some(target) = target else {
+        let scheduled = state.gen.fetch_add(1, Ordering::SeqCst) + 1;
+        apply_tray(app, None);
         if let Some(w) = existing {
-            let _ = w.destroy();
+            // Fade out first, then remove: a vanishing pill pops; a fading one does not.
+            let _ = app.emit_to(LABEL, "island-fade", false);
+            let handle = app.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(HIDE_FADE_MS));
+                let now = handle.state::<IslandState>().gen.load(Ordering::SeqCst);
+                if removal_still_wanted(scheduled, now) {
+                    if let Some(w) = handle.get_webview_window(LABEL) {
+                        let _ = w.destroy();
+                    }
+                    if let Ok(mut sh) = handle.state::<IslandState>().shape.lock() {
+                        *sh = None;
+                    }
+                }
+            });
+            drop(w);
+            return Ok(if mode == Mode::Off { "off" } else { "unavailable" });
         }
         *state.shape.lock().map_err(|e| e.to_string())? = None;
         return Ok(if mode == Mode::Off { "off" } else { "unavailable" });
     };
+    // Wanted again: cancel any pending fade-out removal.
+    state.gen.fetch_add(1, Ordering::SeqCst);
 
     let expanded = *state.expanded.lock().map_err(|e| e.to_string())?;
     let current_shape = *state.shape.lock().map_err(|e| e.to_string())?;
@@ -205,7 +312,10 @@ pub fn configure(app: &AppHandle, mode: Mode) -> Result<&'static str, String> {
     let music = state.last_state.lock().ok().and_then(|g| g.as_deref().map(has_music)).unwrap_or(false);
     place(&win, &target, expanded, music);
     let _ = win.show();
+    // Fade back in if it was on its way out.
+    let _ = app.emit_to(LABEL, "island-fade", true);
     *state.shape.lock().map_err(|e| e.to_string())? = Some(target.shape);
+    apply_tray(app, Some(target.shape));
 
     // Newly created pages ask for the current state themselves; this covers an existing page.
     if let Some(json) = state.last_state.lock().ok().and_then(|g| g.clone()) {
@@ -264,6 +374,10 @@ pub fn action(app: &AppHandle, id: &str) -> Result<(), String> {
     if !valid_action(id) {
         return Err("invalid island action".into());
     }
+    // The menu-bar icon may be hidden: this button is then the way to the app's settings.
+    if id == "settings" {
+        crate::desktop::show_main(app);
+    }
     app.emit_to("main", "tray-action", id.to_string()).map_err(|e| e.to_string())
 }
 
@@ -272,12 +386,33 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_pending_removal_is_cancelled_when_the_island_is_wanted_again() {
+        assert!(removal_still_wanted(4, 4));
+        assert!(!removal_still_wanted(4, 5));
+        assert!(HIDE_FADE_MS >= 200 && HIDE_FADE_MS <= 600, "long enough to see, short enough to feel instant");
+    }
+
+    #[test]
     fn the_music_row_needs_a_taller_island() {
         assert!(has_music(r#"{"music":{"state":"playing","title":"Rain"}}"#));
         assert!(!has_music(r#"{"music":null}"#));
         assert!(!has_music(r#"{"status":"idle"}"#));
         assert!(!has_music("not json"));
         assert!(EXPANDED_MUSIC.1 > EXPANDED.1 && EXPANDED_MUSIC.0 == EXPANDED.0);
+    }
+
+    #[test]
+    fn the_menu_bar_icon_is_hidden_only_for_a_notch_island_the_user_asked_for() {
+        assert!(!tray_should_show(true, Some(Shape::Notch)));
+        assert!(tray_should_show(false, Some(Shape::Notch)), "setting off: icon stays");
+        assert!(tray_should_show(true, Some(Shape::Float)), "floating pill: icon stays");
+        assert!(tray_should_show(true, None), "no island on screen: never leave the app without an icon");
+    }
+
+    #[test]
+    fn settings_is_an_allowed_island_action() {
+        assert!(valid_action("settings"));
+        assert!(!valid_action("settings;x") && !valid_action("Settings"));
     }
 
     #[test]
@@ -303,6 +438,16 @@ mod tests {
         assert!(!looks_like_notch(true, 24.0)); // classic menu bar (Intel, older Macs)
         assert!(!looks_like_notch(true, 0.0)); // auto-hidden menu bar: do not guess
         assert!(!looks_like_notch(false, 37.0)); // external display
+    }
+
+    #[test]
+    fn a_display_the_os_reports_as_notched_is_matched_by_its_size() {
+        let notched = [(1512.0, 982.0)]; // 14" MacBook Pro, default scaled mode
+        assert!(matches_notch_screen(&notched, 3024, 1964, 2.0));
+        assert!(matches_notch_screen(&notched, 3024, 1965, 2.0)); // off by half a point
+        assert!(!matches_notch_screen(&notched, 2560, 1440, 1.0)); // an external display
+        assert!(!matches_notch_screen(&[], 3024, 1964, 2.0)); // OS reports no notch
+        assert!(!matches_notch_screen(&notched, 3024, 1964, 0.0)); // bad scale never panics
     }
 
     #[test]

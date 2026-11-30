@@ -185,4 +185,35 @@ describe('IslandView music progress and muted state', () => {
     expect(screen.getByText('Live')).toBeTruthy();
     expect(screen.queryByRole('progressbar', { name: 'Video progress' })).toBeNull();
   });
+
+  it('the music progress bar seeks only when the window gives it a seek handler', () => {
+    const music = { state: 'playing', title: 'Rain', silent: false, position: 10, duration: 600 } as unknown as IslandState['music'];
+    const { unmount } = render(<IslandView state={{ ...base, music }} now={NOW} shape="notch" expanded onAction={vi.fn()} />);
+    expect(screen.queryByRole('slider')).toBeNull();
+    unmount();
+    render(<IslandView state={{ ...base, music }} now={NOW} shape="notch" expanded onAction={vi.fn()} onSeek={vi.fn()} />);
+    expect(screen.getByRole('slider')).toBeTruthy();
+  });
+
+  it('marks the open panel as closing so it can fade before the island shrinks', () => {
+    const { container, rerender } = render(<IslandView state={base} now={NOW} shape="notch" expanded onAction={vi.fn()} />);
+    expect(container.querySelector('.island')?.getAttribute('data-closing')).toBeNull();
+    rerender(<IslandView state={base} now={NOW} shape="notch" expanded closing onAction={vi.fn()} />);
+    expect(container.querySelector('.island')?.getAttribute('data-closing')).toBe('true');
+  });
+
+  it('the opened island has a Settings button, but not during a firm break (it could undo the lock)', () => {
+    const onAction = vi.fn();
+    const { unmount } = render(<IslandView state={base} now={NOW} shape="notch" expanded onAction={onAction} />);
+    fireEvent.click(screen.getByLabelText('Settings'));
+    expect(onAction).toHaveBeenCalledWith('settings');
+    unmount();
+    render(<IslandView state={{ ...base, locked: true }} now={NOW} shape="notch" expanded onAction={vi.fn()} />);
+    expect(screen.queryByLabelText('Settings')).toBeNull();
+  });
+
+  it('the collapsed island has no buttons', () => {
+    render(<IslandView state={base} now={NOW} shape="notch" expanded={false} onAction={vi.fn()} />);
+    expect(screen.queryByLabelText('Settings')).toBeNull();
+  });
 });

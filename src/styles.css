@@ -298,7 +298,10 @@ code, .code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size:
 .overlay { height: 100vh; display: grid; place-items: center; text-align: center; padding: 40px; background:
   radial-gradient(900px 600px at 50% 30%, var(--ov, rgba(var(--short-rgb),.45)), transparent 70%), #0b0b14; }
 .overlay[data-kind='longBreak'] { --ov: rgba(var(--long-rgb),.45); }
-.overlay .inner { display: grid; gap: 22px; justify-items: center; max-width: 640px; animation: rise .6s ease both; }
+.overlay { animation: overlay-fade .45s ease-out both; }
+/* a pure fade: no sliding, so the screen never looks like it scrolls down when it opens */
+.overlay .inner { display: grid; gap: 22px; justify-items: center; max-width: 640px; }
+@keyframes overlay-fade { from { opacity: 0; } to { opacity: 1; } }
 .overlay .kind { letter-spacing: 3px; text-transform: uppercase; font-weight: 700; opacity: .75; font-size: 14px; }
 .overlay .big { font-family: var(--font-display); font-size: 160px; line-height: 1; font-weight: 700; letter-spacing: -6px; }
 .overlay .tip { font-size: 22px; opacity: .92; line-height: 1.4; }
@@ -340,6 +343,11 @@ code, .code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size:
 .swatches i { flex: 1; }
 
 /* ---------- notch island (separate transparent window) ---------- */
+/* appears and disappears with a soft fade and a short delay, never a pop */
+.island-fade { animation: fade-in .38s ease-out .12s both; transition: opacity .28s ease; }
+.island-fade[data-shown='false'] { opacity: 0; animation: none; }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+.island[data-closing='true'] .panel { opacity: 0; transition: opacity .16s ease; }
 .island-body { background: transparent !important; overflow: hidden; user-select: none; }
 .island { --notch: 200px; height: 100vh; background: #000; color: #fff; font-family: var(--font); display: grid; align-content: start; overflow: hidden; transition: border-radius .25s ease; cursor: default; }
 .island[data-shape='notch'] { border-radius: 0 0 22px 22px; }
@@ -353,7 +361,7 @@ code, .code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size:
 .island .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
 .island[data-status='running'] .pulse { animation: pulse 1.6s ease-in-out infinite; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 5px transparent; opacity: .55; } 0%,100% { box-shadow: 0 0 0 0 var(--c); } }
-.island .panel { padding: 4px 20px 18px; display: grid; gap: 12px; animation: rise .25s ease both; }
+.island .panel { padding: 4px 20px 18px; display: grid; gap: 12px; animation: fade-in .25s ease both; }
 .island .panel .top { display: flex; align-items: baseline; justify-content: space-between; }
 .island .panel .time { font-size: 38px; font-weight: 700; letter-spacing: -1.5px; font-variant-numeric: tabular-nums; }
 .island .panel .label { color: var(--c); font-weight: 700; font-size: 13px; letter-spacing: .4px; text-transform: uppercase; }
@@ -362,8 +370,10 @@ code, .code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size:
 .island .acts { display: flex; gap: 8px; align-items: center; }
 .island .acts button { border: 0; border-radius: 11px; padding: 8px 16px; font-weight: 700; font-size: 13px; background: rgba(255,255,255,.14); color: #fff; }
 .island .acts button.main { background: var(--c); color: #000; }
+.island .acts button.gear { padding: 8px 9px; display: grid; place-items: center; }
+.island .acts button.gear svg { display: block; }
 .island .acts button:hover { filter: brightness(1.15); }
-.island .facts { display: flex; gap: 14px; font-size: 12px; color: rgba(255,255,255,.65); margin-left: auto; }
+.island .facts { display: flex; gap: 14px; font-size: 12px; color: rgba(255,255,255,.65); margin-left: auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .island .facts .warn { color: #fbbf24; font-weight: 700; }
 .island .locked { font-size: 12px; color: rgba(255,255,255,.65); }
 
@@ -530,7 +540,7 @@ html[data-platform='mobile'] body { overscroll-behavior: none; }
 
 .island .bar .left .eq { height: 12px; min-width: 12px; gap: 1.5px; }
 .island .bar .left .eq i { width: 2.5px; }
-.island .music-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 12px; row-gap: 8px; padding: 9px 10px 10px 14px; border-radius: 16px; background: rgba(255,255,255,.08); animation: rise .3s ease both; min-width: 0; }
+.island .music-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 12px; row-gap: 8px; padding: 9px 10px 10px 14px; border-radius: 16px; background: rgba(255,255,255,.08); animation: fade-in .3s ease both; min-width: 0; }
 .island .music-row .eq { height: 20px; }
 .island .music-row .mtext { flex: 1 1 0; min-width: 0; display: grid; gap: 1px; }
 .island .music-row small { font-size: 10px; letter-spacing: .7px; text-transform: uppercase; color: rgba(255,255,255,.55); font-weight: 700; }
@@ -545,6 +555,10 @@ html[data-platform='mobile'] body { overscroll-behavior: none; }
 .music-progress { grid-column: 1 / -1; display: grid; gap: 3px; min-width: 0; }
 .music-bar { height: 4px; border-radius: 2px; background: rgba(127,127,127,.22); overflow: hidden; }
 .music-bar i { display: block; height: 100%; border-radius: 2px; background: var(--c, var(--focus)); transition: width 1s linear; }
+.music-seek { padding: 5px 0; margin: -5px 0; cursor: pointer; touch-action: none; outline: none; }
+.music-seek:focus-visible .music-bar { box-shadow: 0 0 0 2px var(--c, var(--focus)); }
+.music-seek:hover .music-bar, .music-seek.dragging .music-bar { height: 6px; margin: -1px 0; }
+.music-seek.dragging .music-bar i { transition: none; }
 .music-times { display: flex; justify-content: space-between; font-size: 10px; color: var(--text-3); }
 .music-progress.live { display: flex; align-items: center; justify-content: space-between; font-size: 10px; color: var(--text-3); }
 .music-live { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: var(--c, var(--focus)); }

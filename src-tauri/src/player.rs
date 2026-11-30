@@ -16,7 +16,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager, Url, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, Url, WebviewUrl, WebviewWindowBuilder};
 
 pub const LABEL: &str = "player";
 
@@ -185,13 +185,33 @@ pub fn status_from_url(url: &Url) -> Status {
     }
 }
 
-/// The script that tells the page what to do. Numbers only: nothing user-made is ever inserted.
+/// The script that tells the page what to do, then runs one check right away (the page's own timer
+/// can be throttled while the window is hidden). Numbers only: nothing user-made is ever inserted.
 pub fn control_script(paused: bool, volume: u8) -> String {
     format!(
-        "window.__ff && (window.__ff.paused = {}, window.__ff.volume = {});",
+        "window.__ff && (window.__ff.paused = {}, window.__ff.volume = {}, window.__ff.tick && window.__ff.tick());",
         paused,
         volume.min(100)
     )
+}
+
+/// Where the nearly invisible player window sits: the bottom-left corner of the primary display, inside it
+/// (physical pixels). It has to be ON a display: a window parked far off-screen counts as hidden, and
+/// WebKit then suspends the video and will not resume it (the "plays, then silently stops" bug).
+pub fn corner_position(mon_x: i32, mon_y: i32, mon_h: u32, scale: f64) -> (i32, i32) {
+    let side = (PLAYER_SIDE_PT * scale).ceil() as i32;
+    (mon_x, mon_y + mon_h as i32 - side)
+}
+
+/// Side of the player window in points.
+pub const PLAYER_SIDE_PT: f64 = 2.0;
+
+/// Longest position the page accepts (matches the longest video length it reports, in seconds).
+pub const MAX_SEEK_SECONDS: i64 = 172_800;
+
+/// The script that jumps to a position. A whole number only: nothing user-made is inserted.
+pub fn seek_script(seconds: i64) -> String {
+    format!("window.__ff && window.__ff.seek && window.__ff.seek({});", seconds.clamp(0, MAX_SEEK_SECONDS))
 }
 
 pub fn clamp_volume(v: i64) -> u8 {
@@ -258,19 +278,34 @@ pub fn start(app: &AppHandle, video: Option<String>, list: Option<String>, volum
     let want = app.state::<PlayerState>().update(|d| *d = Desired { paused: false, volume: vol });
     // Every page load starts from what the user wants now, never from a default.
     let script = format!("{PAGE_SCRIPT}\n{}", control_script(want.paused, want.volume));
+    let (cx, cy) = app
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .map(|m| corner_position(m.position().x, m.position().y, m.size().height, m.scale_factor()))
+        .unwrap_or((0, 0));
     let win = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::External(url))
         .title("FocusFlow music")
-        .inner_size(2.0, 2.0)
-        .position(-20000.0, -20000.0)
+        .inner_size(PLAYER_SIDE_PT, PLAYER_SIDE_PT)
         .decorations(false)
         .resizable(false)
         .shadow(false)
         .focused(false)
         .skip_taskbar(true)
+        .visible_on_all_workspaces(true)
         .initialization_script(&script)
+        // Without this WebKit slows or suspends the page's timers and media handling.
+        .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)
         .on_navigation(|u| allowed_url(u))
         .build()
         .map_err(|e| e.to_string())?;
+    // Kept on a display (so the page counts as visible and the video is never suspended), but a
+    // 2 pt dot that is almost transparent, above every window (the break overlay too), and ignores the mouse.
+    let _ = win.set_position(PhysicalPosition::new(cx, cy));
+    let _ = win.set_ignore_cursor_events(true);
+    crate::level::set(&win, crate::level::PLAYER);
+    crate::level::set_behavior(&win, crate::level::OVERLAY_BEHAVIOR);
+    crate::level::set_alpha(&win, 0.01);
     let _ = win.eval(&control_script(want.paused, want.volume));
 
     let handle = app.clone();
@@ -278,8 +313,49 @@ pub fn start(app: &AppHandle, video: Option<String>, list: Option<String>, volum
     Ok(())
 }
 
+/// Player diagnostics: `~/Library/Logs/FocusFlow/player.log` (started afresh above this size, the old one kept as `.1`).
+pub const LOG_MAX_BYTES: u64 = 200_000;
+/// How often (in seconds) the monitor writes a log line when nothing changed.
+pub const LOG_EVERY_SECS: u64 = 5;
+
+/// The page's report without the video title (nothing personal goes in the log): `ff-playing&p=12&d=300&dg=17.4.2.v`.
+pub fn log_fragment(fragment: &str) -> String {
+    fragment.split('&').filter(|p| !p.starts_with("t=")).collect::<Vec<_>>().join("&")
+}
+
+pub fn log_line(epoch_secs: u64, want: Desired, fragment: &str) -> String {
+    format!(
+        "{epoch_secs} want={} vol={} | {}\n",
+        if want.paused { "paused" } else { "play" },
+        want.volume,
+        log_fragment(fragment)
+    )
+}
+
+fn append_log(line: &str) {
+    use std::io::Write;
+    let Some(home) = std::env::var_os("HOME") else { return };
+    let dir = std::path::Path::new(&home).join("Library/Logs/FocusFlow");
+    if std::fs::create_dir_all(&dir).is_err() {
+        return;
+    }
+    let file = dir.join("player.log");
+    if std::fs::metadata(&file).map(|m| m.len() > LOG_MAX_BYTES).unwrap_or(false) {
+        let _ = std::fs::rename(&file, dir.join("player.log.1"));
+    }
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&file) {
+        let _ = f.write_all(line.as_bytes());
+    }
+}
+
+fn now_secs() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
 fn monitor(app: AppHandle, gen: u64) {
     let mut last: Option<Status> = None;
+    let mut ticks: u64 = 0;
+    append_log(&format!("{} --- player window started\n", now_secs()));
     loop {
         std::thread::sleep(Duration::from_millis(1000));
         let current = app.state::<PlayerState>().generation.load(Ordering::SeqCst);
@@ -291,7 +367,12 @@ fn monitor(app: AppHandle, gen: u64) {
         let _ = win.eval(&control_script(want.paused, want.volume));
         let Ok(url) = win.url() else { continue };
         let status = status_from_url(&url);
-        if last.as_ref() != Some(&status) {
+        ticks += 1;
+        let changed = last.as_ref() != Some(&status);
+        if changed || ticks % LOG_EVERY_SECS == 0 {
+            append_log(&log_line(now_secs(), want, url.fragment().unwrap_or("(no report yet)")));
+        }
+        if changed {
             emit(&app, &status);
             last = Some(status);
         }
@@ -318,6 +399,11 @@ pub fn pause(app: &AppHandle) -> Result<(), String> {
 pub fn set_volume(app: &AppHandle, volume: i64) -> Result<(), String> {
     let d = app.state::<PlayerState>().update(|d| d.volume = clamp_volume(volume));
     with_window(app, &control_script(d.paused, d.volume))
+}
+
+/// Jumps to `seconds` in the loaded video (the progress bar in the popover and island).
+pub fn seek(app: &AppHandle, seconds: i64) -> Result<(), String> {
+    with_window(app, &seek_script(seconds))
 }
 
 pub fn close(app: &AppHandle) {
@@ -472,14 +558,41 @@ mod tests {
         st.update(|d| d.volume = 15);
         // The script a fresh page gets (and the monitor re-applies each second) keeps it paused.
         let d = st.desired();
-        assert_eq!(control_script(d.paused, d.volume), "window.__ff && (window.__ff.paused = true, window.__ff.volume = 15);");
+        assert_eq!(control_script(d.paused, d.volume), "window.__ff && (window.__ff.paused = true, window.__ff.volume = 15, window.__ff.tick && window.__ff.tick());");
         st.update(|d| d.paused = false);
         assert!(!st.desired().paused);
     }
 
     #[test]
+    fn the_player_window_sits_inside_the_primary_display_not_far_off_screen() {
+        // 14" MacBook Pro, 2x: the 2 pt dot is 4 px, flush with the bottom-left corner.
+        assert_eq!(corner_position(0, 0, 1964, 2.0), (0, 1960));
+        // A display placed left of / above the origin keeps its own offset.
+        assert_eq!(corner_position(-1920, -200, 1080, 1.0), (-1920, -200 + 1080 - 2));
+        let (x, y) = corner_position(0, 0, 982, 1.0);
+        assert!(x >= 0 && y >= 0, "never a large negative position like the old (-20000, -20000)");
+    }
+
+    #[test]
+    fn the_player_log_has_no_title_and_is_one_line() {
+        let l = log_line(1796023000, Desired { paused: false, volume: 25 }, "ff-playing&t=My%20Private%20Mix&p=122&d=3638&dg=14.4.1.v");
+        assert_eq!(l, "1796023000 want=play vol=25 | ff-playing&p=122&d=3638&dg=14.4.1.v\n");
+        assert!(!l.contains("Private"));
+        assert_eq!(l.matches('\n').count(), 1);
+        assert_eq!(log_fragment("ff-paused"), "ff-paused");
+        assert!(log_line(1, Desired { paused: true, volume: 0 }, "x").contains("want=paused"));
+    }
+
+    #[test]
+    fn seek_script_is_one_bounded_whole_number() {
+        assert_eq!(seek_script(125), "window.__ff && window.__ff.seek && window.__ff.seek(125);");
+        assert!(seek_script(-9).ends_with("seek(0);"));
+        assert!(seek_script(i64::MAX).ends_with("seek(172800);"));
+    }
+
+    #[test]
     fn control_scripts_contain_only_numbers_and_booleans() {
-        assert_eq!(control_script(true, 30), "window.__ff && (window.__ff.paused = true, window.__ff.volume = 30);");
+        assert_eq!(control_script(true, 30), "window.__ff && (window.__ff.paused = true, window.__ff.volume = 30, window.__ff.tick && window.__ff.tick());");
         assert!(control_script(false, 250).contains("volume = 100"));
         assert_eq!(clamp_volume(-5), 0);
         assert_eq!(clamp_volume(500), 100);

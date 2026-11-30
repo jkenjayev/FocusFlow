@@ -103,6 +103,8 @@ const messages: MessageBundle = {
     'settings.island.unavailable': 'No notch display found on this Mac: choose “Always” to show it as a floating pill instead.',
     'settings.island.notch': 'Showing on your notch display.',
     'settings.island.float': 'Showing as a floating pill under the menu bar.',
+    'settings.island.hideIcon.name': 'Hide the menu-bar icon with the notch',
+    'settings.island.hideIcon.desc': 'While the notch island is showing, the menu-bar icon is hidden. Hover the island and use its gear button for Settings. The icon comes back when the island is off or cannot show (no notch display).',
 
     // ---- Signals
     'settings.signals.title': 'Signals',
@@ -349,6 +351,8 @@ const messages: MessageBundle = {
     'settings.island.unavailable': 'На этом Mac не найден экран с вырезом: выберите «Всегда», чтобы показывать остров как плавающую «таблетку».',
     'settings.island.notch': 'Показывается на экране с вырезом.',
     'settings.island.float': 'Показывается как плавающая «таблетка» под строкой меню.',
+    'settings.island.hideIcon.name': 'Скрывать значок в строке меню при вырезе',
+    'settings.island.hideIcon.desc': 'Пока остров у выреза показан, значок в строке меню скрыт. Наведите на остров и нажмите шестерёнку, чтобы открыть настройки. Значок возвращается, если остров выключен или не может показаться (нет дисплея с вырезом).',
 
     // ---- Signals
     'settings.signals.title': 'Сигналы',
@@ -610,6 +614,8 @@ const messages: MessageBundle = {
     'settings.island.unavailable': 'Bu Mac kompyuterda chiqigʻi bor ekran topilmadi: uni suzuvchi “tabletka” sifatida koʻrsatish uchun “Doim” ni tanlang.',
     'settings.island.notch': 'Chiqigʻi bor ekraningizda koʻrsatilmoqda.',
     'settings.island.float': 'Menyu paneli ostida suzuvchi “tabletka” sifatida koʻrsatilmoqda.',
+    'settings.island.hideIcon.name': 'Kesim bilan menyu paneli belgisini yashirish',
+    'settings.island.hideIcon.desc': 'Kesim yonidagi orol koʻrinib turganda menyu paneli belgisi yashiriladi. Orol ustiga olib borib, tishli gʻildirak tugmasi orqali sozlamalarni oching. Orol oʻchiq boʻlsa yoki koʻrsatib boʻlmasa (kesimli displey yoʻq), belgi qaytadi.',
 
     // ---- Signals
     'settings.signals.title': 'Signallar',

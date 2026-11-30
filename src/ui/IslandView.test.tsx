@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import '../i18n/messages';
 import type { IslandState } from '../core/island';
-import { IslandView, islandSeconds } from './IslandView';
+import { IslandView, PANEL_LEAVE_MS, islandSeconds } from './IslandView';
 
 afterEach(cleanup);
 
@@ -195,11 +195,40 @@ describe('IslandView music progress and muted state', () => {
     expect(screen.getByRole('slider')).toBeTruthy();
   });
 
-  it('marks the open panel as closing so it can fade before the island shrinks', () => {
+  it('keeps the panel on screen while the shape shrinks, hides it from assistive tech while it fades, then removes it', () => {
+    vi.useFakeTimers();
     const { container, rerender } = render(<IslandView state={base} now={NOW} shape="notch" expanded onAction={vi.fn()} />);
-    expect(container.querySelector('.island')?.getAttribute('data-closing')).toBeNull();
-    rerender(<IslandView state={base} now={NOW} shape="notch" expanded closing onAction={vi.fn()} />);
-    expect(container.querySelector('.island')?.getAttribute('data-closing')).toBe('true');
+    expect(container.querySelector('.panel')?.className).toContain('open');
+    rerender(<IslandView state={base} now={NOW} shape="notch" expanded={false} onAction={vi.fn()} />);
+    const panel = container.querySelector('.panel');
+    expect(panel).not.toBeNull(); // still there: it fades out while the shape shrinks
+    expect(panel?.className).not.toContain('open');
+    expect(panel?.getAttribute('aria-hidden')).toBe('true');
+    act(() => { vi.advanceTimersByTime(PANEL_LEAVE_MS + 20); });
+    expect(container.querySelector('.panel')).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it('opening mounts the panel and fades it in on the next frame, not in a single cut', () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'setTimeout', 'clearTimeout'] });
+    const { container, rerender } = render(<IslandView state={base} now={NOW} shape="notch" expanded={false} onAction={vi.fn()} />);
+    expect(container.querySelector('.panel')).toBeNull();
+    rerender(<IslandView state={base} now={NOW} shape="notch" expanded onAction={vi.fn()} />);
+    expect(container.querySelector('.panel')?.className).not.toContain('open'); // mounted, opacity 0
+    act(() => { vi.advanceTimersByTime(40); });
+    expect(container.querySelector('.panel')?.className).toContain('open'); // now it fades in
+    vi.useRealTimers();
+  });
+
+  it('sets the shape attributes the stylesheet animates (open, and taller with music)', () => {
+    const music = { state: 'playing', title: 'Rain', silent: false } as unknown as IslandState['music'];
+    const { container, rerender } = render(<IslandView state={base} now={NOW} shape="notch" expanded={false} onAction={vi.fn()} />);
+    const el = () => container.querySelector('.island') as HTMLElement;
+    expect(el().getAttribute('data-expanded')).toBe('false');
+    expect(el().getAttribute('data-music')).toBeNull();
+    rerender(<IslandView state={{ ...base, music }} now={NOW} shape="notch" expanded onAction={vi.fn()} />);
+    expect(el().getAttribute('data-expanded')).toBe('true');
+    expect(el().getAttribute('data-music')).toBe('true');
   });
 
   it('the opened island has a Settings button, but not during a firm break (it could undo the lock)', () => {

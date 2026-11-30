@@ -7,13 +7,25 @@
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder};
 
 pub const LABEL: &str = "island";
 /// Logical points: wide enough for the notch (about 190 pt) plus a readable wing on each side.
 pub const COLLAPSED: (f64, f64) = (340.0, 38.0);
+/// The window is created once at the largest size and never resized: the notch shape you see is drawn
+/// by the page and animates smoothly (resizing a native window snaps).
+pub const WINDOW_SIZE: (f64, f64) = (440.0, 296.0);
+/// How often the cursor is looked at, and how long it must stay over / away before the island reacts
+/// (so passing by does not open it, and a small wobble does not close it).
+pub const POLL_MS: u64 = 40;
+pub const EXPAND_DELAY_MS: u64 = 90;
+pub const COLLAPSE_DELAY_MS: u64 = 220;
+/// Extra reach around the shape, in points: a little generous around the camera, a little forgiving
+/// around the open notch.
+pub const HOT_MARGIN_PT: f64 = 10.0;
+pub const OPEN_MARGIN_PT: f64 = 14.0;
 pub const EXPANDED: (f64, f64) = (440.0, 204.0);
 /// Taller when a "now playing" row (title, pause button, progress bar and times) is shown.
 pub const EXPANDED_MUSIC: (f64, f64) = (440.0, 296.0);
@@ -157,6 +169,26 @@ pub fn geometry(mon_x: i32, mon_y: i32, mon_w: u32, scale: f64, size_pt: (f64, f
     Geometry { x, y, w, h }
 }
 
+/// Is the cursor (physical pixels) inside the rectangle, grown by `margin_px` on every side?
+pub fn zone_contains(g: &Geometry, cx: f64, cy: f64, margin_px: f64) -> bool {
+    cx >= f64::from(g.x) - margin_px
+        && cx <= f64::from(g.x) + f64::from(g.w) + margin_px
+        && cy >= f64::from(g.y) - margin_px
+        && cy <= f64::from(g.y) + f64::from(g.h) + margin_px
+}
+
+/// The island opens when the cursor has stayed over the camera zone, and closes when it has stayed
+/// away from the open notch: `held_ms` is how long `over` has had its current value.
+pub fn decide(expanded: bool, over: bool, held_ms: u64) -> Option<bool> {
+    if !expanded && over && held_ms >= EXPAND_DELAY_MS {
+        Some(true)
+    } else if expanded && !over && held_ms >= COLLAPSE_DELAY_MS {
+        Some(false)
+    } else {
+        None
+    }
+}
+
 /// True when the last summary sent by the app says the timer is paused.
 pub fn is_paused(state_json: &str) -> bool {
     serde_json::from_str::<serde_json::Value>(state_json)
@@ -185,6 +217,10 @@ pub fn valid_state(json: &str) -> bool {
 
 #[derive(Default)]
 pub struct IslandState {
+    /// Where the island is (for the cursor check), None while there is no island.
+    pub target: Mutex<Option<Target>>,
+    /// The cursor-watching thread is started once.
+    pub watching: AtomicBool,
     pub mode: Mutex<Option<Mode>>,
     pub shape: Mutex<Option<Shape>>,
     pub expanded: Mutex<bool>,
@@ -195,7 +231,8 @@ pub struct IslandState {
     pub hide_tray: AtomicBool,
 }
 
-struct Target {
+#[derive(Clone, Copy)]
+pub struct Target {
     shape: Shape,
     x: i32,
     y: i32,
@@ -227,13 +264,8 @@ fn find_target(app: &AppHandle, mode: Mode) -> Option<Target> {
     if mode == Mode::Always { best_float } else { None }
 }
 
-fn place(win: &tauri::WebviewWindow, t: &Target, expanded: bool, music: bool) {
-    let size = match (expanded, music) {
-        (false, _) => COLLAPSED,
-        (true, false) => EXPANDED,
-        (true, true) => EXPANDED_MUSIC,
-    };
-    let g = geometry(t.x, t.y, t.w, t.scale, size, t.shape, t.menu_bar_px);
+fn place(win: &tauri::WebviewWindow, t: &Target) {
+    let g = geometry(t.x, t.y, t.w, t.scale, WINDOW_SIZE, t.shape, t.menu_bar_px);
     let _ = win.set_size(PhysicalSize::new(g.w, g.h));
     let _ = win.set_position(PhysicalPosition::new(g.x, g.y));
 }
@@ -249,6 +281,12 @@ pub fn configure(app: &AppHandle, mode: Mode) -> Result<&'static str, String> {
     let Some(target) = target else {
         let scheduled = state.gen.fetch_add(1, Ordering::SeqCst) + 1;
         apply_tray(app, None);
+        if let Ok(mut t) = state.target.lock() {
+            *t = None;
+        }
+        if let Ok(mut e) = state.expanded.lock() {
+            *e = false;
+        }
         if let Some(w) = existing {
             // Fade out first, then remove: a vanishing pill pops; a fading one does not.
             let _ = app.emit_to(LABEL, "island-fade", false);
@@ -274,7 +312,6 @@ pub fn configure(app: &AppHandle, mode: Mode) -> Result<&'static str, String> {
     // Wanted again: cancel any pending fade-out removal.
     state.gen.fetch_add(1, Ordering::SeqCst);
 
-    let expanded = *state.expanded.lock().map_err(|e| e.to_string())?;
     let current_shape = *state.shape.lock().map_err(|e| e.to_string())?;
     // A shape change needs a fresh page (different corners), so recreate.
     if let Some(w) = &existing {
@@ -283,9 +320,11 @@ pub fn configure(app: &AppHandle, mode: Mode) -> Result<&'static str, String> {
         }
     }
     let existing = app.get_webview_window(LABEL);
+    let mut created = false;
     let win = match existing {
         Some(w) => w,
         None => {
+            created = true;
             let url = format!("island.html?shape={}", target.shape.as_str());
             let w = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App(url.into()))
                 .title("FocusFlow Island")
@@ -309,9 +348,18 @@ pub fn configure(app: &AppHandle, mode: Mode) -> Result<&'static str, String> {
             w
         }
     };
-    let music = state.last_state.lock().ok().and_then(|g| g.as_deref().map(has_music)).unwrap_or(false);
-    place(&win, &target, expanded, music);
+    place(&win, &target);
+    if let Ok(mut t) = state.target.lock() {
+        *t = Some(target);
+    }
+    // Collapsed, the window lets every click through; it takes the mouse only while it is open.
+    let expanded = state.expanded.lock().map(|e| *e).unwrap_or(false);
+    let _ = win.set_ignore_cursor_events(!expanded);
+    start_watching(app);
     let _ = win.show();
+    if created {
+        crate::player::append_log_file("island.log", &format!("{} created shape={}\n", crate::player::now_secs(), target.shape.as_str()));
+    }
     // Fade back in if it was on its way out.
     let _ = app.emit_to(LABEL, "island-fade", true);
     *state.shape.lock().map_err(|e| e.to_string())? = Some(target.shape);
@@ -324,15 +372,67 @@ pub fn configure(app: &AppHandle, mode: Mode) -> Result<&'static str, String> {
     Ok(target.shape.as_str())
 }
 
-pub fn set_expanded(app: &AppHandle, expanded: bool) {
+/// Opens or closes the island (the page animates the shape), and gives the window the mouse only while open.
+fn set_expanded_flag(app: &AppHandle, expanded: bool) {
     let state = app.state::<IslandState>();
     if let Ok(mut e) = state.expanded.lock() {
+        if *e == expanded {
+            return;
+        }
         *e = expanded;
     }
-    let mode = state.mode.lock().ok().and_then(|m| *m);
-    if let Some(mode) = mode {
-        let _ = configure(app, mode);
+    if let Some(w) = app.get_webview_window(LABEL) {
+        let _ = w.set_ignore_cursor_events(!expanded);
     }
+    let _ = app.emit_to(LABEL, "island-expanded", expanded);
+    crate::player::append_log_file("island.log", &format!("{} {}\n", crate::player::now_secs(), if expanded { "open" } else { "close" }));
+}
+
+pub fn is_expanded(app: &AppHandle) -> bool {
+    app.state::<IslandState>().expanded.lock().map(|e| *e).unwrap_or(false)
+}
+
+/// Watches the real cursor: over the camera zone opens the island, away from the open notch closes it.
+/// (The window ignores the mouse while closed, so the page cannot do this itself; and clicking
+/// anywhere else means the cursor is elsewhere, so that closes it too.)
+fn start_watching(app: &AppHandle) {
+    let state = app.state::<IslandState>();
+    if state.watching.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let mut last_over = false;
+        let mut since = Instant::now();
+        loop {
+            std::thread::sleep(Duration::from_millis(POLL_MS));
+            let state = app.state::<IslandState>();
+            let target = state.target.lock().ok().and_then(|t| *t);
+            let Some(target) = target else {
+                last_over = false;
+                continue;
+            };
+            let Ok(cursor) = app.cursor_position() else { continue };
+            let expanded = state.expanded.lock().map(|e| *e).unwrap_or(false);
+            let music = state.last_state.lock().ok().and_then(|g| g.as_deref().map(has_music)).unwrap_or(false);
+            let size = match (expanded, music) {
+                (false, _) => COLLAPSED,
+                (true, false) => EXPANDED,
+                (true, true) => EXPANDED_MUSIC,
+            };
+            let margin = if expanded { OPEN_MARGIN_PT } else { HOT_MARGIN_PT } * target.scale;
+            let g = geometry(target.x, target.y, target.w, target.scale, size, target.shape, target.menu_bar_px);
+            let over = zone_contains(&g, cursor.x, cursor.y, margin);
+            if over != last_over {
+                last_over = over;
+                since = Instant::now();
+            }
+            if let Some(open) = decide(expanded, over, since.elapsed().as_millis() as u64) {
+                set_expanded_flag(&app, open);
+                since = Instant::now();
+            }
+        }
+    });
 }
 
 /// Heartbeat hook: follow display changes (plugging in a monitor, closing the lid).
@@ -350,18 +450,13 @@ pub fn update(app: &AppHandle, json: String) -> Result<(), String> {
         return Err("invalid island state".into());
     }
     let state = app.state::<IslandState>();
-    let music_before = state.last_state.lock().map_err(|e| e.to_string())?.as_deref().map(has_music).unwrap_or(false);
-    let music_now = has_music(&json);
     *state.last_state.lock().map_err(|e| e.to_string())? = Some(json.clone());
     // The home-screen widgets show the same summary (written only when something they show changed).
     crate::widget::publish(app, &json);
     // The island and the menu-bar popover show the same summary.
     let _ = app.emit_to(LABEL, "island-state", json.clone());
     let _ = app.emit_to(crate::popover::LABEL, "island-state", json);
-    // A music row appeared or went away while the island is open: resize it to fit.
-    if music_before != music_now && state.expanded.lock().map(|e| *e).unwrap_or(false) {
-        resync(app);
-    }
+    // (A music row appearing or going away needs no window change: the page resizes its shape.)
     Ok(())
 }
 
@@ -384,6 +479,46 @@ pub fn action(app: &AppHandle, id: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn geo() -> Geometry {
+        // 14" MacBook Pro, collapsed island: 680x76 px, flush with the top, centred on 3024 px.
+        geometry(0, 0, 3024, 2.0, COLLAPSED, Shape::Notch, 74)
+    }
+
+    #[test]
+    fn the_camera_zone_reaches_a_little_beyond_the_collapsed_island() {
+        let g = geo();
+        let m = HOT_MARGIN_PT * 2.0;
+        assert!(zone_contains(&g, 1512.0, 0.0, m), "right at the camera, top edge of the screen");
+        assert!(zone_contains(&g, f64::from(g.x) - 15.0, 40.0, m), "just left of the pill");
+        assert!(!zone_contains(&g, f64::from(g.x) - 25.0, 40.0, m), "further away is not over it");
+        assert!(!zone_contains(&g, 1512.0, f64::from(g.h) + 30.0, m), "well below it");
+    }
+
+    #[test]
+    fn the_island_opens_after_a_short_dwell_and_not_when_the_cursor_just_passes() {
+        assert_eq!(decide(false, true, 0), None);
+        assert_eq!(decide(false, true, EXPAND_DELAY_MS - 1), None);
+        assert_eq!(decide(false, true, EXPAND_DELAY_MS), Some(true));
+        assert_eq!(decide(false, false, 10_000), None, "away from a closed island: nothing happens");
+    }
+
+    #[test]
+    fn the_island_closes_when_the_cursor_stays_outside_the_open_notch() {
+        assert_eq!(decide(true, false, 0), None);
+        assert_eq!(decide(true, false, COLLAPSE_DELAY_MS - 1), None, "a wobble does not close it");
+        assert_eq!(decide(true, false, COLLAPSE_DELAY_MS), Some(false));
+        assert_eq!(decide(true, true, 10_000), None, "while hovering it stays open");
+    }
+
+    #[test]
+    fn the_open_notch_zone_is_the_open_size_so_moving_down_into_it_keeps_it_open() {
+        let open = geometry(0, 0, 3024, 2.0, EXPANDED, Shape::Notch, 74);
+        let m = OPEN_MARGIN_PT * 2.0;
+        assert!(zone_contains(&open, 1512.0, f64::from(open.h) - 10.0, m), "on the Pause button area");
+        assert!(!zone_contains(&open, 1512.0, f64::from(open.h) + 40.0, m), "below the notch it closes");
+        assert!(WINDOW_SIZE.0 >= EXPANDED_MUSIC.0 && WINDOW_SIZE.1 >= EXPANDED_MUSIC.1, "the fixed window holds the biggest shape");
+    }
 
     #[test]
     fn a_pending_removal_is_cancelled_when_the_island_is_wanted_again() {

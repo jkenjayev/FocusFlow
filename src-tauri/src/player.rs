@@ -12,8 +12,8 @@
 //!   focus block; stopping closes it.
 
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::Duration;
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, Url, WebviewUrl, WebviewWindowBuilder};
@@ -195,16 +195,112 @@ pub fn control_script(paused: bool, volume: u8) -> String {
     )
 }
 
-/// Where the nearly invisible player window sits: the bottom-left corner of the primary display, inside it
-/// (physical pixels). It has to be ON a display: a window parked far off-screen counts as hidden, and
-/// WebKit then suspends the video and will not resume it (the "plays, then silently stops" bug).
+/// A Safari user agent for the player. A bare WKWebView sends no "Version/x Safari/y" part, which YouTube
+/// can treat as an embedded app webview and serve with limited streaming (the log showed the video
+/// never buffering past about two minutes). Not a different browser: the same WebKit, named normally.
+pub const PLAYER_USER_AGENT: &str =
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15";
+
+/// Size of the player window in points. A real 16:9 player size, not a dot: YouTube slows or stops
+/// buffering for a player it thinks nobody can see (a 2x2 window fetched the first ~20 s, then starved,
+/// and seeks never arrived). The window is invisible anyway (see `start`).
+pub const PLAYER_W_PT: f64 = 480.0;
+pub const PLAYER_H_PT: f64 = 270.0;
+
+/// Where the player window sits: the bottom-left corner of the primary display, inside it (physical
+/// pixels). It has to be ON a display: a window parked far off-screen counts as hidden, and WebKit then
+/// suspends the video and will not resume it.
 pub fn corner_position(mon_x: i32, mon_y: i32, mon_h: u32, scale: f64) -> (i32, i32) {
-    let side = (PLAYER_SIDE_PT * scale).ceil() as i32;
-    (mon_x, mon_y + mon_h as i32 - side)
+    let h = (PLAYER_H_PT * scale).ceil() as i32;
+    (mon_x, mon_y + mon_h as i32 - h)
 }
 
-/// Side of the player window in points.
-pub const PLAYER_SIDE_PT: f64 = 2.0;
+// ---- the supervisor: the last rung of the recovery ladder ---------------------------------------
+// The page script recovers on its own after 4 s, 9 s and 16 s (nudge, re-seek, reload). If the position
+// has still not moved after `restart_after_secs`, the whole window is re-created at the same place.
+
+/// First restart after this long without progress; each failed restart waits 15 s longer, up to 2 min.
+pub const RESTART_BASE_SECS: u64 = 30;
+pub const RESTART_STEP_SECS: u64 = 15;
+pub const RESTART_MAX_WAIT_SECS: u64 = 120;
+/// After this many restarts in a row without 20 s of real progress in between, the app says so.
+pub const MAX_RESTARTS: u32 = 6;
+/// ... and tries again, slowly, every five minutes for as long as music is wanted.
+pub const SLOW_RETRY_SECS: u64 = 300;
+/// Seconds of continuous progress after which the restart counter starts over.
+pub const HEALTHY_AFTER_SECS: u32 = 20;
+
+pub fn restart_after_secs(attempts: u32) -> u64 {
+    (RESTART_BASE_SECS + RESTART_STEP_SECS * u64::from(attempts)).min(RESTART_MAX_WAIT_SECS)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Verdict {
+    /// Nothing to do (moving, paused on purpose, or not stuck long enough yet).
+    Fine,
+    /// Re-create the window and resume at the same position.
+    Restart,
+    /// Too many restarts failed: show an honest error, keep trying slowly.
+    Failing,
+}
+
+/// `wants_play`: the user wants music and it is not paused. `stalled_secs`: how long the position has not moved.
+pub fn verdict(wants_play: bool, stalled_secs: u64, attempts: u32) -> Verdict {
+    if !wants_play {
+        return Verdict::Fine;
+    }
+    if attempts < MAX_RESTARTS {
+        return if stalled_secs >= restart_after_secs(attempts) { Verdict::Restart } else { Verdict::Fine };
+    }
+    if stalled_secs >= SLOW_RETRY_SECS {
+        Verdict::Restart
+    } else if stalled_secs >= restart_after_secs(MAX_RESTARTS - 1) {
+        Verdict::Failing
+    } else {
+        Verdict::Fine
+    }
+}
+
+/// The page to open again to resume where the video was: the same video / playlist item, started at `pos`
+/// seconds. Only a YouTube watch page with valid ids is accepted; everything else in the URL is dropped.
+pub fn resume_url(current: &Url, pos: u32) -> Option<Url> {
+    let host_ok = current.host_str().map(|h| matches!(h, "www.youtube.com" | "youtube.com" | "m.youtube.com")).unwrap_or(false);
+    if current.scheme() != "https" || !host_ok || current.path() != "/watch" {
+        return None;
+    }
+    let (mut v, mut list, mut index) = (None, None, None);
+    for (k, val) in current.query_pairs() {
+        match k.as_ref() {
+            "v" => v = Some(val.into_owned()),
+            "list" => list = Some(val.into_owned()),
+            "index" => index = Some(val.into_owned()),
+            _ => {}
+        }
+    }
+    let v = v.filter(|x| is_id(x, 11, 11));
+    let list = list.filter(|x| is_id(x, 10, 60));
+    let index = index.filter(|i| !i.is_empty() && i.len() <= 4 && i.bytes().all(|b| b.is_ascii_digit()));
+    if v.is_none() && list.is_none() {
+        return None;
+    }
+    let mut url = Url::parse("https://www.youtube.com/watch").ok()?;
+    {
+        let mut q = url.query_pairs_mut();
+        if let Some(v) = &v {
+            q.append_pair("v", v);
+        }
+        if let Some(l) = &list {
+            q.append_pair("list", l);
+            if let Some(i) = &index {
+                q.append_pair("index", i);
+            }
+        }
+        if pos > 0 {
+            q.append_pair("t", &format!("{}s", pos.min(MAX_SECONDS)));
+        }
+    }
+    Some(url)
+}
 
 /// Longest position the page accepts (matches the longest video length it reports, in seconds).
 pub const MAX_SEEK_SECONDS: i64 = 172_800;
@@ -222,11 +318,15 @@ pub fn clamp_volume(v: i64) -> u8 {
 pub struct PlayerState {
     generation: AtomicU64,
     desired: Mutex<Desired>,
+    /// Restarts in a row without real progress in between (see `verdict`).
+    attempts: AtomicU32,
+    /// The page the user's source opens, the fallback for a restart when the window's own URL is no use.
+    source: Mutex<Option<Url>>,
 }
 
 impl Default for PlayerState {
     fn default() -> Self {
-        Self { generation: AtomicU64::new(0), desired: Mutex::new(Desired::default()) }
+        Self { generation: AtomicU64::new(0), desired: Mutex::new(Desired::default()), attempts: AtomicU32::new(0), source: Mutex::new(None) }
     }
 }
 
@@ -266,17 +366,35 @@ fn emit(app: &AppHandle, s: &Status) {
 
 pub fn start(app: &AppHandle, video: Option<String>, list: Option<String>, volume: i64) -> Result<(), String> {
     let url = build_url(video.as_deref(), list.as_deref())?;
+    let state = app.state::<PlayerState>();
+    // Every page load starts from what the user wants now, never from a default.
+    state.update(|d| *d = Desired { paused: false, volume: clamp_volume(volume) });
+    state.attempts.store(0, Ordering::SeqCst);
+    if let Ok(mut src) = state.source.lock() {
+        *src = Some(url.clone());
+    }
+    launch(app, url)
+}
+
+/// Re-creates the window at the same place in the video (the supervisor's last resort).
+fn restart(app: &AppHandle, resume_pos: u32) -> Result<(), String> {
+    let state = app.state::<PlayerState>();
+    let current = app.get_webview_window(LABEL).and_then(|w| w.url().ok());
+    let url = current
+        .as_ref()
+        .and_then(|u| resume_url(u, resume_pos))
+        .or_else(|| state.source.lock().ok().and_then(|s| s.clone()).and_then(|u| resume_url(&u, resume_pos)))
+        .ok_or_else(|| "nothing to restart".to_string())?;
+    launch(app, url)
+}
+
+/// Opens the player window on `url` and starts watching it.
+fn launch(app: &AppHandle, url: Url) -> Result<(), String> {
     close(app);
-    let gen = app
-        .state::<PlayerState>()
-        .generation
-        .fetch_add(1, Ordering::SeqCst)
-        + 1;
+    let gen = app.state::<PlayerState>().generation.fetch_add(1, Ordering::SeqCst) + 1;
     emit(app, &Status::of("loading"));
 
-    let vol = clamp_volume(volume);
-    let want = app.state::<PlayerState>().update(|d| *d = Desired { paused: false, volume: vol });
-    // Every page load starts from what the user wants now, never from a default.
+    let want = app.state::<PlayerState>().desired();
     let script = format!("{PAGE_SCRIPT}\n{}", control_script(want.paused, want.volume));
     let (cx, cy) = app
         .primary_monitor()
@@ -286,7 +404,7 @@ pub fn start(app: &AppHandle, video: Option<String>, list: Option<String>, volum
         .unwrap_or((0, 0));
     let win = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::External(url))
         .title("FocusFlow music")
-        .inner_size(PLAYER_SIDE_PT, PLAYER_SIDE_PT)
+        .inner_size(PLAYER_W_PT, PLAYER_H_PT)
         .decorations(false)
         .resizable(false)
         .shadow(false)
@@ -294,13 +412,15 @@ pub fn start(app: &AppHandle, video: Option<String>, list: Option<String>, volum
         .skip_taskbar(true)
         .visible_on_all_workspaces(true)
         .initialization_script(&script)
+        .user_agent(PLAYER_USER_AGENT)
         // Without this WebKit slows or suspends the page's timers and media handling.
         .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)
         .on_navigation(|u| allowed_url(u))
         .build()
         .map_err(|e| e.to_string())?;
-    // Kept on a display (so the page counts as visible and the video is never suspended), but a
-    // 2 pt dot that is almost transparent, above every window (the break overlay too), and ignores the mouse.
+    // Kept ON a display at a real player size (so the page counts as visible and YouTube keeps
+    // buffering), but invisible: almost transparent, above every window (the break overlay too),
+    // and it ignores the mouse, so clicks go to whatever is underneath.
     let _ = win.set_position(PhysicalPosition::new(cx, cy));
     let _ = win.set_ignore_cursor_events(true);
     crate::level::set(&win, crate::level::PLAYER);
@@ -333,41 +453,81 @@ pub fn log_line(epoch_secs: u64, want: Desired, fragment: &str) -> String {
 }
 
 fn append_log(line: &str) {
+    append_log_file("player.log", line);
+}
+
+/// Appends one line to `~/Library/Logs/FocusFlow/<name>` (best effort, size-bounded like the player log).
+pub fn append_log_file(name: &str, line: &str) {
     use std::io::Write;
     let Some(home) = std::env::var_os("HOME") else { return };
     let dir = std::path::Path::new(&home).join("Library/Logs/FocusFlow");
     if std::fs::create_dir_all(&dir).is_err() {
         return;
     }
-    let file = dir.join("player.log");
+    let file = dir.join(name);
     if std::fs::metadata(&file).map(|m| m.len() > LOG_MAX_BYTES).unwrap_or(false) {
-        let _ = std::fs::rename(&file, dir.join("player.log.1"));
+        let _ = std::fs::rename(&file, dir.join(format!("{name}.1")));
     }
     if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&file) {
         let _ = f.write_all(line.as_bytes());
     }
 }
 
-fn now_secs() -> u64 {
+pub fn now_secs() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
 fn monitor(app: AppHandle, gen: u64) {
     let mut last: Option<Status> = None;
     let mut ticks: u64 = 0;
+    let mut last_pos: Option<u32> = None;
+    let mut still_since = Instant::now();
+    let mut healthy_ticks: u32 = 0;
     append_log(&format!("{} --- player window started\n", now_secs()));
     loop {
         std::thread::sleep(Duration::from_millis(1000));
-        let current = app.state::<PlayerState>().generation.load(Ordering::SeqCst);
-        if current != gen {
+        let state = app.state::<PlayerState>();
+        if state.generation.load(Ordering::SeqCst) != gen {
             return;
         }
         let Some(win) = app.get_webview_window(LABEL) else { return };
-        let want = app.state::<PlayerState>().desired();
+        let want = state.desired();
         let _ = win.eval(&control_script(want.paused, want.volume));
         let Ok(url) = win.url() else { continue };
-        let status = status_from_url(&url);
+        let mut status = status_from_url(&url);
         ticks += 1;
+
+        // Supervision: is the position really moving while music is wanted?
+        let advanced = status.position.is_some() && status.position != last_pos;
+        let stuck_state = matches!(status.state, "playing" | "loading" | "error");
+        if want.paused || !stuck_state || advanced {
+            still_since = Instant::now();
+        }
+        if advanced && !want.paused {
+            healthy_ticks += 1;
+            if healthy_ticks >= HEALTHY_AFTER_SECS {
+                state.attempts.store(0, Ordering::SeqCst);
+            }
+        } else {
+            healthy_ticks = 0;
+        }
+        last_pos = status.position.or(last_pos);
+        let attempts = state.attempts.load(Ordering::SeqCst);
+        match verdict(!want.paused && stuck_state, still_since.elapsed().as_secs(), attempts) {
+            Verdict::Restart => {
+                append_log(&format!("{} RESTART attempt={} stalled={}s pos={}\n", now_secs(), attempts + 1, still_since.elapsed().as_secs(), last_pos.unwrap_or(0)));
+                state.attempts.fetch_add(1, Ordering::SeqCst);
+                if restart(&app, last_pos.unwrap_or(0)).is_ok() {
+                    return; // the new window has its own monitor
+                }
+                still_since = Instant::now();
+            }
+            Verdict::Failing => {
+                status = Status::error("Can't play right now (is YouTube reachable?). FocusFlow keeps trying.");
+            }
+            Verdict::Fine => {}
+        }
+
         let changed = last.as_ref() != Some(&status);
         if changed || ticks % LOG_EVERY_SECS == 0 {
             append_log(&log_line(now_secs(), want, url.fragment().unwrap_or("(no report yet)")));
@@ -565,10 +725,10 @@ mod tests {
 
     #[test]
     fn the_player_window_sits_inside_the_primary_display_not_far_off_screen() {
-        // 14" MacBook Pro, 2x: the 2 pt dot is 4 px, flush with the bottom-left corner.
-        assert_eq!(corner_position(0, 0, 1964, 2.0), (0, 1960));
+        // 14" MacBook Pro, 2x: the 480x270 pt player is 540 px high, flush with the bottom-left corner.
+        assert_eq!(corner_position(0, 0, 1964, 2.0), (0, 1964 - 540));
         // A display placed left of / above the origin keeps its own offset.
-        assert_eq!(corner_position(-1920, -200, 1080, 1.0), (-1920, -200 + 1080 - 2));
+        assert_eq!(corner_position(-1920, -200, 1080, 1.0), (-1920, -200 + 1080 - 270));
         let (x, y) = corner_position(0, 0, 982, 1.0);
         assert!(x >= 0 && y >= 0, "never a large negative position like the old (-20000, -20000)");
     }
@@ -581,6 +741,79 @@ mod tests {
         assert_eq!(l.matches('\n').count(), 1);
         assert_eq!(log_fragment("ff-paused"), "ff-paused");
         assert!(log_line(1, Desired { paused: true, volume: 0 }, "x").contains("want=paused"));
+    }
+
+    #[test]
+    fn the_player_announces_itself_as_safari() {
+        assert!(PLAYER_USER_AGENT.contains("Safari/") && PLAYER_USER_AGENT.contains("Version/"));
+        assert!(PLAYER_USER_AGENT.starts_with("Mozilla/5.0 (Macintosh;"));
+    }
+
+    #[test]
+    fn the_player_is_a_real_player_size_not_a_dot() {
+        // A 2x2 window starved YouTube's buffering and made seeks hang.
+        assert!(PLAYER_W_PT >= 320.0 && PLAYER_H_PT >= 180.0);
+        assert!((PLAYER_W_PT / PLAYER_H_PT - 16.0 / 9.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn restarts_come_later_each_time_up_to_two_minutes() {
+        assert_eq!(restart_after_secs(0), 30);
+        assert_eq!(restart_after_secs(1), 45);
+        assert_eq!(restart_after_secs(5), 105);
+        assert_eq!(restart_after_secs(6), 120);
+        assert_eq!(restart_after_secs(50), 120);
+    }
+
+    #[test]
+    fn the_supervisor_leaves_working_and_paused_music_alone() {
+        assert_eq!(verdict(false, 9999, 0), Verdict::Fine, "paused on purpose");
+        assert_eq!(verdict(true, 0, 0), Verdict::Fine);
+        assert_eq!(verdict(true, 29, 0), Verdict::Fine, "the page's own ladder gets 30 s first");
+    }
+
+    #[test]
+    fn the_supervisor_restarts_a_stuck_player_then_admits_defeat_and_keeps_trying_slowly() {
+        assert_eq!(verdict(true, 30, 0), Verdict::Restart);
+        assert_eq!(verdict(true, 44, 1), Verdict::Fine);
+        assert_eq!(verdict(true, 45, 1), Verdict::Restart);
+        // After MAX_RESTARTS failures: an honest error once the next restart would have been due ...
+        assert_eq!(verdict(true, 10, MAX_RESTARTS), Verdict::Fine);
+        assert_eq!(verdict(true, 120, MAX_RESTARTS), Verdict::Failing);
+        assert_eq!(verdict(true, 299, MAX_RESTARTS), Verdict::Failing);
+        // ... and a new try every five minutes.
+        assert_eq!(verdict(true, SLOW_RETRY_SECS, MAX_RESTARTS), Verdict::Restart);
+    }
+
+    fn u(s: &str) -> Url {
+        Url::parse(s).unwrap()
+    }
+
+    #[test]
+    fn resume_url_keeps_the_item_and_starts_at_the_position() {
+        let r = resume_url(&u("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLabcdefghijkl&index=3&pp=junk&t=5s#ff-playing&p=9"), 1957).unwrap();
+        assert_eq!(r.as_str(), "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLabcdefghijkl&index=3&t=1957s");
+        assert_eq!(resume_url(&u("https://www.youtube.com/watch?v=dQw4w9WgXcQ"), 0).unwrap().as_str(), "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+        assert!(resume_url(&u("https://www.youtube.com/watch?list=PLabcdefghijkl"), 12).unwrap().as_str().ends_with("list=PLabcdefghijkl&t=12s"));
+    }
+
+    #[test]
+    fn resume_url_refuses_anything_that_is_not_a_clean_youtube_watch_page() {
+        for bad in [
+            "http://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            "https://evil.example/watch?v=dQw4w9WgXcQ",
+            "https://www.youtube.com.evil.example/watch?v=dQw4w9WgXcQ",
+            "https://www.youtube.com/results?v=dQw4w9WgXcQ",
+            "https://www.youtube.com/watch?v=short",
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ%27%3Balert",
+            "https://www.youtube.com/watch",
+            "https://consent.youtube.com/m?continue=x",
+        ] {
+            assert!(resume_url(&u(bad), 5).is_none(), "{bad}");
+        }
+        // a bad index is dropped, not passed on
+        let r = resume_url(&u("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLabcdefghijkl&index=3;x"), 0).unwrap();
+        assert!(!r.as_str().contains("index"));
     }
 
     #[test]

@@ -264,6 +264,13 @@ fn find_target(app: &AppHandle, mode: Mode) -> Option<Target> {
     if mode == Mode::Always { best_float } else { None }
 }
 
+/// Whether `configure` has to call `show()`. On macOS `show()` makes the window the key window, which
+/// takes focus from whatever has it (the menu-bar popover closes itself on focus loss). `configure`
+/// also runs from the 5 s heartbeat, so an island that is already on screen must not be shown again.
+pub fn needs_show(already_visible: bool) -> bool {
+    !already_visible
+}
+
 fn place(win: &tauri::WebviewWindow, t: &Target) {
     let g = geometry(t.x, t.y, t.w, t.scale, WINDOW_SIZE, t.shape, t.menu_bar_px);
     let _ = win.set_size(PhysicalSize::new(g.w, g.h));
@@ -356,7 +363,9 @@ pub fn configure(app: &AppHandle, mode: Mode) -> Result<&'static str, String> {
     let expanded = state.expanded.lock().map(|e| *e).unwrap_or(false);
     let _ = win.set_ignore_cursor_events(!expanded);
     start_watching(app);
-    let _ = win.show();
+    if needs_show(win.is_visible().unwrap_or(false)) {
+        let _ = win.show();
+    }
     if created {
         crate::player::append_log_file("island.log", &format!("{} created shape={}\n", crate::player::now_secs(), target.shape.as_str()));
     }
@@ -493,6 +502,12 @@ mod tests {
         assert!(zone_contains(&g, f64::from(g.x) - 15.0, 40.0, m), "just left of the pill");
         assert!(!zone_contains(&g, f64::from(g.x) - 25.0, 40.0, m), "further away is not over it");
         assert!(!zone_contains(&g, 1512.0, f64::from(g.h) + 30.0, m), "well below it");
+    }
+
+    #[test]
+    fn a_visible_island_is_not_shown_again_so_it_never_steals_focus_from_the_popover() {
+        assert!(!needs_show(true), "the heartbeat re-configures every 5 s: no show() when already on screen");
+        assert!(needs_show(false), "a new or hidden island must be shown");
     }
 
     #[test]

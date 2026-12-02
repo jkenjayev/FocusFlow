@@ -194,6 +194,7 @@ export class AppController {
       await this.platform.events.onTrayAction((id) => {
         if (id === 'toggle') this.toggle();
         if (id === 'skip') this.skip();
+        if (id === 'break') this.startBreak();
         if (id === 'settings') this.setTab('settings');
         if (id === 'dashboard') this.setTab('dashboard');
         if (id === 'redo') this.redoCycle();
@@ -279,6 +280,11 @@ export class AppController {
   };
   skip = (): void => {
     if (!this.refuseIfLocked()) this.act(() => this.engine.skip());
+  };
+  /** "Start break": end the running focus early (counted as completed) and begin its break now. */
+  startBreak = (): void => {
+    if (this.engine.getSnapshot().kind !== 'focus') return;
+    this.act(() => this.engine.startBreakNow());
   };
   reset = (): void => {
     if (!this.refuseIfLocked()) this.act(() => this.engine.reset());

@@ -9,7 +9,7 @@ import { MusicProgress } from './MusicProgress';
 import { islandSeconds } from './IslandView';
 import { IconAlert, IconCalendar, IconChart, IconHeart, IconFlame, IconLock, IconPause, IconPlay, IconReset } from './Icons';
 
-export type PopoverAction = 'toggle' | 'skip' | 'open' | 'settings' | 'dashboard' | 'redo' | 'close' | 'like' | 'music' | 'quit';
+export type PopoverAction = 'toggle' | 'skip' | 'break' | 'open' | 'settings' | 'dashboard' | 'redo' | 'close' | 'like' | 'music' | 'quit';
 
 export interface PopoverViewProps {
   state: IslandState;
@@ -101,6 +101,9 @@ export function PopoverView({ state, now, onAction, onSeek }: PopoverViewProps) 
         <button className="pop-play" aria-label={tr(running ? 'common.pause' : state.status === 'paused' ? 'common.resume' : 'common.start')} onClick={() => act('toggle')}>
           {running ? <IconPause width={22} height={22} /> : <IconPlay width={22} height={22} />}
         </button>
+      )}
+      {state.kind === 'focus' && state.status !== 'idle' && !state.locked && (
+        <button className="pop-break" onClick={() => act('break')}>{tr('windows.startBreak')}</button>
       )}
 
       {state.music && (

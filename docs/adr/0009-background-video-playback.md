@@ -21,3 +21,6 @@ Status: accepted (2026-11-30). Replaces "play in a hidden 2x2 window and trust t
 - If YouTube changes how it treats embedded webviews again, the player log (`dg` buffer, `dq` quality/state/ad/size) shows it at once, and the recovery ladder keeps the music going meanwhile.
 - A 480x270 invisible window sits in the bottom-left corner; it takes no clicks.
 - Not verified by listening to hours of real playback: the ladder is tested against a simulated page and the supervisor as pure functions; the log is how to check the real thing.
+
+## Addendum (2026-12-02): ads
+The log showed a loop: a pre-roll ad stalls at position 0, the page reloads at 16 s, the supervisor re-creates the window at 30 s, and every reload fetches another ad; the resume position was the ad's 0, so the track began again. Decision: the page reports an ad (`&a=1`, from `ad-showing`); during an ad it only nudges playback (no seek, no reload), the supervisor waits 240 s (`AD_GRACE_SECS`) before restarting, and restarts resume at the last position of the real video (`content_pos`), never the ad's. Cost: a dead ad can hold the music silent for up to 4 minutes.

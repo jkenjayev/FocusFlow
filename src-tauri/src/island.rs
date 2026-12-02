@@ -208,7 +208,7 @@ pub fn has_music(state_json: &str) -> bool {
 /// Only these ids may be sent from the island to the timer.
 /// ("settings" also brings the main window to the front, see `action`.)
 pub fn valid_action(id: &str) -> bool {
-    matches!(id, "toggle" | "skip" | "music" | "settings")
+    matches!(id, "toggle" | "skip" | "break" | "music" | "settings")
 }
 
 pub fn valid_state(json: &str) -> bool {
@@ -548,6 +548,12 @@ mod tests {
     fn settings_is_an_allowed_island_action() {
         assert!(valid_action("settings"));
         assert!(!valid_action("settings;x") && !valid_action("Settings"));
+    }
+
+    #[test]
+    fn break_is_an_allowed_island_action() {
+        assert!(valid_action("break"));
+        assert!(!valid_action("Break") && !valid_action("break;x") && !valid_action("breaks"));
     }
 
     #[test]

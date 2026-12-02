@@ -1,7 +1,11 @@
 # Changelog
 
 ## [Unreleased]
+### Added
+- "Start break" button in the notch panel and the popover: ends the running focus early (counted as completed, with the time spent) and starts the break at once.
+
 ### Fixed
+- Background YouTube no longer starts again from the beginning after a while: ads are no longer reloaded or restarted as if they were stalls, and a restart resumes at the music's last position, not the ad's.
 - The paused notch no longer cuts off its pause mark: the pause icon now sits beside the clock on one line instead of wrapping below it.
 
 ## [0.1.1] - 2026-11-30

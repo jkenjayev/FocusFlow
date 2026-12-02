@@ -28,6 +28,8 @@ function page(over: { duration?: number; withPlayer?: boolean; top?: boolean; ti
     getPlaylist: undefined as undefined | (() => string[] | null),
     pauseVideo: vi.fn(() => { video.paused = true; }),
     playVideo: vi.fn(() => { video.paused = false; }),
+    ad: false,
+    classList: { contains: (c: string) => c === 'ad-showing' && player.ad === true },
   };
   const doc = {
     title: over.title ?? 'Lofi Radio - YouTube',
@@ -345,6 +347,69 @@ describe('the YouTube page script', () => {
       after(p, 5000);
       expect(p.player.seekTo).toHaveBeenCalledWith(12.7, true);
       vi.useRealTimers();
+    });
+
+    describe('during an ad', () => {
+      const inAd = () => {
+        const p = frozen();
+        // The music played to 12.7 s, then an ad took over the <video> and its position froze at 0.
+        p.player.ad = true;
+        p.video.currentTime = 0;
+        p.tick();
+        p.player.playVideo.mockClear();
+        return p;
+      };
+
+      it('says so in the report', () => {
+        const p = inAd();
+        expect(p.loc.hash).toContain('&a=1');
+        p.player.ad = false;
+        p.tick();
+        expect(p.loc.hash).not.toContain('&a=1');
+        vi.useRealTimers();
+      });
+
+      it('only pushes playback: no seek and no reload, however long the ad stalls (up to the give-up time)', () => {
+        const p = inAd();
+        after(p, 5000);
+        expect(p.player.playVideo).toHaveBeenCalledTimes(1);
+        after(p, 60000);
+        after(p, 60000);
+        expect(p.player.seekTo).not.toHaveBeenCalled();
+        expect(p.loc.reload).not.toHaveBeenCalled();
+        vi.useRealTimers();
+      });
+
+      it('gives up on an ad stuck for minutes: reloads, remembering the music\'s place, not the ad\'s', () => {
+        const p = inAd();
+        after(p, 241000);
+        expect(p.loc.reload).toHaveBeenCalledTimes(1);
+        expect(sessionStorage.getItem('ffpos')).toBe('12');
+        sessionStorage.removeItem('ffpos');
+        vi.useRealTimers();
+      });
+
+      it('does not jump the ad to the remembered place; it goes back once the real video plays', () => {
+        vi.useFakeTimers();
+        sessionStorage.setItem('ffpos', '90');
+        const p = page();
+        p.player.ad = true;
+        p.video.currentTime = 2;
+        p.tick();
+        vi.advanceTimersByTime(3000);
+        p.video.currentTime = 4;
+        p.tick();
+        expect(p.player.seekTo).not.toHaveBeenCalled();
+        expect(sessionStorage.getItem('ffpos')).toBe('90');
+        p.player.ad = false;
+        p.video.currentTime = 1;
+        p.tick();
+        vi.advanceTimersByTime(2000);
+        p.video.currentTime = 3;
+        p.tick();
+        expect(p.player.seekTo).toHaveBeenCalledWith(90, true);
+        vi.useRealTimers();
+      });
     });
 
     it('rung 3, after 16 s: reloads the page, remembers the place, and not again within 45 s', () => {

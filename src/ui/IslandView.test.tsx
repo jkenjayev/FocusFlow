@@ -40,6 +40,24 @@ describe('IslandView', () => {
     expect(screen.getByText('3/8 today')).toBeTruthy();
   });
 
+  it('expanded focus: "Start break" calls back with break', () => {
+    const onAction = vi.fn();
+    view({}, true, onAction);
+    fireEvent.click(screen.getByRole('button', { name: 'Start break' }));
+    expect(onAction).toHaveBeenCalledWith('break');
+  });
+
+  it('"Start break" is offered while paused, and not before focus started or during a break', () => {
+    view({ status: 'paused', endsAt: null, remainingMs: 60_000 }, true);
+    expect(screen.getByRole('button', { name: 'Start break' })).toBeTruthy();
+    cleanup();
+    view({ status: 'idle', endsAt: null, remainingMs: 1_500_000 }, true);
+    expect(screen.queryByRole('button', { name: 'Start break' })).toBeNull();
+    cleanup();
+    view({ kind: 'shortBreak' }, true);
+    expect(screen.queryByRole('button', { name: 'Start break' })).toBeNull();
+  });
+
   it('firm break: no buttons at all, just a note', () => {
     view({ kind: 'shortBreak', locked: true }, true);
     expect(screen.queryByRole('button')).toBeNull();

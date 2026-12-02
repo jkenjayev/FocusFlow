@@ -330,6 +330,33 @@ describe('firm and flexible break mode', () => {
     expect(skipped[0]).toMatchObject({ completed: false });
   });
 
+  it('start break: a running focus is recorded as completed and the break runs at once', async () => {
+    c.start();
+    clock.advance(10 * 60_000);
+    c.startBreak();
+    await c.idle();
+    expect(store.getState().snapshot).toMatchObject({ kind: 'shortBreak', status: 'running' });
+    const focus = store.getState().records.filter((r) => r.kind === 'focus');
+    expect(focus).toHaveLength(1);
+    expect(focus[0]).toMatchObject({ completed: true, actualSeconds: 600 });
+  });
+
+  it('start break: does nothing while a break is the current phase', async () => {
+    await finishFocus(); // short break running
+    c.startBreak();
+    await c.idle();
+    expect(store.getState().snapshot).toMatchObject({ kind: 'shortBreak', status: 'running' });
+    expect(store.getState().records.filter((r) => r.kind === 'focus')).toHaveLength(1);
+  });
+
+  it('start break from the notch or popover arrives as the "break" tray action', async () => {
+    c.start();
+    clock.advance(5 * 60_000);
+    env.trayHandlers?.[0]?.('break');
+    await c.idle();
+    expect(store.getState().snapshot).toMatchObject({ kind: 'shortBreak', status: 'running' });
+  });
+
   it('firm: skip, pause and reset are all refused during a break and the break keeps running', async () => {
     await c.updateSettings({ breakMode: 'firm' });
     await finishFocus();

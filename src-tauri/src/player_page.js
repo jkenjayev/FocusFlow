@@ -24,6 +24,11 @@
   var lastPos = -1, lastMove = Date.now(), level = 0, lastReload = 0, seekTarget = null, seekAt = 0;
   var STALL_REPORT_MS = 3000, NUDGE_MS = 4000, KICK_MS = 9000, RELOAD_MS = 16000, RELOAD_GAP_MS = 45000;
   var lastSoftUnmute = 0, lastQuality = 0, lastPrompt = 0;
+  // Ads. While one is showing, the <video> is the ad: its position is not the music's, a seek or a reload
+  // would only fetch another ad (a reload loop was seen in the log: ad, stall, reload, new ad ...), and the
+  // music's own place must survive. So during an ad: only nudge playback, never seek or reload, and keep
+  // the last place of the real video in `contentPos` for a reload or a restart after the ad.
+  var AD_GIVE_UP_MS = 240000, contentPos = 0;
 
   function title() {
     var t = (document.title || '').replace(/^\(\d+\)\s*/, '').replace(/\s*-\s*YouTube\s*$/, '');
@@ -57,6 +62,10 @@
     return q + '.' + st + '.' + ad + '.' + sz;
   }
 
+  function adShowing() {
+    try { var p = playerEl(); return !!(p && p.classList && p.classList.contains('ad-showing')); } catch (e) { return false; }
+  }
+
   function report(state, v, silent) {
     var want = '#ff-' + state + '&t=' + encodeURIComponent(title());
     if (v) {
@@ -66,6 +75,7 @@
       if (len !== null && len > 0 && len < 172800) want += '&d=' + len;
     }
     if (silent) want += '&m=1';
+    if (adShowing()) want += '&a=1';
     if (v) want += '&dq=' + diagPlayer() + '&dg=' + diag(v);
     if (location.hash !== want) {
       try { history.replaceState(history.state, '', location.pathname + location.search + want); } catch (e) {}
@@ -214,6 +224,7 @@
    *  the log: after a reload the position was 0, not where it had been). */
   var startedAt = 0;
   function restorePosition(v, now) {
+    if (adShowing()) return; // the ad is not the video: wait for the real one before going back
     if (!startedAt && v.readyState >= 3 && !v.paused && v.currentTime > 0.3) startedAt = now;
     if (!startedAt || now - startedAt < 1500) return;
     var saved = null;
@@ -242,6 +253,15 @@
 
   /** The recovery ladder: each rung is used once per stall, the next only if the stall goes on. */
   function recover(v, stalled) {
+    if (adShowing()) {
+      // Never seek or reload an ad (see `AD_GIVE_UP_MS`); push playback once, and give up only after minutes.
+      if (stalled < AD_GIVE_UP_MS) {
+        if (stalled >= NUDGE_MS && level < 1) { level = 1; playIt(v); }
+        return;
+      }
+      if (level < 3) { level = 3; reloadAt(contentPos); }
+      return;
+    }
     var at = seekTarget !== null ? seekTarget : (typeof v.currentTime === 'number' ? v.currentTime : 0);
     if (stalled >= RELOAD_MS && level < 3) { level = 3; reloadAt(at); return; }
     if (stalled >= KICK_MS && level < 2) { level = 2; jump(v, at); playIt(v); return; }
@@ -293,6 +313,7 @@
       clicks = 0;
     }
     var stalled = stalledFor(v, now);
+    if (!adShowing() && typeof v.currentTime === 'number' && v.currentTime > 0) contentPos = v.currentTime;
     if (stalled > 0) recover(v, stalled);
     // Only "playing" while the position really moves; a frozen or seeking video is "loading".
     var moving = !v.paused && stalled < STALL_REPORT_MS && !(v.seeking && stalled > 0);

@@ -69,7 +69,7 @@ pub fn position(anchor: (f64, f64, f64, f64), win: (f64, f64), mon: (f64, f64, f
 }
 
 pub fn valid_action(id: &str) -> bool {
-    matches!(id, "toggle" | "skip" | "open" | "settings" | "dashboard" | "redo" | "close" | "like" | "music" | "quit")
+    matches!(id, "toggle" | "skip" | "break" | "open" | "settings" | "dashboard" | "redo" | "close" | "like" | "music" | "quit")
 }
 
 /// True when this click should be ignored because the popover just closed itself.
@@ -259,10 +259,10 @@ mod tests {
 
     #[test]
     fn only_known_actions_are_accepted() {
-        for ok in ["toggle", "skip", "open", "settings", "dashboard", "redo", "close", "like", "music", "quit"] {
+        for ok in ["toggle", "skip", "break", "open", "settings", "dashboard", "redo", "close", "like", "music", "quit"] {
             assert!(valid_action(ok));
         }
-        for bad in ["", "reset", "rm", "toggle;", "Quit", "open ", "redo cycle"] {
+        for bad in ["", "reset", "rm", "break;", "Break", "toggle;", "Quit", "open ", "redo cycle"] {
             assert!(!valid_action(bad), "{bad:?}");
         }
     }

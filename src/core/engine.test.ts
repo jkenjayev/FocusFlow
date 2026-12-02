@@ -43,6 +43,55 @@ describe('TimerEngine', () => {
     expect(ctx.engine.getSnapshot()).toMatchObject({ kind: 'shortBreak', status: 'idle', focusCountInCycle: 1 });
   });
 
+  it('startBreakNow: ends focus early as completed (time spent) and starts the break at once', () => {
+    ctx.engine.start();
+    ctx.clock.advance(10 * MIN);
+    ctx.engine.startBreakNow();
+    const ended = ctx.events.find((e) => e.type === 'phaseEnded');
+    expect(ended).toMatchObject({ reason: 'completed', record: { kind: 'focus', completed: true, actualSeconds: 600, plannedSeconds: 1500 } });
+    expect(ctx.engine.getSnapshot()).toMatchObject({ kind: 'shortBreak', status: 'running', focusCountInCycle: 1 });
+    expect(ctx.events.at(-1)).toMatchObject({ type: 'phaseStarted' });
+  });
+
+  it('startBreakNow: works from a paused focus using the time already spent', () => {
+    ctx.engine.start();
+    ctx.clock.advance(5 * MIN);
+    ctx.engine.pause();
+    ctx.clock.advance(30 * MIN);
+    ctx.engine.startBreakNow();
+    const ended = ctx.events.find((e) => e.type === 'phaseEnded');
+    expect(ended).toMatchObject({ record: { actualSeconds: 300, completed: true } });
+    expect(ctx.engine.getSnapshot()).toMatchObject({ kind: 'shortBreak', status: 'running' });
+  });
+
+  it('startBreakNow: the last focus of a cycle leads to the long break', () => {
+    const c = make({ focusSessionsBeforeLongBreak: 1 });
+    c.engine.start();
+    c.clock.advance(MIN);
+    c.engine.startBreakNow();
+    expect(c.engine.getSnapshot()).toMatchObject({ kind: 'longBreak', status: 'running' });
+  });
+
+  it('startBreakNow: a few seconds of focus is noise (no record) but the break still starts', () => {
+    ctx.engine.start();
+    ctx.clock.advance((MIN_RECORDED_SECONDS - 1) * 1000);
+    ctx.engine.startBreakNow();
+    expect(ctx.events.find((e) => e.type === 'phaseEnded')).toMatchObject({ record: null });
+    expect(ctx.engine.getSnapshot()).toMatchObject({ kind: 'shortBreak', status: 'running' });
+  });
+
+  it('startBreakNow: ignored when idle or already on a break', () => {
+    ctx.engine.startBreakNow();
+    expect(ctx.engine.getSnapshot()).toMatchObject({ kind: 'focus', status: 'idle' });
+    ctx.engine.start();
+    ctx.clock.advance(MIN);
+    ctx.engine.startBreakNow();
+    const before = ctx.events.length;
+    ctx.engine.startBreakNow();
+    expect(ctx.events.length).toBe(before);
+    expect(ctx.engine.getSnapshot()).toMatchObject({ kind: 'shortBreak', status: 'running' });
+  });
+
   it('auto-starts breaks when configured', () => {
     const c = make({ autoStartBreaks: true });
     c.engine.start();

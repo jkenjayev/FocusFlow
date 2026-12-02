@@ -11,7 +11,7 @@ export interface IslandViewProps {
   now: number;
   shape: 'notch' | 'float';
   expanded: boolean;
-  onAction: (id: 'toggle' | 'skip' | 'music' | 'settings') => void;
+  onAction: (id: 'toggle' | 'skip' | 'break' | 'music' | 'settings') => void;
   /** Jump to this many seconds in the background video (the progress bar is then clickable). */
   onSeek?: (seconds: number) => void;
 }
@@ -84,6 +84,7 @@ export function IslandView({ state, now, shape, expanded, onAction, onSeek }: Is
             ) : (
               <>
                 <button className="main" onClick={() => onAction('toggle')}>{tr(running ? 'common.pause' : state.status === 'paused' ? 'common.resume' : 'common.start')}</button>
+                {state.kind === 'focus' && state.status !== 'idle' && <button onClick={() => onAction('break')}>{tr('windows.startBreak')}</button>}
                 <button onClick={() => onAction('skip')}>{tr(state.kind === 'focus' ? 'windows.island.abandon' : 'windows.skipBreak')}</button>
                 <button className="gear" aria-label={tr('windows.pop.settings')} title={tr('windows.pop.settings')} onClick={() => onAction('settings')}><IconGear width={16} height={16} /></button>
               </>

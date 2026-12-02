@@ -71,6 +71,17 @@ describe('IslandView', () => {
     view({ status: 'paused', endsAt: null, remainingMs: 60_000 }, true);
     expect(screen.getByRole('button', { name: 'Resume' })).toBeTruthy();
   });
+
+  it('paused: the bar shows a pause icon beside the clock, not a text glyph that can wrap', () => {
+    view({ status: 'paused', endsAt: null, remainingMs: 60_000 });
+    expect(screen.getByTestId('paused-mark')).toBeTruthy();
+    expect(screen.getByLabelText('Focus time left').textContent).toBe('01:00');
+  });
+
+  it('running: no pause icon in the bar', () => {
+    view();
+    expect(screen.queryByTestId('paused-mark')).toBeNull();
+  });
 });
 
 describe('IslandView music', () => {

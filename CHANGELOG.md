@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+### Fixed
+- The paused notch no longer cuts off its pause mark: the pause icon now sits beside the clock on one line instead of wrapping below it.
+
 ## [0.1.1] - 2026-11-30
 ### Fixed
 - The notch opens and closes smoothly: it opens when the cursor rests on the camera and closes when the cursor leaves the open notch or clicks elsewhere; the shape morphs instead of the window snapping, and a closed notch no longer blocks clicks.

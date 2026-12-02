@@ -96,6 +96,11 @@ describe('IslandView', () => {
     expect(screen.getByLabelText('Focus time left').textContent).toBe('01:00');
   });
 
+  it('the bar clock carries no global class (a bare ".clock" is the 76px dashboard clock)', () => {
+    view({ status: 'paused', endsAt: null, remainingMs: 60_000 });
+    expect(screen.getByLabelText('Focus time left').querySelector('.clock')).toBeNull();
+  });
+
   it('running: no pause icon in the bar', () => {
     view();
     expect(screen.queryByTestId('paused-mark')).toBeNull();

@@ -55,7 +55,7 @@ export function IslandView({ state, now, shape, expanded, onAction, onSeek }: Is
       <div className="bar">
         <div className="left">{playing ? <Equalizer active bars={3} /> : <span className="pulse" />} {label}</div>
         <div aria-hidden="true" />
-        <div className="right" aria-label={tr('windows.timeLeft', { phase: label })}><span className="clock">{formatClock(seconds)}</span>{state.status === 'paused' && <IconPause className="paused-mark" width={11} height={11} aria-hidden="true" data-testid="paused-mark" />}</div>
+        <div className="right" aria-label={tr('windows.timeLeft', { phase: label })}><span>{formatClock(seconds)}</span>{state.status === 'paused' && <IconPause className="paused-mark" width={11} height={11} aria-hidden="true" data-testid="paused-mark" />}</div>
       </div>
       {mounted && (
         <div className={`panel${open ? ' open' : ''}`} aria-hidden={open ? undefined : true}>

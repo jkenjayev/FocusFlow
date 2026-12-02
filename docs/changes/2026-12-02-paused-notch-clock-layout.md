@@ -12,3 +12,6 @@ The glyph was appended to the clock text. In the 38px-tall bar it wrapped under 
 
 ## Rollback
 Revert the commit. Files: `src/ui/IslandView.tsx`, `src/styles.css`, `src/ui/IslandView.test.tsx`.
+
+## Follow-up (same day)
+The first version wrapped the bar clock in `<span className="clock">`, which matched the global `.clock` rule (76px dashboard clock) and blew the notch clock up. The span now has no class; a test guards it.

@@ -369,6 +369,17 @@ describe('the YouTube page script', () => {
         vi.useRealTimers();
       });
 
+      it('ignores a seek from the app (it would seek the ad and be remembered as the music\'s place)', () => {
+        const p = inAd();
+        p.win.__ff.seek(24);
+        expect(p.player.seekTo).not.toHaveBeenCalled();
+        p.player.ad = false;
+        p.video.currentTime = 12.7;
+        p.win.__ff.seek(24);
+        expect(p.player.seekTo).toHaveBeenCalledWith(24, true);
+        vi.useRealTimers();
+      });
+
       it('only pushes playback: no seek and no reload, however long the ad stalls (up to the give-up time)', () => {
         const p = inAd();
         after(p, 5000);
@@ -610,8 +621,20 @@ describe('the YouTube page script', () => {
     const p = page();
     p.video.buffered = { length: 1, start: () => 0, end: () => 30 };
     p.video.networkState = 2;
+    p.video.playbackRate = 1;
     p.tick();
-    expect(p.loc.hash).toMatch(/&dg=17\.4\.2\.v\.0\.0$/); // 30 s buffered, playhead at 12.7; not seeking; recovery rung 0
+    // 30 s buffered, playhead at 12.7; not seeking; recovery rung 0
+    expect(p.loc.hash).toMatch(/&dg=17\.4\.2\.v\.0\.0&/);
+    // Why a buffered video may not advance: playing (0), rate 100 %, no focus (0), not muted (0), size unknown (?).
+    expect(p.loc.hash).toMatch(/&dx=0\.100\.0\.0\.\?$/);
+  });
+
+  it('the log says when the video is paused or slowed, to explain a crawling ad', () => {
+    const p = page();
+    p.win.__ff.paused = true; // the page pauses the video on purpose
+    p.video.playbackRate = 0.5;
+    p.tick();
+    expect(p.loc.hash).toMatch(/&dx=1\.50\.0\.0\.\?$/);
   });
 
   it('does nothing inside an embedded frame, and only starts once per page', () => {

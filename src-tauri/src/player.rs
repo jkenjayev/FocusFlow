@@ -40,17 +40,20 @@ pub struct Status {
     /// It says "playing" but the sound keeps being muted by YouTube (the page could not fix it).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub silent: bool,
+    /// An ad is showing: the position and length above are the ad's, not the music's.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub ad: bool,
 }
 
 impl Status {
     fn of(state: &'static str) -> Self {
-        Self { state, message: None, title: None, position: None, duration: None, silent: false }
+        Self { state, message: None, title: None, position: None, duration: None, silent: false, ad: false }
     }
     fn error(msg: &str) -> Self {
-        Self { state: "error", message: Some(msg.to_string()), title: None, position: None, duration: None, silent: false }
+        Self { state: "error", message: Some(msg.to_string()), title: None, position: None, duration: None, silent: false, ad: false }
     }
     fn reported(state: &'static str, r: Report) -> Self {
-        Self { state, message: None, title: r.title, position: r.position, duration: r.duration, silent: r.silent }
+        Self { state, message: None, title: r.title, position: r.position, duration: r.duration, silent: r.silent, ad: r.ad }
     }
 }
 
@@ -717,8 +720,10 @@ mod tests {
     fn a_status_without_numbers_serialises_without_them() {
         let j = serde_json::to_string(&Status::of("loading")).unwrap();
         assert_eq!(j, r#"{"state":"loading"}"#);
-        let s = Status { state: "playing", message: None, title: None, position: Some(1), duration: Some(2), silent: true };
+        let s = Status { state: "playing", message: None, title: None, position: Some(1), duration: Some(2), silent: true, ad: false };
         assert_eq!(serde_json::to_string(&s).unwrap(), r#"{"state":"playing","position":1,"duration":2,"silent":true}"#);
+        let ad = Status { ad: true, ..s };
+        assert_eq!(serde_json::to_string(&ad).unwrap(), r#"{"state":"playing","position":1,"duration":2,"silent":true,"ad":true}"#);
     }
 
     #[test]

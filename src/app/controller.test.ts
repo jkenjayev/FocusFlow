@@ -1355,6 +1355,10 @@ describe('focus music and Background Sounds', () => {
     expect(env.islandStates.at(-1)?.music).toMatchObject({ position: 31, silent: true });
     env.playerHandlers.forEach((h) => h({ state: 'playing', title: 'Radio' })); // a live stream, nothing reported yet
     expect(env.islandStates.at(-1)?.music).toEqual({ state: 'playing', title: 'Radio', position: null, duration: null, silent: false });
+    // An ad: its position and length are not the music's, so none is passed on (no bar, nothing to seek).
+    env.playerHandlers.forEach((h) => h({ state: 'loading', title: 'Radio', position: 4, duration: 48, ad: true }));
+    await c.idle();
+    expect(env.islandStates.at(-1)?.music).toEqual({ state: 'loading', title: 'Radio', position: null, duration: null, silent: false, ad: true });
   });
 
   it('pausing keeps the position the player last reported', async () => {

@@ -252,6 +252,18 @@ describe('PopoverView calendar line', () => {
 });
 
 describe('PopoverView now playing', () => {
+  it('during an ad: says so, in the language, and shows no seek bar', () => {
+    view({ music: { state: 'loading', title: 'Rain', position: null, duration: null, ad: true } });
+    expect(screen.getByText('Ad playing…')).toBeTruthy();
+    expect(screen.queryByRole('slider')).toBeNull();
+    cleanup();
+    view({ lang: 'ru', music: { state: 'loading', title: 'Rain', position: null, duration: null, ad: true } });
+    expect(screen.getByText('Идёт реклама…')).toBeTruthy();
+    cleanup();
+    view({ lang: 'uz', music: { state: 'loading', title: 'Rain', position: null, duration: null, ad: true } });
+    expect(screen.getByText('Reklama ketmoqda…')).toBeTruthy();
+  });
+
   it('shows nothing without music', () => {
     view();
     expect(screen.queryByRole('button', { name: /music/i })).toBeNull();

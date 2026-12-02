@@ -69,7 +69,7 @@ export function IslandView({ state, now, shape, expanded, onAction, onSeek }: Is
             <div className="music-row" data-state={music.state} data-silent={music.silent ? 'true' : undefined}>
               <Equalizer active={playing} />
               <span className="mtext">
-                <small>{musicLabel(music.state, lang, music.silent)}</small>
+                <small>{musicLabel(music.state, lang, music.silent, music.ad)}</small>
                 <b title={music.title || undefined}>{music.title || 'YouTube'}</b>
               </span>
               <button className="mbtn" aria-label={tr(music.state === 'paused' ? 'windows.music.resume' : 'windows.music.pause')} onClick={() => onAction('music')}>

@@ -110,7 +110,7 @@ export function PopoverView({ state, now, onAction, onSeek }: PopoverViewProps) 
         <div className={`pop-music${soundIsPlaying(state.music) ? ' on' : ''}${state.music.silent ? ' silent' : ''}`}>
           <Equalizer active={soundIsPlaying(state.music)} />
           <span className="pop-music-text">
-            <small>{musicLabel(state.music.state, lang, state.music.silent)}</small>
+            <small>{musicLabel(state.music.state, lang, state.music.silent, state.music.ad)}</small>
             <b title={state.music.title || undefined}>{state.music.title || 'YouTube'}</b>
           </span>
           <button

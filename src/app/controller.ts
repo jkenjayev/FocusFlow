@@ -524,7 +524,10 @@ export class AppController {
       { id: qid, liked: isLiked(s.likes, qid) },
       next ? { title: next.title, startsAt: next.startsAt, endsAt: next.endsAt } : null,
       s.music && s.music.state !== 'error'
-        ? { state: s.music.state, title: s.music.title ?? '', position: s.music.position ?? null, duration: s.music.duration ?? null, silent: s.music.silent === true }
+        ? s.music.ad === true
+          // An ad's position and length are not the music's: show no bar (it would seek the ad).
+          ? { state: s.music.state, title: s.music.title ?? '', position: null, duration: null, silent: false, ad: true }
+          : { state: s.music.state, title: s.music.title ?? '', position: s.music.position ?? null, duration: s.music.duration ?? null, silent: s.music.silent === true }
         : null,
     );
     const key = JSON.stringify(state);

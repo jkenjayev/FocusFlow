@@ -108,6 +108,13 @@ describe('IslandView', () => {
 });
 
 describe('IslandView music', () => {
+  it('during an ad: says so and shows no seek bar', () => {
+    render(<IslandView state={{ ...base, music: { state: 'loading', title: 'Rain', position: null, duration: null, ad: true } }} now={NOW} shape="notch" expanded onAction={() => undefined} onSeek={() => undefined} />);
+    expect(screen.getByText('Ad playing…')).toBeTruthy();
+    expect(screen.queryByRole('slider')).toBeNull();
+    expect(screen.queryByText('Loading…')).toBeNull();
+  });
+
   const props = { now: NOW, shape: 'notch' as const };
 
   it('swaps the status dot for dancing bars while music plays', () => {

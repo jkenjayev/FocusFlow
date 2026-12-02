@@ -51,6 +51,21 @@
     return ahead + '.' + (v.readyState | 0) + '.' + (v.networkState | 0) + '.' + (document.visibilityState === 'visible' ? 'v' : 'h') + '.' + (v.seeking ? 1 : 0) + '.' + level;
   }
 
+  /** For the player log (`&dx=`): why a buffered video is not advancing. Paused (1/0), playback rate in
+   *  percent, whether the document has focus (1/0), muted (1/0), and whether the video is in the viewport (1/0). */
+  function diagMore(v) {
+    var paused = v.paused ? 1 : 0, rate = '?', focus = '?', muted = v.muted ? 1 : 0, inView = '?';
+    try { rate = Math.round((v.playbackRate || 0) * 100); } catch (e) {}
+    try { focus = document.hasFocus && document.hasFocus() ? 1 : 0; } catch (e) {}
+    try {
+      if (v.getBoundingClientRect) {
+        var r = v.getBoundingClientRect();
+        inView = r.width > 0 && r.height > 0 && r.bottom > 0 && r.right > 0 ? 1 : 0;
+      }
+    } catch (e) {}
+    return paused + '.' + rate + '.' + focus + '.' + muted + '.' + inView;
+  }
+
   /** For the player log: quality, YouTube's player state (-1 unstarted, 0 ended, 1 playing, 2 paused,
    *  3 buffering, 5 cued), whether an ad is showing, and the player's size in points. */
   function diagPlayer() {
@@ -76,7 +91,7 @@
     }
     if (silent) want += '&m=1';
     if (adShowing()) want += '&a=1';
-    if (v) want += '&dq=' + diagPlayer() + '&dg=' + diag(v);
+    if (v) want += '&dq=' + diagPlayer() + '&dg=' + diag(v) + '&dx=' + diagMore(v);
     if (location.hash !== want) {
       try { history.replaceState(history.state, '', location.pathname + location.search + want); } catch (e) {}
     }
@@ -325,6 +340,9 @@
   window.__ff.seek = function (s) {
     var v = document.querySelector('video');
     if (!v || typeof s !== 'number' || !isFinite(s) || s < 0) return;
+    // During an ad the <video> is the ad: a jump would seek the ad (it bounces back) and be remembered
+    // as the music's place. The app hides the bar then; this is the guard if a stale click gets through.
+    if (adShowing()) return;
     var len = v.duration;
     var to = isFinite(len) && len > 0 ? Math.min(s, Math.max(0, len - 1)) : s;
     seekTarget = to;

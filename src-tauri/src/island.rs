@@ -16,7 +16,7 @@ pub const LABEL: &str = "island";
 pub const COLLAPSED: (f64, f64) = (340.0, 38.0);
 /// The window is created once at the largest size and never resized: the notch shape you see is drawn
 /// by the page and animates smoothly (resizing a native window snaps).
-pub const WINDOW_SIZE: (f64, f64) = (440.0, 296.0);
+pub const WINDOW_SIZE: (f64, f64) = (440.0, 360.0);
 /// How often the cursor is looked at, and how long it must stay over / away before the island reacts
 /// (so passing by does not open it, and a small wobble does not close it).
 pub const POLL_MS: u64 = 40;
@@ -197,6 +197,32 @@ pub fn is_paused(state_json: &str) -> bool {
         .unwrap_or(false)
 }
 
+/// The open height the page measured (goal line, music row, wrapped buttons), kept within the
+/// smallest open shape and the window. None for a value that is not a number.
+pub fn fit_expanded_height(requested: f64) -> Option<f64> {
+    requested.is_finite().then(|| requested.clamp(EXPANDED.1, WINDOW_SIZE.1))
+}
+
+/// The open shape the cursor check uses: the height the page reported, or, before it has
+/// reported one, the default for with / without a music row.
+pub fn expanded_size(music: bool, fitted: f64) -> (f64, f64) {
+    if fitted >= EXPANDED.1 {
+        (EXPANDED.0, fitted.min(WINDOW_SIZE.1))
+    } else if music {
+        EXPANDED_MUSIC
+    } else {
+        EXPANDED
+    }
+}
+
+/// The page measured its open panel: the cursor zone follows that height, so hovering the
+/// bottom row never counts as leaving the notch.
+pub fn set_fitted_height(app: &AppHandle, requested: f64) -> Result<f64, String> {
+    let h = fit_expanded_height(requested).ok_or("invalid island height")?;
+    *app.state::<IslandState>().fitted_height.lock().map_err(|e| e.to_string())? = h;
+    Ok(h)
+}
+
 /// True when the last summary says focus music is loaded (the island then needs room for its row).
 pub fn has_music(state_json: &str) -> bool {
     serde_json::from_str::<serde_json::Value>(state_json)
@@ -229,6 +255,8 @@ pub struct IslandState {
     pub gen: AtomicU64,
     /// Setting: hide the menu-bar icon while the notch island is showing.
     pub hide_tray: AtomicBool,
+    /// Open height (points) the page last measured; 0 until it has reported one.
+    pub fitted_height: Mutex<f64>,
 }
 
 #[derive(Clone, Copy)]
@@ -424,11 +452,8 @@ fn start_watching(app: &AppHandle) {
             let Ok(cursor) = app.cursor_position() else { continue };
             let expanded = state.expanded.lock().map(|e| *e).unwrap_or(false);
             let music = state.last_state.lock().ok().and_then(|g| g.as_deref().map(has_music)).unwrap_or(false);
-            let size = match (expanded, music) {
-                (false, _) => COLLAPSED,
-                (true, false) => EXPANDED,
-                (true, true) => EXPANDED_MUSIC,
-            };
+            let fitted = state.fitted_height.lock().map(|h| *h).unwrap_or(0.0);
+            let size = if expanded { expanded_size(music, fitted) } else { COLLAPSED };
             let margin = if expanded { OPEN_MARGIN_PT } else { HOT_MARGIN_PT } * target.scale;
             let g = geometry(target.x, target.y, target.w, target.scale, size, target.shape, target.menu_bar_px);
             let over = zone_contains(&g, cursor.x, cursor.y, margin);
@@ -502,6 +527,24 @@ mod tests {
         assert!(zone_contains(&g, f64::from(g.x) - 15.0, 40.0, m), "just left of the pill");
         assert!(!zone_contains(&g, f64::from(g.x) - 25.0, 40.0, m), "further away is not over it");
         assert!(!zone_contains(&g, 1512.0, f64::from(g.h) + 30.0, m), "well below it");
+    }
+
+    #[test]
+    fn the_open_zone_follows_the_height_the_page_measured() {
+        assert_eq!(expanded_size(false, 0.0), EXPANDED, "no report yet: default");
+        assert_eq!(expanded_size(true, 0.0), EXPANDED_MUSIC, "no report yet, music: default with music");
+        assert_eq!(expanded_size(false, 228.0), (440.0, 228.0), "a goal line makes it taller");
+        assert_eq!(expanded_size(true, 323.0), (440.0, 323.0));
+        assert_eq!(expanded_size(true, 9999.0), (440.0, WINDOW_SIZE.1), "never taller than the window");
+    }
+
+    #[test]
+    fn a_reported_height_is_kept_within_the_window_and_must_be_a_number() {
+        assert_eq!(fit_expanded_height(228.0), Some(228.0));
+        assert_eq!(fit_expanded_height(10.0), Some(EXPANDED.1), "never smaller than the default open shape");
+        assert_eq!(fit_expanded_height(5000.0), Some(WINDOW_SIZE.1));
+        assert_eq!(fit_expanded_height(f64::NAN), None);
+        assert_eq!(fit_expanded_height(f64::INFINITY), None);
     }
 
     #[test]

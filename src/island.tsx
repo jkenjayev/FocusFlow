@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useState } from 'react';
+import { StrictMode, useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
@@ -41,10 +41,13 @@ function Island() {
     };
   }, []);
 
+  // The app's cursor zone follows the open shape's real height (a goal line or music row makes it taller).
+  const fit = useCallback((height: number) => void invoke('island_fit', { height }).catch(() => undefined), []);
+
   if (!state) return null;
   return (
     <div className="island-fade" data-shown={shown}>
-      <IslandView state={state} now={now} shape={shape} expanded={expanded} onAction={(id) => void invoke('island_action', { id }).catch(() => undefined)} onSeek={(seconds) => void invoke('player_seek', { seconds }).catch(() => undefined)} />
+      <IslandView state={state} now={now} shape={shape} expanded={expanded} onFit={fit} onAction={(id) => void invoke('island_action', { id }).catch(() => undefined)} onSeek={(seconds) => void invoke('player_seek', { seconds }).catch(() => undefined)} />
     </div>
   );
 }

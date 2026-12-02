@@ -1,8 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import '../i18n/messages';
 import type { IslandState } from '../core/island';
-import { IslandView, PANEL_LEAVE_MS, islandSeconds } from './IslandView';
+import { ISLAND_OPEN_MAX, ISLAND_OPEN_MIN, IslandView, PANEL_LEAVE_MS, islandOpenHeight, islandSeconds } from './IslandView';
 
 afterEach(cleanup);
 
@@ -285,5 +285,57 @@ describe('IslandView music progress and muted state', () => {
   it('the collapsed island has no buttons', () => {
     render(<IslandView state={base} now={NOW} shape="notch" expanded={false} onAction={vi.fn()} />);
     expect(screen.queryByLabelText('Settings')).toBeNull();
+  });
+
+  it('the open height is the bar plus the panel, kept within the window', () => {
+    expect(islandOpenHeight(197)).toBe(235);
+    expect(islandOpenHeight(100)).toBe(ISLAND_OPEN_MIN);
+    expect(islandOpenHeight(900)).toBe(ISLAND_OPEN_MAX);
+    expect(islandOpenHeight(Number.NaN)).toBe(ISLAND_OPEN_MIN);
+    expect(islandOpenHeight(0)).toBe(ISLAND_OPEN_MIN);
+  });
+
+  describe('fitting the open shape to its panel', () => {
+    let observed: (() => void) | null = null;
+    let panelHeight = 0;
+    const realRO = globalThis.ResizeObserver;
+    const realRect = HTMLElement.prototype.getBoundingClientRect;
+    beforeEach(() => {
+      observed = null;
+      panelHeight = 197;
+      globalThis.ResizeObserver = class {
+        constructor(cb: () => void) { observed = cb; }
+        observe() {}
+        disconnect() {}
+        unobserve() {}
+      } as unknown as typeof ResizeObserver;
+      HTMLElement.prototype.getBoundingClientRect = function () {
+        const h = this.classList.contains('panel') ? panelHeight : 0;
+        return { height: h, width: 0, top: 0, left: 0, right: 0, bottom: h, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+      };
+    });
+    afterEach(() => {
+      globalThis.ResizeObserver = realRO;
+      HTMLElement.prototype.getBoundingClientRect = realRect;
+    });
+
+    it('sizes the open shape to the panel and reports the height once per change', () => {
+      const onFit = vi.fn();
+      const { container } = render(<IslandView state={{ ...base, blockGoal: 'Write the report' }} now={NOW} shape="notch" expanded onAction={vi.fn()} onFit={onFit} />);
+      const island = container.querySelector('.island') as HTMLElement;
+      expect(island.style.height).toBe('235px');
+      expect(onFit.mock.calls).toEqual([[235]]);
+      act(() => observed?.());
+      expect(onFit).toHaveBeenCalledTimes(1);
+      panelHeight = 290;
+      act(() => observed?.());
+      expect(island.style.height).toBe('328px');
+      expect(onFit.mock.calls).toEqual([[235], [328]]);
+    });
+
+    it('a closed island keeps the stylesheet height', () => {
+      const { container } = render(<IslandView state={base} now={NOW} shape="notch" expanded={false} onAction={vi.fn()} onFit={vi.fn()} />);
+      expect((container.querySelector('.island') as HTMLElement).style.height).toBe('');
+    });
   });
 });

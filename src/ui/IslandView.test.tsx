@@ -1,8 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import '../i18n/messages';
 import type { IslandState } from '../core/island';
-import { IslandView, PANEL_LEAVE_MS, islandSeconds } from './IslandView';
+import { ISLAND_OPEN_MAX, ISLAND_OPEN_MIN, IslandView, PANEL_LEAVE_MS, islandOpenHeight, islandSeconds } from './IslandView';
 
 afterEach(cleanup);
 
@@ -40,6 +40,24 @@ describe('IslandView', () => {
     expect(screen.getByText('3/8 today')).toBeTruthy();
   });
 
+  it('expanded focus: "Start break" calls back with break', () => {
+    const onAction = vi.fn();
+    view({}, true, onAction);
+    fireEvent.click(screen.getByRole('button', { name: 'Start break' }));
+    expect(onAction).toHaveBeenCalledWith('break');
+  });
+
+  it('"Start break" is offered while paused, and not before focus started or during a break', () => {
+    view({ status: 'paused', endsAt: null, remainingMs: 60_000 }, true);
+    expect(screen.getByRole('button', { name: 'Start break' })).toBeTruthy();
+    cleanup();
+    view({ status: 'idle', endsAt: null, remainingMs: 1_500_000 }, true);
+    expect(screen.queryByRole('button', { name: 'Start break' })).toBeNull();
+    cleanup();
+    view({ kind: 'shortBreak' }, true);
+    expect(screen.queryByRole('button', { name: 'Start break' })).toBeNull();
+  });
+
   it('firm break: no buttons at all, just a note', () => {
     view({ kind: 'shortBreak', locked: true }, true);
     expect(screen.queryByRole('button')).toBeNull();
@@ -71,9 +89,32 @@ describe('IslandView', () => {
     view({ status: 'paused', endsAt: null, remainingMs: 60_000 }, true);
     expect(screen.getByRole('button', { name: 'Resume' })).toBeTruthy();
   });
+
+  it('paused: the bar shows a pause icon beside the clock, not a text glyph that can wrap', () => {
+    view({ status: 'paused', endsAt: null, remainingMs: 60_000 });
+    expect(screen.getByTestId('paused-mark')).toBeTruthy();
+    expect(screen.getByLabelText('Focus time left').textContent).toBe('01:00');
+  });
+
+  it('the bar clock carries no global class (a bare ".clock" is the 76px dashboard clock)', () => {
+    view({ status: 'paused', endsAt: null, remainingMs: 60_000 });
+    expect(screen.getByLabelText('Focus time left').querySelector('.clock')).toBeNull();
+  });
+
+  it('running: no pause icon in the bar', () => {
+    view();
+    expect(screen.queryByTestId('paused-mark')).toBeNull();
+  });
 });
 
 describe('IslandView music', () => {
+  it('during an ad: says so and shows no seek bar', () => {
+    render(<IslandView state={{ ...base, music: { state: 'loading', title: 'Rain', position: null, duration: null, ad: true } }} now={NOW} shape="notch" expanded onAction={() => undefined} onSeek={() => undefined} />);
+    expect(screen.getByText('Ad playing…')).toBeTruthy();
+    expect(screen.queryByRole('slider')).toBeNull();
+    expect(screen.queryByText('Loading…')).toBeNull();
+  });
+
   const props = { now: NOW, shape: 'notch' as const };
 
   it('swaps the status dot for dancing bars while music plays', () => {
@@ -244,5 +285,57 @@ describe('IslandView music progress and muted state', () => {
   it('the collapsed island has no buttons', () => {
     render(<IslandView state={base} now={NOW} shape="notch" expanded={false} onAction={vi.fn()} />);
     expect(screen.queryByLabelText('Settings')).toBeNull();
+  });
+
+  it('the open height is the bar plus the panel, kept within the window', () => {
+    expect(islandOpenHeight(197)).toBe(235);
+    expect(islandOpenHeight(100)).toBe(ISLAND_OPEN_MIN);
+    expect(islandOpenHeight(900)).toBe(ISLAND_OPEN_MAX);
+    expect(islandOpenHeight(Number.NaN)).toBe(ISLAND_OPEN_MIN);
+    expect(islandOpenHeight(0)).toBe(ISLAND_OPEN_MIN);
+  });
+
+  describe('fitting the open shape to its panel', () => {
+    let observed: (() => void) | null = null;
+    let panelHeight = 0;
+    const realRO = globalThis.ResizeObserver;
+    const realRect = HTMLElement.prototype.getBoundingClientRect;
+    beforeEach(() => {
+      observed = null;
+      panelHeight = 197;
+      globalThis.ResizeObserver = class {
+        constructor(cb: () => void) { observed = cb; }
+        observe() {}
+        disconnect() {}
+        unobserve() {}
+      } as unknown as typeof ResizeObserver;
+      HTMLElement.prototype.getBoundingClientRect = function () {
+        const h = this.classList.contains('panel') ? panelHeight : 0;
+        return { height: h, width: 0, top: 0, left: 0, right: 0, bottom: h, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+      };
+    });
+    afterEach(() => {
+      globalThis.ResizeObserver = realRO;
+      HTMLElement.prototype.getBoundingClientRect = realRect;
+    });
+
+    it('sizes the open shape to the panel and reports the height once per change', () => {
+      const onFit = vi.fn();
+      const { container } = render(<IslandView state={{ ...base, blockGoal: 'Write the report' }} now={NOW} shape="notch" expanded onAction={vi.fn()} onFit={onFit} />);
+      const island = container.querySelector('.island') as HTMLElement;
+      expect(island.style.height).toBe('235px');
+      expect(onFit.mock.calls).toEqual([[235]]);
+      act(() => observed?.());
+      expect(onFit).toHaveBeenCalledTimes(1);
+      panelHeight = 290;
+      act(() => observed?.());
+      expect(island.style.height).toBe('328px');
+      expect(onFit.mock.calls).toEqual([[235], [328]]);
+    });
+
+    it('a closed island keeps the stylesheet height', () => {
+      const { container } = render(<IslandView state={base} now={NOW} shape="notch" expanded={false} onAction={vi.fn()} onFit={vi.fn()} />);
+      expect((container.querySelector('.island') as HTMLElement).style.height).toBe('');
+    });
   });
 });

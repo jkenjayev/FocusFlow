@@ -166,6 +166,17 @@ export class TimerEngine {
     this.advance('skipped', record, false);
   }
 
+  /**
+   * Finish the focus phase early and start its break at once. Unlike `skip` the focus phase counts as
+   * completed (with the time actually spent), so the session count and the cycle move on.
+   * Only a running or paused focus phase can be ended this way; anything else is ignored.
+   */
+  startBreakNow(): void {
+    if (this.s.kind !== 'focus' || this.s.status === 'idle') return;
+    const record = this.buildRecord(true, true);
+    this.advance('completed', record, true, true);
+  }
+
   /** Abandon everything and return to a fresh first focus phase. */
   reset(): void {
     let record: SessionRecord | null = null;
@@ -221,7 +232,7 @@ export class TimerEngine {
     }
   }
 
-  private advance(reason: EndReason, record: SessionRecord | null, completed: boolean): void {
+  private advance(reason: EndReason, record: SessionRecord | null, completed: boolean, forceStart = false): void {
     const settings = this.deps.getSettings();
     const next = nextPhase(
       // A skipped break must not count as an extra focus session.
@@ -231,7 +242,7 @@ export class TimerEngine {
     const auto = next.kind === 'focus' ? settings.autoStartFocus : settings.autoStartBreaks;
     // Auto-start only after a natural completion; skipping always waits for the user.
     const cycleEnded = this.s.kind === 'longBreak';
-    this.enter(next, completed && auto);
+    this.enter(next, forceStart || (completed && auto));
     if (cycleEnded) {
       // A new cycle starts: its goal is chosen again.
       this.s.cycleGoal = '';
@@ -265,19 +276,19 @@ export class TimerEngine {
     };
   }
 
-  private buildRecord(completed: boolean): SessionRecord | null {
+  private buildRecord(completed: boolean, early = false): SessionRecord | null {
     if (this.s.startedAt === null || this.s.sessionId === null) return null;
     const now = this.deps.clock.now();
-    const endedAt = completed && this.s.endsAt !== null ? Math.min(now, this.s.endsAt) : now;
+    const endedAt = completed && !early && this.s.endsAt !== null ? Math.min(now, this.s.endsAt) : now;
     const remainingMs =
       this.s.status === 'running' && this.s.endsAt !== null
         ? Math.max(0, this.s.endsAt - now)
         : this.s.remainingMs;
-    const actualSeconds = completed
+    const actualSeconds = completed && !early
       ? this.s.plannedSeconds
       : Math.max(0, Math.round(this.s.plannedSeconds - remainingMs / 1000));
     // Short accidental focus starts are noise, but a skipped break is always recorded.
-    if (!completed && this.s.kind === 'focus' && actualSeconds < MIN_RECORDED_SECONDS) return null;
+    if ((!completed || early) && this.s.kind === 'focus' && actualSeconds < MIN_RECORDED_SECONDS) return null;
     return {
       id: this.s.sessionId,
       kind: this.s.kind,

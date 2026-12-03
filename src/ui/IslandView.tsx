@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { formatClock } from '../core/format';
 import type { IslandState } from '../core/island';
 import { isLang, translate, type Lang } from '../i18n';
@@ -11,9 +11,11 @@ export interface IslandViewProps {
   now: number;
   shape: 'notch' | 'float';
   expanded: boolean;
-  onAction: (id: 'toggle' | 'skip' | 'music' | 'settings') => void;
+  onAction: (id: 'toggle' | 'skip' | 'break' | 'music' | 'settings') => void;
   /** Jump to this many seconds in the background video (the progress bar is then clickable). */
   onSeek?: (seconds: number) => void;
+  /** The open shape's height in points, measured from the panel (the app's cursor zone follows it). */
+  onFit?: (height: number) => void;
 }
 
 /** How long the panel stays mounted after closing (its fade-out plus a little), in ms. */
@@ -21,12 +23,23 @@ export const PANEL_LEAVE_MS = 320;
 
 const COLOR = { focus: 'var(--focus)', shortBreak: 'var(--short)', longBreak: 'var(--long)' } as const;
 
+/** Height of the closed bar, and the smallest / largest open shape (must match island.rs). */
+export const ISLAND_BAR = 38;
+export const ISLAND_OPEN_MIN = 204;
+export const ISLAND_OPEN_MAX = 360;
+
+/** Open height for a panel of `panelPx`: room for everything in it, within the window. */
+export function islandOpenHeight(panelPx: number): number {
+  if (!Number.isFinite(panelPx) || panelPx <= 0) return ISLAND_OPEN_MIN;
+  return Math.min(ISLAND_OPEN_MAX, Math.max(ISLAND_OPEN_MIN, Math.ceil(ISLAND_BAR + panelPx)));
+}
+
 export function islandSeconds(s: IslandState, now: number): number {
   return s.status === 'running' && s.endsAt !== null ? Math.max(0, (s.endsAt - now) / 1000) : s.remainingMs / 1000;
 }
 
 /** The pill around the notch: phase on the left wing, countdown on the right, controls on hover. */
-export function IslandView({ state, now, shape, expanded, onAction, onSeek }: IslandViewProps) {
+export function IslandView({ state, now, shape, expanded, onAction, onSeek, onFit }: IslandViewProps) {
   const seconds = islandSeconds(state, now);
   const progress = state.plannedSeconds > 0 ? 1 - seconds / state.plannedSeconds : 0;
   const running = state.status === 'running';
@@ -49,16 +62,36 @@ export function IslandView({ state, now, shape, expanded, onAction, onSeek }: Is
     const t = setTimeout(() => setMounted(false), PANEL_LEAVE_MS);
     return () => clearTimeout(t);
   }, [expanded]);
+  // The open shape grows to fit its panel (a goal line, the music row, a wrapped button row),
+  // so nothing at the bottom is cut off, and the app's cursor zone gets the same height.
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [openHeight, setOpenHeight] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const el = panelRef.current;
+    if (!mounted || !el || typeof ResizeObserver === 'undefined') return;
+    let last = 0;
+    const send = () => {
+      const h = islandOpenHeight(el.getBoundingClientRect().height);
+      if (h === last) return;
+      last = h;
+      setOpenHeight(h);
+      onFit?.(h);
+    };
+    send();
+    const ro = new ResizeObserver(send);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [mounted, onFit]);
 
   return (
-    <div className="island" data-shape={shape} data-expanded={expanded} data-music={state.music ? "true" : undefined} data-status={state.status} style={{ ['--c' as string]: COLOR[state.kind] }}>
+    <div className="island" data-shape={shape} data-expanded={expanded} data-music={state.music ? "true" : undefined} data-status={state.status} style={{ ['--c' as string]: COLOR[state.kind], ...(expanded && openHeight !== null ? { height: openHeight } : {}) }}>
       <div className="bar">
         <div className="left">{playing ? <Equalizer active bars={3} /> : <span className="pulse" />} {label}</div>
         <div aria-hidden="true" />
-        <div className="right" aria-label={tr('windows.timeLeft', { phase: label })}>{formatClock(seconds)}{state.status === 'paused' ? ' ⏸' : ''}</div>
+        <div className="right" aria-label={tr('windows.timeLeft', { phase: label })}><span>{formatClock(seconds)}</span>{state.status === 'paused' && <IconPause className="paused-mark" width={11} height={11} aria-hidden="true" data-testid="paused-mark" />}</div>
       </div>
       {mounted && (
-        <div className={`panel${open ? ' open' : ''}`} aria-hidden={open ? undefined : true}>
+        <div ref={panelRef} className={`panel${open ? ' open' : ''}`} aria-hidden={open ? undefined : true}>
           <div className="top">
             <span className="label">{label}{state.kind === 'focus' ? ` · ${Math.min(state.cycleDone + 1, state.cycleLength)}/${state.cycleLength}` : ''}</span>
             <span className="time">{formatClock(seconds)}</span>
@@ -69,7 +102,7 @@ export function IslandView({ state, now, shape, expanded, onAction, onSeek }: Is
             <div className="music-row" data-state={music.state} data-silent={music.silent ? 'true' : undefined}>
               <Equalizer active={playing} />
               <span className="mtext">
-                <small>{musicLabel(music.state, lang, music.silent)}</small>
+                <small>{musicLabel(music.state, lang, music.silent, music.ad)}</small>
                 <b title={music.title || undefined}>{music.title || 'YouTube'}</b>
               </span>
               <button className="mbtn" aria-label={tr(music.state === 'paused' ? 'windows.music.resume' : 'windows.music.pause')} onClick={() => onAction('music')}>
@@ -84,6 +117,7 @@ export function IslandView({ state, now, shape, expanded, onAction, onSeek }: Is
             ) : (
               <>
                 <button className="main" onClick={() => onAction('toggle')}>{tr(running ? 'common.pause' : state.status === 'paused' ? 'common.resume' : 'common.start')}</button>
+                {state.kind === 'focus' && state.status !== 'idle' && <button onClick={() => onAction('break')}>{tr('windows.startBreak')}</button>}
                 <button onClick={() => onAction('skip')}>{tr(state.kind === 'focus' ? 'windows.island.abandon' : 'windows.skipBreak')}</button>
                 <button className="gear" aria-label={tr('windows.pop.settings')} title={tr('windows.pop.settings')} onClick={() => onAction('settings')}><IconGear width={16} height={16} /></button>
               </>

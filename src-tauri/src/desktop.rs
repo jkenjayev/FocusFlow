@@ -248,6 +248,12 @@ pub fn island_action(app: AppHandle, id: String) -> Result<(), String> {
     island::action(&app, &id)
 }
 
+/// The island page measured how tall its open panel is (points).
+#[tauri::command]
+pub fn island_fit(app: AppHandle, height: f64) -> Result<f64, String> {
+    island::set_fitted_height(&app, height)
+}
+
 #[tauri::command]
 pub fn open_notion_page(page_id: String) -> Result<(), String> {
     opener::open_notion_page(&page_id)

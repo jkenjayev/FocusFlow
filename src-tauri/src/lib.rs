@@ -122,6 +122,7 @@ pub fn run() {
         desktop::island_update,
         desktop::island_get_expanded,
         desktop::island_action,
+        desktop::island_fit,
         desktop::island_last_state,
         desktop::popover_action,
         desktop::popover_fit,

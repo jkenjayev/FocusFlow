@@ -40,17 +40,20 @@ pub struct Status {
     /// It says "playing" but the sound keeps being muted by YouTube (the page could not fix it).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub silent: bool,
+    /// An ad is showing: the position and length above are the ad's, not the music's.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub ad: bool,
 }
 
 impl Status {
     fn of(state: &'static str) -> Self {
-        Self { state, message: None, title: None, position: None, duration: None, silent: false }
+        Self { state, message: None, title: None, position: None, duration: None, silent: false, ad: false }
     }
     fn error(msg: &str) -> Self {
-        Self { state: "error", message: Some(msg.to_string()), title: None, position: None, duration: None, silent: false }
+        Self { state: "error", message: Some(msg.to_string()), title: None, position: None, duration: None, silent: false, ad: false }
     }
     fn reported(state: &'static str, r: Report) -> Self {
-        Self { state, message: None, title: r.title, position: r.position, duration: r.duration, silent: r.silent }
+        Self { state, message: None, title: r.title, position: r.position, duration: r.duration, silent: r.silent, ad: r.ad }
     }
 }
 
@@ -65,6 +68,8 @@ pub struct Report {
     pub position: Option<u32>,
     pub duration: Option<u32>,
     pub silent: bool,
+    /// An ad is showing: the position and length are the ad's, not the music's.
+    pub ad: bool,
 }
 
 fn seconds(raw: &str) -> Option<u32> {
@@ -83,6 +88,7 @@ pub fn parse_report(rest: &str) -> (&str, Report) {
             Some(("p", v)) => r.position = seconds(v),
             Some(("d", v)) => r.duration = seconds(v).filter(|d| *d > 0),
             Some(("m", "1")) => r.silent = true,
+            Some(("a", "1")) => r.ad = true,
             _ => {}
         }
     }
@@ -185,6 +191,11 @@ pub fn status_from_url(url: &Url) -> Status {
     }
 }
 
+/// What the page reported, ignoring the state: used by the supervisor to tell an ad from the music.
+pub fn report_from_url(url: &Url) -> Report {
+    url.fragment().and_then(|f| f.strip_prefix("ff-")).map(|rest| parse_report(rest).1).unwrap_or_default()
+}
+
 /// The script that tells the page what to do, then runs one check right away (the page's own timer
 /// can be throttled while the window is hidden). Numbers only: nothing user-made is ever inserted.
 pub fn control_script(paused: bool, volume: u8) -> String {
@@ -230,6 +241,10 @@ pub const SLOW_RETRY_SECS: u64 = 300;
 /// Seconds of continuous progress after which the restart counter starts over.
 pub const HEALTHY_AFTER_SECS: u32 = 20;
 
+/// While an ad is showing, the window is not re-created for this long (an ad can be slow to start, and a
+/// restart only fetches another ad and loses nothing the ad gave). After it, the normal rules apply.
+pub const AD_GRACE_SECS: u64 = 240;
+
 pub fn restart_after_secs(attempts: u32) -> u64 {
     (RESTART_BASE_SECS + RESTART_STEP_SECS * u64::from(attempts)).min(RESTART_MAX_WAIT_SECS)
 }
@@ -245,8 +260,9 @@ pub enum Verdict {
 }
 
 /// `wants_play`: the user wants music and it is not paused. `stalled_secs`: how long the position has not moved.
-pub fn verdict(wants_play: bool, stalled_secs: u64, attempts: u32) -> Verdict {
-    if !wants_play {
+/// `in_ad`: an ad is showing; it is given `AD_GRACE_SECS` before anything is done.
+pub fn verdict(wants_play: bool, stalled_secs: u64, attempts: u32, in_ad: bool) -> Verdict {
+    if !wants_play || (in_ad && stalled_secs < AD_GRACE_SECS) {
         return Verdict::Fine;
     }
     if attempts < MAX_RESTARTS {
@@ -320,13 +336,16 @@ pub struct PlayerState {
     desired: Mutex<Desired>,
     /// Restarts in a row without real progress in between (see `verdict`).
     attempts: AtomicU32,
+    /// Where the real video (not an ad) had got to, in seconds: what a restart resumes from. Survives
+    /// restarts, because the new window's monitor starts knowing nothing; reset for a new source.
+    content_pos: AtomicU32,
     /// The page the user's source opens, the fallback for a restart when the window's own URL is no use.
     source: Mutex<Option<Url>>,
 }
 
 impl Default for PlayerState {
     fn default() -> Self {
-        Self { generation: AtomicU64::new(0), desired: Mutex::new(Desired::default()), attempts: AtomicU32::new(0), source: Mutex::new(None) }
+        Self { generation: AtomicU64::new(0), desired: Mutex::new(Desired::default()), attempts: AtomicU32::new(0), content_pos: AtomicU32::new(0), source: Mutex::new(None) }
     }
 }
 
@@ -370,6 +389,7 @@ pub fn start(app: &AppHandle, video: Option<String>, list: Option<String>, volum
     // Every page load starts from what the user wants now, never from a default.
     state.update(|d| *d = Desired { paused: false, volume: clamp_volume(volume) });
     state.attempts.store(0, Ordering::SeqCst);
+    state.content_pos.store(0, Ordering::SeqCst);
     if let Ok(mut src) = state.source.lock() {
         *src = Some(url.clone());
     }
@@ -495,6 +515,7 @@ fn monitor(app: AppHandle, gen: u64) {
         let _ = win.eval(&control_script(want.paused, want.volume));
         let Ok(url) = win.url() else { continue };
         let mut status = status_from_url(&url);
+        let in_ad = report_from_url(&url).ad;
         ticks += 1;
 
         // Supervision: is the position really moving while music is wanted?
@@ -512,12 +533,19 @@ fn monitor(app: AppHandle, gen: u64) {
             healthy_ticks = 0;
         }
         last_pos = status.position.or(last_pos);
+        // An ad's position is not the music's: only the real video's place is worth resuming from.
+        if !in_ad {
+            if let Some(p) = status.position {
+                state.content_pos.store(p, Ordering::SeqCst);
+            }
+        }
+        let resume_pos = state.content_pos.load(Ordering::SeqCst);
         let attempts = state.attempts.load(Ordering::SeqCst);
-        match verdict(!want.paused && stuck_state, still_since.elapsed().as_secs(), attempts) {
+        match verdict(!want.paused && stuck_state, still_since.elapsed().as_secs(), attempts, in_ad) {
             Verdict::Restart => {
-                append_log(&format!("{} RESTART attempt={} stalled={}s pos={}\n", now_secs(), attempts + 1, still_since.elapsed().as_secs(), last_pos.unwrap_or(0)));
+                append_log(&format!("{} RESTART attempt={} stalled={}s pos={} ad={}\n", now_secs(), attempts + 1, still_since.elapsed().as_secs(), resume_pos, in_ad));
                 state.attempts.fetch_add(1, Ordering::SeqCst);
-                if restart(&app, last_pos.unwrap_or(0)).is_ok() {
+                if restart(&app, resume_pos).is_ok() {
                     return; // the new window has its own monitor
                 }
                 still_since = Instant::now();
@@ -692,8 +720,10 @@ mod tests {
     fn a_status_without_numbers_serialises_without_them() {
         let j = serde_json::to_string(&Status::of("loading")).unwrap();
         assert_eq!(j, r#"{"state":"loading"}"#);
-        let s = Status { state: "playing", message: None, title: None, position: Some(1), duration: Some(2), silent: true };
+        let s = Status { state: "playing", message: None, title: None, position: Some(1), duration: Some(2), silent: true, ad: false };
         assert_eq!(serde_json::to_string(&s).unwrap(), r#"{"state":"playing","position":1,"duration":2,"silent":true}"#);
+        let ad = Status { ad: true, ..s };
+        assert_eq!(serde_json::to_string(&ad).unwrap(), r#"{"state":"playing","position":1,"duration":2,"silent":true,"ad":true}"#);
     }
 
     #[test]
@@ -767,22 +797,45 @@ mod tests {
 
     #[test]
     fn the_supervisor_leaves_working_and_paused_music_alone() {
-        assert_eq!(verdict(false, 9999, 0), Verdict::Fine, "paused on purpose");
-        assert_eq!(verdict(true, 0, 0), Verdict::Fine);
-        assert_eq!(verdict(true, 29, 0), Verdict::Fine, "the page's own ladder gets 30 s first");
+        assert_eq!(verdict(false, 9999, 0, false), Verdict::Fine, "paused on purpose");
+        assert_eq!(verdict(true, 0, 0, false), Verdict::Fine);
+        assert_eq!(verdict(true, 29, 0, false), Verdict::Fine, "the page's own ladder gets 30 s first");
     }
 
     #[test]
     fn the_supervisor_restarts_a_stuck_player_then_admits_defeat_and_keeps_trying_slowly() {
-        assert_eq!(verdict(true, 30, 0), Verdict::Restart);
-        assert_eq!(verdict(true, 44, 1), Verdict::Fine);
-        assert_eq!(verdict(true, 45, 1), Verdict::Restart);
+        assert_eq!(verdict(true, 30, 0, false), Verdict::Restart);
+        assert_eq!(verdict(true, 44, 1, false), Verdict::Fine);
+        assert_eq!(verdict(true, 45, 1, false), Verdict::Restart);
         // After MAX_RESTARTS failures: an honest error once the next restart would have been due ...
-        assert_eq!(verdict(true, 10, MAX_RESTARTS), Verdict::Fine);
-        assert_eq!(verdict(true, 120, MAX_RESTARTS), Verdict::Failing);
-        assert_eq!(verdict(true, 299, MAX_RESTARTS), Verdict::Failing);
+        assert_eq!(verdict(true, 10, MAX_RESTARTS, false), Verdict::Fine);
+        assert_eq!(verdict(true, 120, MAX_RESTARTS, false), Verdict::Failing);
+        assert_eq!(verdict(true, 299, MAX_RESTARTS, false), Verdict::Failing);
         // ... and a new try every five minutes.
-        assert_eq!(verdict(true, SLOW_RETRY_SECS, MAX_RESTARTS), Verdict::Restart);
+        assert_eq!(verdict(true, SLOW_RETRY_SECS, MAX_RESTARTS, false), Verdict::Restart);
+    }
+
+    #[test]
+    fn an_ad_is_given_time_before_the_player_is_restarted() {
+        assert_eq!(verdict(true, 30, 0, true), Verdict::Fine, "30 s stuck in an ad is not a stall");
+        assert_eq!(verdict(true, 200, 3, true), Verdict::Fine);
+        assert_eq!(verdict(true, AD_GRACE_SECS - 1, MAX_RESTARTS, true), Verdict::Fine);
+        // After the grace the usual rules apply.
+        assert_eq!(verdict(true, AD_GRACE_SECS, 0, true), Verdict::Restart);
+        assert_eq!(verdict(true, AD_GRACE_SECS, MAX_RESTARTS, true), Verdict::Failing);
+        // Paused on purpose is still left alone, ad or not.
+        assert_eq!(verdict(false, 9999, 0, true), Verdict::Fine);
+    }
+
+    #[test]
+    fn the_report_says_whether_an_ad_is_showing() {
+        assert!(parse_report("loading&p=0&d=15&a=1").1.ad);
+        assert!(!parse_report("playing&p=5&d=300").1.ad);
+        assert!(!parse_report("playing&a=0").1.ad, "only a=1 counts");
+        assert!(!parse_report("playing&a=").1.ad);
+        assert!(report_from_url(&u("https://www.youtube.com/watch?v=dQw4w9WgXcQ#ff-loading&t=x&p=0&d=6&a=1&dq=u.-1.1.1x1")).ad);
+        assert!(!report_from_url(&u("https://www.youtube.com/watch?v=dQw4w9WgXcQ")).ad, "no report yet");
+        assert_eq!(report_from_url(&u("https://www.youtube.com/watch?v=dQw4w9WgXcQ#ff-playing&p=7")).position, Some(7));
     }
 
     fn u(s: &str) -> Url {

@@ -31,6 +31,31 @@ describe('PopoverView', () => {
     expect(screen.getByRole('progressbar', { name: 'Daily goal' }).getAttribute('aria-valuenow')).toBe('38');
   });
 
+  it('shows "Start break" during focus and calls back with break', () => {
+    const onAction = view();
+    fireEvent.click(screen.getByRole('button', { name: 'Start break' }));
+    expect(onAction).toHaveBeenCalledWith('break');
+  });
+
+  it('"Start break" is hidden when idle, on a break, and in firm break mode', () => {
+    view({ status: 'idle', endsAt: null, remainingMs: 1_500_000 });
+    expect(screen.queryByRole('button', { name: 'Start break' })).toBeNull();
+    cleanup();
+    view({ kind: 'shortBreak' });
+    expect(screen.queryByRole('button', { name: 'Start break' })).toBeNull();
+    cleanup();
+    view({ kind: 'shortBreak', locked: true });
+    expect(screen.queryByRole('button', { name: 'Start break' })).toBeNull();
+  });
+
+  it('"Start break" is translated', () => {
+    view({ lang: 'ru' });
+    expect(screen.getByRole('button', { name: 'Начать перерыв' })).toBeTruthy();
+    cleanup();
+    view({ lang: 'uz' });
+    expect(screen.getByRole('button', { name: 'Tanaffusni boshlash' })).toBeTruthy();
+  });
+
   it('draws one dot per focus session plus the long-break pill', () => {
     view();
     expect(screen.getByLabelText('2 of 4 focus sessions done').querySelectorAll('i')).toHaveLength(5);
@@ -227,6 +252,18 @@ describe('PopoverView calendar line', () => {
 });
 
 describe('PopoverView now playing', () => {
+  it('during an ad: says so, in the language, and shows no seek bar', () => {
+    view({ music: { state: 'loading', title: 'Rain', position: null, duration: null, ad: true } });
+    expect(screen.getByText('Ad playing…')).toBeTruthy();
+    expect(screen.queryByRole('slider')).toBeNull();
+    cleanup();
+    view({ lang: 'ru', music: { state: 'loading', title: 'Rain', position: null, duration: null, ad: true } });
+    expect(screen.getByText('Идёт реклама…')).toBeTruthy();
+    cleanup();
+    view({ lang: 'uz', music: { state: 'loading', title: 'Rain', position: null, duration: null, ad: true } });
+    expect(screen.getByText('Reklama ketmoqda…')).toBeTruthy();
+  });
+
   it('shows nothing without music', () => {
     view();
     expect(screen.queryByRole('button', { name: /music/i })).toBeNull();

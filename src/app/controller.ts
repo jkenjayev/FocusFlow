@@ -194,6 +194,7 @@ export class AppController {
       await this.platform.events.onTrayAction((id) => {
         if (id === 'toggle') this.toggle();
         if (id === 'skip') this.skip();
+        if (id === 'break') this.startBreak();
         if (id === 'settings') this.setTab('settings');
         if (id === 'dashboard') this.setTab('dashboard');
         if (id === 'redo') this.redoCycle();
@@ -279,6 +280,11 @@ export class AppController {
   };
   skip = (): void => {
     if (!this.refuseIfLocked()) this.act(() => this.engine.skip());
+  };
+  /** "Start break": end the running focus early (counted as completed) and begin its break now. */
+  startBreak = (): void => {
+    if (this.engine.getSnapshot().kind !== 'focus') return;
+    this.act(() => this.engine.startBreakNow());
   };
   reset = (): void => {
     if (!this.refuseIfLocked()) this.act(() => this.engine.reset());
@@ -518,7 +524,10 @@ export class AppController {
       { id: qid, liked: isLiked(s.likes, qid) },
       next ? { title: next.title, startsAt: next.startsAt, endsAt: next.endsAt } : null,
       s.music && s.music.state !== 'error'
-        ? { state: s.music.state, title: s.music.title ?? '', position: s.music.position ?? null, duration: s.music.duration ?? null, silent: s.music.silent === true }
+        ? s.music.ad === true
+          // An ad's position and length are not the music's: show no bar (it would seek the ad).
+          ? { state: s.music.state, title: s.music.title ?? '', position: null, duration: null, silent: false, ad: true }
+          : { state: s.music.state, title: s.music.title ?? '', position: s.music.position ?? null, duration: s.music.duration ?? null, silent: s.music.silent === true }
         : null,
     );
     const key = JSON.stringify(state);

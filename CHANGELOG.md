@@ -1,5 +1,16 @@
 # Changelog
 
+## [Unreleased]
+### Added
+- "Start break" button in the notch panel and the popover: ends the running focus early (counted as completed, with the time spent) and starts the break at once.
+
+### Fixed
+- The notch panel grows to fit a goal line, the music row and the buttons (they were cut off at the bottom), button labels no longer wrap, and hovering the bottom row no longer closes the panel.
+- The menu-bar popover no longer closes by itself while you hover it: the notch window was being re-shown every 5 s, which took focus from the popover.
+- During a YouTube ad the notch and popover say "Ad playing…" and show no seek bar (clicking it used to seek the ad, which bounced back). The player log now records paused, playback rate, focus, muted and viewport (`dx`) to explain slow ads.
+- Background YouTube no longer starts again from the beginning after a while: ads are no longer reloaded or restarted as if they were stalls, and a restart resumes at the music's last position, not the ad's.
+- The paused notch no longer cuts off its pause mark: the pause icon now sits beside the clock on one line instead of wrapping below it.
+
 ## [0.1.1] - 2026-11-30
 ### Fixed
 - The notch opens and closes smoothly: it opens when the cursor rests on the camera and closes when the cursor leaves the open notch or clicks elsewhere; the shape morphs instead of the window snapping, and a closed notch no longer blocks clicks.

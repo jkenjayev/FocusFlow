@@ -27,6 +27,8 @@ export interface PlayerStatus {
   duration?: number;
   /** It says "playing" but YouTube keeps muting the sound again. */
   silent?: boolean;
+  /** An ad is showing: position and duration are the ad's, so they are not shown or seekable. */
+  ad?: boolean;
 }
 
 export interface PlayerPort {

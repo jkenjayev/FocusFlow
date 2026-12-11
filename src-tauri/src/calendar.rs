@@ -91,7 +91,7 @@ pub fn access_name(code: isize) -> &'static str {
 #[cfg(target_os = "macos")]
 mod mac {
     use super::*;
-    use std::sync::mpsc;
+    use std::sync::{mpsc, Mutex};
     use std::time::Duration;
 
     use block2::{DynBlock, RcBlock};
@@ -101,8 +101,28 @@ mod mac {
     use objc2_event_kit::{EKCalendar, EKEntityType, EKEvent, EKEventStore, EKSpan};
     use objc2_foundation::{NSArray, NSDate, NSError, NSString};
 
-    fn store() -> Retained<EKEventStore> {
-        unsafe { EKEventStore::new() }
+    /// One long-lived event store, as Apple recommends. A brand-new store, made for every call and
+    /// read at once from a worker thread, can answer before its accounts have loaded: access was
+    /// granted, yet the calendar list came back empty. A store made before access was granted also
+    /// stays empty, so it is replaced once the user says yes.
+    struct Shared(Retained<EKEventStore>);
+    // EventKit stores may be used from any thread; the mutex makes sure only one at a time does.
+    unsafe impl Send for Shared {}
+
+    static STORE: Mutex<Option<Shared>> = Mutex::new(None);
+
+    fn with_store<T>(f: impl FnOnce(&EKEventStore) -> T) -> Result<T, String> {
+        let mut slot = STORE.lock().map_err(|e| e.to_string())?;
+        let shared = slot.get_or_insert_with(|| Shared(unsafe { EKEventStore::new() }));
+        unsafe { shared.0.refreshSourcesIfNecessary() };
+        Ok(f(&shared.0))
+    }
+
+    /// Forget the store; the next call makes a fresh one that sees the current accounts.
+    fn drop_store() {
+        if let Ok(mut slot) = STORE.lock() {
+            *slot = None;
+        }
     }
 
     pub fn status() -> &'static str {
@@ -120,7 +140,7 @@ mod mac {
     /// Shows the system permission prompt (once) and waits for the answer. Must not run on the
     /// main thread: the answer arrives through the main run loop.
     pub fn request_access() -> Result<bool, String> {
-        let store = store();
+        let store = unsafe { EKEventStore::new() };
         let (tx, rx) = mpsc::channel::<bool>();
         let block = RcBlock::new(move |granted: Bool, _error: *mut NSError| {
             let _ = tx.send(granted.as_bool());
@@ -135,7 +155,11 @@ mod mac {
                 store.requestAccessToEntityType_completion(EKEntityType::Event, ptr);
             }
         }
-        rx.recv_timeout(Duration::from_secs(300)).map_err(|_| "No answer to the calendar permission prompt.".to_string())
+        let granted = rx.recv_timeout(Duration::from_secs(300)).map_err(|_| "No answer to the calendar permission prompt.".to_string())?;
+        if granted {
+            drop_store(); // a store made before the answer would stay empty
+        }
+        Ok(granted)
     }
 
     fn info(cal: &EKCalendar) -> CalendarInfo {
@@ -149,11 +173,20 @@ mod mac {
         }
     }
 
+    fn list(store: &EKEventStore) -> Vec<CalendarInfo> {
+        unsafe { store.calendarsForEntityType(EKEntityType::Event) }.iter().map(|c| info(&c)).collect()
+    }
+
     pub fn calendars() -> Result<Vec<CalendarInfo>, String> {
         require_access()?;
-        let store = store();
-        let all = unsafe { store.calendarsForEntityType(EKEntityType::Event) };
-        let mut out: Vec<CalendarInfo> = all.iter().map(|c| info(&c)).collect();
+        let mut out = with_store(list)?;
+        if out.is_empty() {
+            // Access is granted but nothing came back: the store may not have loaded its accounts
+            // yet. Start over with a fresh store, give it a moment, and ask once more.
+            drop_store();
+            std::thread::sleep(Duration::from_millis(400));
+            out = with_store(list)?;
+        }
         out.sort_by(|a, b| a.account.cmp(&b.account).then(a.title.cmp(&b.title)));
         Ok(out)
     }
@@ -189,12 +222,15 @@ mod mac {
     pub fn upcoming(from: i64, to: i64, ids: &[String]) -> Result<Vec<EventInfo>, String> {
         let (from, to) = check_range(from, to)?;
         require_access()?;
-        let store = store();
-        let cals = selected(&store, ids);
+        with_store(|store| upcoming_in(store, from, to, ids))
+    }
+
+    fn upcoming_in(store: &EKEventStore, from: i64, to: i64, ids: &[String]) -> Vec<EventInfo> {
+        let cals = selected(store, ids);
         if !ids.is_empty() && cals.as_ref().map(|c| c.is_empty()).unwrap_or(true) {
-            return Ok(vec![]);
+            return vec![];
         }
-        let mut out: Vec<EventInfo> = events_in(&store, from, to, cals.as_deref())
+        let mut out: Vec<EventInfo> = events_in(store, from, to, cals.as_deref())
             .iter()
             .map(|e| unsafe {
                 let cal = e.calendar();
@@ -211,7 +247,7 @@ mod mac {
             .collect();
         out.sort_by_key(|e| e.starts_at);
         out.truncate(MAX_EVENTS);
-        Ok(out)
+        out
     }
 
     /// Writes one finished focus block. Returns the event id. Logging the same `uid` again does
@@ -225,21 +261,24 @@ mod mac {
         }
         check_event_times(starts_at, ends_at)?;
         require_access()?;
-        let store = store();
+        with_store(|store| add_event_in(store, calendar_id, uid, title, starts_at, ends_at))?
+    }
+
+    fn add_event_in(store: &EKEventStore, calendar_id: &str, uid: &str, title: &str, starts_at: i64, ends_at: i64) -> Result<String, String> {
         let cal = unsafe { store.calendarWithIdentifier(&NSString::from_str(calendar_id)) }.ok_or("That calendar no longer exists.")?;
         if !unsafe { cal.allowsContentModifications() } {
             return Err("That calendar is read-only. Pick another one.".into());
         }
         let note = marker(uid);
         let only = NSArray::from_retained_slice(&[cal.clone()]);
-        for e in events_in(&store, starts_at - 60_000, ends_at + 60_000, Some(&only)) {
+        for e in events_in(store, starts_at - 60_000, ends_at + 60_000, Some(&only)) {
             let has = unsafe { e.notes() }.map(|n| n.to_string().contains(&note)).unwrap_or(false);
             if has {
                 return Ok(unsafe { e.eventIdentifier() }.map(|s| s.to_string()).unwrap_or_default());
             }
         }
         unsafe {
-            let ev = EKEvent::eventWithEventStore(&store);
+            let ev = EKEvent::eventWithEventStore(store);
             ev.setTitle(Some(&NSString::from_str(&clean_text(title, MAX_TITLE_CHARS))));
             ev.setNotes(Some(&NSString::from_str(&format!("{note}\nLogged by FocusFlow"))));
             ev.setStartDate(Some(&to_date(starts_at)));

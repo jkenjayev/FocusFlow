@@ -7,6 +7,8 @@
 - "Start break" button in the notch panel and the popover: ends the running focus early (counted as completed, with the time spent) and starts the break at once.
 
 ### Fixed
+- macOS: Background Sounds stay on while a focus block is paused (they used to switch off and on again). They still turn off for the break.
+- macOS: the calendar list is no longer empty after access is granted (one long-lived EventKit store that is refreshed before reads, with a retry).
 - Android: content no longer scrolls under the status bar (real safe-area insets, frosted bar). The tab bar is frosted with an active pill, and Settings says "Android" instead of "Browser preview".
 - Android: no more "isn't 16 KB compatible" dialog (native library aligned to 16 KB pages).
 - Android Today widget: no dead gap between the numbers and the chips; long chips are cut off with "…" instead of overflowing.

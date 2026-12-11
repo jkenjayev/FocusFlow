@@ -107,7 +107,8 @@ export class Orchestrator {
         await this.enterPhase(e.snapshot, autoStarted);
         break;
       case 'paused':
-        await this.leavePhase();
+        // Still the same focus block: Background Sounds keep playing through the pause.
+        await this.leavePhase(true, { keepBgSounds: true });
         await this.showNotice(e.snapshot); // "paused, 22:22 left"
         break;
       case 'phaseEnded': {
@@ -182,10 +183,10 @@ export class Orchestrator {
     }
   }
 
-  private async leavePhase(hideOverlay = true): Promise<void> {
+  private async leavePhase(hideOverlay = true, env: { keepBgSounds?: boolean } = {}): Promise<void> {
     await this.d.notifier.cancelScheduled().catch(() => undefined);
     await this.d.notifier.timerNotice(null).catch(() => undefined);
-    this.d.onWarnings(await this.d.focusEnv.leave());
+    this.d.onWarnings(await this.d.focusEnv.leave(env));
     if (hideOverlay) await this.d.overlay.hide().catch(() => undefined);
   }
 

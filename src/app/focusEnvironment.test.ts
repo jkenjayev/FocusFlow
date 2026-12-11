@@ -115,6 +115,37 @@ describe('FocusEnvironment', () => {
       expect(env.calls).toEqual(['bgs:on(FocusFlow Sounds On,FocusFlow Sounds Off)', 'audio:restore', 'bgs:off']);
     });
 
+    it('keeps Background Sounds on through a pause and does not run the on-shortcut again on resume', async () => {
+      const env = fakePlatform();
+      const f = new FocusEnvironment(env.platform.focus, new FakeInterval(), env.platform.player);
+      await f.enter(features({ bgSoundsDuringFocus: true }));
+      await f.leave({ keepBgSounds: true }); // pause
+      await f.enter(features({ bgSoundsDuringFocus: true })); // resume
+      expect(env.calls.filter((c) => c.startsWith('bgs:'))).toEqual(['bgs:on(FocusFlow Sounds On,FocusFlow Sounds Off)']);
+      await f.leave(); // break
+      expect(env.calls.filter((c) => c.startsWith('bgs:'))).toEqual(['bgs:on(FocusFlow Sounds On,FocusFlow Sounds Off)', 'bgs:off']);
+    });
+
+    it('turns kept Background Sounds off when the paused block ends without resuming', async () => {
+      const env = fakePlatform();
+      const f = new FocusEnvironment(env.platform.focus, new FakeInterval(), env.platform.player);
+      await f.enter(features({ bgSoundsDuringFocus: true }));
+      await f.leave({ keepBgSounds: true });
+      expect(await f.leave()).toEqual([]);
+      expect(env.calls.at(-1)).toBe('bgs:off');
+      expect(await f.leave()).toEqual([]); // nothing left to undo
+      expect(env.calls.filter((c) => c === 'bgs:off')).toHaveLength(1);
+    });
+
+    it('turns kept Background Sounds off on resume if the setting was switched off during the pause', async () => {
+      const env = fakePlatform();
+      const f = new FocusEnvironment(env.platform.focus, new FakeInterval(), env.platform.player);
+      await f.enter(features({ bgSoundsDuringFocus: true }));
+      await f.leave({ keepBgSounds: true });
+      await f.enter(features({ bgSoundsDuringFocus: false }));
+      expect(env.calls.at(-1)).toBe('bgs:off');
+    });
+
     it('lets focus music win over muting the Mac', async () => {
       const env = fakePlatform();
       const f = new FocusEnvironment(env.platform.focus, new FakeInterval(), env.platform.player);

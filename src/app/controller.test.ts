@@ -1241,6 +1241,23 @@ describe('focus music and Background Sounds', () => {
     expect(env.calls).toContain('bgs:off');
   });
 
+  it('keeps Background Sounds on while paused, and turns them off for the break', async () => {
+    await c.createProfile('Me');
+    await c.updateSettings({ bgSoundsDuringFocus: true });
+    c.start();
+    await c.idle();
+    c.pause();
+    await c.idle();
+    c.start();
+    await c.idle();
+    const bgs = () => env.calls.filter((x) => x.startsWith('bgs:'));
+    expect(bgs()).toEqual(['bgs:on(FocusFlow Sounds On,FocusFlow Sounds Off)']);
+    clock.advance(25 * MIN);
+    c.tick();
+    await c.idle();
+    expect(bgs()).toEqual(['bgs:on(FocusFlow Sounds On,FocusFlow Sounds Off)', 'bgs:off']);
+  });
+
   it('shows what the player reports and warns about an invalid saved link', async () => {
     await c.createProfile('Me');
     env.playerHandlers.forEach((h) => h({ state: 'playing' }));

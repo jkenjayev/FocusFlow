@@ -115,8 +115,18 @@ object WidgetLogic {
         }
     }
 
-    /** The goal line under the clock: the block goal, else the cycle goal, else empty. */
-    fun goalLine(s: WidgetState): String = s.blockGoal.ifBlank { s.cycleGoal }.trim()
+    /** Longest goal the ring shows; the layout also ellipsizes by width, this is the backstop. */
+    const val MAX_GOAL_CHARS = 28
+
+    /** The goal line under the clock: the block goal, else the cycle goal, else empty; one line, trimmed with "…". */
+    fun goalLine(s: WidgetState): String = trimLine(s.blockGoal.ifBlank { s.cycleGoal }, MAX_GOAL_CHARS)
+
+    /** Collapses whitespace and newlines to single spaces and cuts at [max] characters, ending in "…". */
+    fun trimLine(text: String, max: Int): String {
+        val flat = text.split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
+        if (flat.length <= max || max < 2) return flat
+        return flat.take(max - 1).trimEnd() + "…"
+    }
 
     /**
      * Bar heights in pixels for the chart. The tallest day is scaled to `maxPx`, but never from less than

@@ -1,5 +1,5 @@
 //! The Notion token.
-//! * macOS: the Keychain (never written to a file).
+//! * macOS and iOS: the Keychain (never written to a file).
 //! * Android: a file in the app's private storage (unreadable to other apps, removed on uninstall).
 //!   Hardening to the Android Keystore is a planned follow-up.
 //! * Other platforms: refuse, rather than silently store a secret in plain text.
@@ -61,18 +61,18 @@ fn file_delete(dir: &Path) -> Result<(), String> {
 
 // ---- public API -----------------------------------------------------------------------------
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn entry() -> Result<keyring::Entry, String> {
     keyring::Entry::new(SERVICE, ACCOUNT).map_err(|e| e.to_string())
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 pub fn set(_dir: &Path, token: &str) -> Result<(), String> {
     let t = validate_token(token)?;
     entry()?.set_password(&t).map_err(|e| e.to_string())
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 pub fn get(_dir: &Path) -> Result<Option<String>, String> {
     match entry()?.get_password() {
         Ok(p) => Ok(Some(p)),
@@ -81,7 +81,7 @@ pub fn get(_dir: &Path) -> Result<Option<String>, String> {
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 pub fn delete(_dir: &Path) -> Result<(), String> {
     match entry()?.delete_credential() {
         Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
@@ -102,15 +102,15 @@ pub fn delete(dir: &Path) -> Result<(), String> {
     file_delete(dir)
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "android")))]
+#[cfg(not(any(target_os = "macos", target_os = "ios", target_os = "android")))]
 pub fn set(_dir: &Path, _token: &str) -> Result<(), String> {
     Err("Secure storage is not implemented on this platform yet".into())
 }
-#[cfg(not(any(target_os = "macos", target_os = "android")))]
+#[cfg(not(any(target_os = "macos", target_os = "ios", target_os = "android")))]
 pub fn get(_dir: &Path) -> Result<Option<String>, String> {
     Ok(None)
 }
-#[cfg(not(any(target_os = "macos", target_os = "android")))]
+#[cfg(not(any(target_os = "macos", target_os = "ios", target_os = "android")))]
 pub fn delete(_dir: &Path) -> Result<(), String> {
     Ok(())
 }

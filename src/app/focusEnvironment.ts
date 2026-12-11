@@ -69,11 +69,14 @@ export class FocusEnvironment {
     // Focus music is the sound the user asked for: muting the Mac would silence it, so it wins.
     const wantsMusic = f.focusMusicEnabled && this.player !== undefined;
     if (f.muteAudioDuringFocus && !wantsMusic) await attempt(t('runtime.focus.muteSound'), () => this.port.audioSilence());
-    if (f.bgSoundsDuringFocus) {
+    if (f.bgSoundsDuringFocus && !this.bgSoundsOn) {
       await attempt(t('runtime.focus.bgSounds'), async () => {
         await this.port.bgSoundsEnable(f.bgSoundsShortcutOn, f.bgSoundsShortcutOff);
         this.bgSoundsOn = true;
       });
+    } else if (!f.bgSoundsDuringFocus && this.bgSoundsOn) {
+      // Kept on through a pause, then the setting was turned off before resuming.
+      await attempt(t('runtime.focus.bgSoundsOff'), () => this.turnBgSoundsOff());
     }
     if (wantsMusic && this.player) {
       const player = this.player;
@@ -94,8 +97,21 @@ export class FocusEnvironment {
     return warnings;
   }
 
-  async leave(): Promise<string[]> {
-    if (!this.active) return [];
+  /**
+   * Ends the quiet room. A pause passes `keepBgSounds`: Background Sounds stay on (the user is still
+   * in their focus block) and are not run again on resume; a break, reset or skip turns them off.
+   */
+  async leave(opts: { keepBgSounds?: boolean } = {}): Promise<string[]> {
+    if (!this.active) {
+      // Paused with the sounds kept on, then the block ended without resuming.
+      if (opts.keepBgSounds || !this.bgSoundsOn) return [];
+      try {
+        await this.turnBgSoundsOff();
+        return [];
+      } catch (e) {
+        return [`${t('runtime.focus.bgSoundsOff')}: ${e instanceof Error ? e.message : String(e)}`];
+      }
+    }
     this.active = false;
     if (this.reapply !== null) this.timers.clearInterval(this.reapply);
     this.reapply = null;
@@ -115,10 +131,9 @@ export class FocusEnvironment {
         warnings.push(`${t('runtime.focus.musicOff')}: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
-    if (this.bgSoundsOn) {
-      this.bgSoundsOn = false;
+    if (this.bgSoundsOn && !opts.keepBgSounds) {
       try {
-        await this.port.bgSoundsDisable();
+        await this.turnBgSoundsOff();
       } catch (e) {
         warnings.push(`${t('runtime.focus.bgSoundsOff')}: ${e instanceof Error ? e.message : String(e)}`);
       }
@@ -132,5 +147,10 @@ export class FocusEnvironment {
       }
     }
     return warnings;
+  }
+
+  private async turnBgSoundsOff(): Promise<void> {
+    this.bgSoundsOn = false;
+    await this.port.bgSoundsDisable();
   }
 }

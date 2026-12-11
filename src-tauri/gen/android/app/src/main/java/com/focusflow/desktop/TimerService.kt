@@ -41,6 +41,7 @@ class TimerService : Service() {
     private var endsAt = 0L
     private var shownMinutes = -1
     private var lastWidgetRefresh = 0L
+    private var lastProgressRefresh = 0L
 
     private val tick = object : Runnable {
         override fun run() {
@@ -58,8 +59,11 @@ class TimerService : Service() {
                 WidgetRenderer.updateAll(this@TimerService, now)
             }
             val minutes = TimerNotification.minutesLeft(endsAt)
-            if (minutes != shownMinutes) {
+            // Redraw when the minute changes (status-bar icon, chip) and every few seconds so the
+            // Live Update's tracker keeps moving along the cycle bar.
+            if (minutes != shownMinutes || now - lastProgressRefresh >= TimerNotification.PROGRESS_REFRESH_MS) {
                 shownMinutes = minutes
+                lastProgressRefresh = now
                 TimerNotification.manager(this@TimerService)
                     .notify(TimerNotification.NOTIFICATION_ID, TimerNotification.build(this@TimerService, title, text, endsAt, false))
             }
@@ -78,6 +82,7 @@ class TimerService : Service() {
         TimerNotification.ensureChannel(this)
         val notification = TimerNotification.build(this, title, text, endsAt, false)
         shownMinutes = TimerNotification.minutesLeft(endsAt)
+        lastProgressRefresh = System.currentTimeMillis()
         if (Build.VERSION.SDK_INT >= 34) {
             startForeground(TimerNotification.NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } else {

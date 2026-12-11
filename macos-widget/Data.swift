@@ -82,16 +82,28 @@ struct FFState: Decodable {
     }
 
     var endDate: Date? { endsAt.map { Date(timeIntervalSince1970: $0 / 1000) } }
-    var goalLine: String { (blockGoal.isEmpty ? cycleGoal : blockGoal).trimmingCharacters(in: .whitespaces) }
+    /// The goal under the clock: one line, at most 28 characters, ending in "…" when cut.
+    var goalLine: String {
+        let raw = blockGoal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? cycleGoal : blockGoal
+        let flat = raw.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        return flat.count <= 28 ? flat : String(flat.prefix(27)).trimmingCharacters(in: .whitespaces) + "…"
+    }
 }
 
 enum Store {
+    #if os(iOS)
+    /// iOS: the app group folder the app's timer plugin writes to.
+    static var file: URL? {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.focusflow.desktop")?.appendingPathComponent("widget.json")
+    }
+    #else
     /// The widget is sandboxed, so its own home is a container: read the real one.
     static var file: URL? {
         guard let pw = getpwuid(getuid()), let dir = pw.pointee.pw_dir else { return nil }
         let home = String(cString: dir)
         return URL(fileURLWithPath: home).appendingPathComponent("Library/Application Support/com.focusflow.desktop/widget.json")
     }
+    #endif
 
     static func load() -> FFState? {
         guard let url = file, let data = try? Data(contentsOf: url), data.count < 20_000 else { return nil }
@@ -141,6 +153,7 @@ struct Words {
     var unitM: String { lang == "ru" ? "мин" : lang == "uz" ? "daq" : "m" }
     var thisWeek: String { lang == "ru" ? "За 7 дней" : lang == "uz" ? "Soʻnggi 7 kun" : "Last 7 days" }
     var completed: String { lang == "ru" ? "завершено" : lang == "uz" ? "yakunlangan" : "completed" }
+    var noFocusYet: String { lang == "ru" ? "Начните первую сессию" : lang == "uz" ? "Birinchi seansni boshlang" : "Start your first session" }
     var dayStreak: String { lang == "ru" ? "серия" : lang == "uz" ? "seriya" : "streak" }
 
     /// Short weekday names for the chart ("Mon", "Пн", "Dush" cut to three letters), in the app's language (oldest of the last seven days first).

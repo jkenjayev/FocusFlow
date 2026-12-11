@@ -10,7 +10,7 @@ func fixture(_ edit: (inout FFState) -> Void) -> FFState {
 let now = Date()
 func endsIn(_ seconds: Double) -> Double { (now.timeIntervalSince1970 + seconds) * 1000 }
 
-let running = fixture { $0.status = "running"; $0.endsAt = endsIn(18 * 60 + 42); $0.theme = "aurora"; $0.cycleDone = 2; $0.blockGoal = "Genitive case"; $0.focusMinutesToday = 145; $0.sessionsToday = 5; $0.streakDays = 5 }
+let running = fixture { $0.status = "running"; $0.endsAt = endsIn(18 * 60 + 42); $0.theme = "aurora"; $0.cycleDone = 2; $0.blockGoal = "Finish the quarterly report draft and send it"; $0.focusMinutesToday = 145; $0.sessionsToday = 5; $0.streakDays = 5 }
 let paused = fixture { $0.status = "paused"; $0.remainingMs = 24 * 60_000 + 52_000; $0.lang = "uz"; $0.theme = "forest"; $0.cycleDone = 1; $0.focusMinutesToday = 100; $0.sessionsToday = 4; $0.skippedToday = 1; $0.streakDays = 2 }
 let shortBreak = fixture { $0.kind = "shortBreak"; $0.status = "running"; $0.endsAt = endsIn(3 * 60 + 5); $0.plannedSeconds = 300; $0.lang = "ru"; $0.theme = "ocean"; $0.cycleDone = 2; $0.focusMinutesToday = 205; $0.sessionsToday = 8; $0.streakDays = 21; $0.skippedToday = 2 }
 let idle = fixture { $0.lang = "en"; $0.theme = "sunset"; $0.remainingMs = 1_500_000; $0.focusMinutesToday = 0; $0.sessionsToday = 0 }

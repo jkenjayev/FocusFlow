@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core';
+import { addPluginListener, invoke } from '@tauri-apps/api/core';
 import { Importance, Schedule, cancel, createChannel, isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { getActiveLanguage, t, type Lang } from '../i18n';
@@ -6,7 +6,7 @@ import '../i18n/messages';
 import type { KeyValueStore } from '../storage/kv';
 import { TauriHttpClient } from '../sync/tauriHttp';
 import { MemoryVault } from '../sync/vault';
-import type { Platform } from './ports';
+import type { Platform, TimerNotice } from './ports';
 import { WebAudioSound } from './sound';
 
 class AndroidKv implements KeyValueStore {
@@ -21,9 +21,50 @@ class AndroidKv implements KeyValueStore {
   }
 }
 
+/**
+ * The arguments of the native `show` command: flat lists, because the Kotlin side reads them with
+ * plain fields (no nested objects). Without `live`, the notification is the classic countdown.
+ */
+export function timerShowArgs(notice: TimerNotice): Record<string, unknown> {
+  const live = notice.live;
+  return {
+    title: notice.title,
+    text: notice.text,
+    endsAt: notice.endsAt ?? 0,
+    paused: notice.paused,
+    kind: live?.kind ?? 'focus',
+    theme: live?.theme ?? 'aurora',
+    plannedSeconds: live?.plannedSeconds ?? 0,
+    remainingMs: Math.max(0, Math.round(live?.remainingMs ?? 0)),
+    segmentKinds: live?.segments.map((x) => x.kind) ?? [],
+    segmentSeconds: live?.segments.map((x) => Math.max(1, Math.round(x.seconds))) ?? [],
+    index: live?.index ?? 0,
+    toggleLabel: live?.toggleLabel ?? '',
+    skipLabel: live?.skipLabel ?? '',
+  };
+}
+
 /** Fixed ids so a new alert replaces the old one and cancelling is exact. */
 export const ALERT_ID = 7001;
 export const CHANNEL_ALERTS = 'focusflow-alerts';
+
+/**
+ * The app is drawn edge to edge, and Android's web view does not fill in `env(safe-area-inset-*)`.
+ * Ask the native side for the status-bar and navigation-bar heights and expose them to the CSS as
+ * `--safe-top` / `--safe-bottom`. Falls back to sensible phone values if the call fails.
+ */
+export async function applySafeArea(
+  root: { style: { setProperty(name: string, value: string): void } },
+  ask: () => Promise<{ top?: number; bottom?: number } | null> = () => invoke('plugin:timer|insets'),
+): Promise<void> {
+  const r = await ask().catch(() => null);
+  const clamp = (v: unknown, fallback: number) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 200 ? v : fallback);
+  root.style.setProperty('--safe-top', `${clamp(r?.top, 28)}px`);
+  root.style.setProperty('--safe-bottom', `${clamp(r?.bottom, 16)}px`);
+}
+
+/** Only these may come from a notification button: anything else is ignored. */
+export const ALLOWED_ACTIONS = new Set(['toggle', 'skip']);
 
 let channelsReady: Promise<void> | null = null;
 let channelsLang: Lang | null = null;
@@ -54,10 +95,18 @@ async function allowed(): Promise<boolean> {
  * The OS posts the end-of-phase alert even when the app is in the background, and a native
  * ongoing notification counts the time down live (the Mac menu-bar timer's counterpart). Desktop-only controls are reported as unavailable.
  */
-export function createAndroidPlatform(): Platform {
+export type PhoneOs = 'android' | 'ios';
+
+/** Android and iOS share this platform: the native `timer` plugin has the same commands on both. */
+export function createAndroidPlatform(os: PhoneOs = 'android'): Platform {
   const noop = async () => undefined;
+  if (typeof document !== 'undefined') {
+    void applySafeArea(document.documentElement);
+    // Rotation and split screen change the bars.
+    window.addEventListener('resize', () => void applySafeArea(document.documentElement));
+  }
   return {
-    name: 'android',
+    name: os,
     features: { desktopShell: false, focusControl: false, obsidian: false, backgroundAlerts: true, mobileLayout: true, calendar: false },
     kv: new AndroidKv(),
     http: new TauriHttpClient(),
@@ -103,12 +152,12 @@ export function createAndroidPlatform(): Platform {
     notifier: {
       async notify(title, body) {
         if (!(await allowed())) return;
-        await ensureChannels();
+        if (os === 'android') await ensureChannels();
         sendNotification({ title, body, channelId: CHANNEL_ALERTS });
       },
       async schedule(at, title, body) {
         if (!(await allowed())) return;
-        await ensureChannels();
+        if (os === 'android') await ensureChannels();
         // The alert the OS posts at the end, even with the app in the background.
         sendNotification({ id: ALERT_ID, title, body, channelId: CHANNEL_ALERTS, schedule: Schedule.at(new Date(at), false, true) });
       },
@@ -121,16 +170,18 @@ export function createAndroidPlatform(): Platform {
           return;
         }
         if (!(await allowed())) return;
-        await invoke('plugin:timer|show', {
-          title: notice.title,
-          text: notice.text,
-          endsAt: notice.endsAt ?? 0,
-          paused: notice.paused,
-        }).catch(() => undefined);
+        await invoke('plugin:timer|show', timerShowArgs(notice)).catch(() => undefined);
       },
     },
     events: {
-      onTrayAction: async () => () => undefined,
+      // The Live Update's buttons (Pause / Resume / Skip) arrive as the same actions as the Mac menu bar's.
+      onTrayAction: async (handler) => {
+        const listener = await addPluginListener<{ id?: string; at?: number }>('timer', 'action', (e) => {
+          if (typeof e?.id !== 'string' || !ALLOWED_ACTIONS.has(e.id)) return;
+          handler(e.id, typeof e.at === 'number' && Number.isFinite(e.at) ? e.at : undefined);
+        }).catch(() => null);
+        return () => void listener?.unregister();
+      },
       onOverlaySkip: async () => () => undefined,
       onHeartbeat: async () => () => undefined,
       onPlayerStatus: async () => () => undefined,

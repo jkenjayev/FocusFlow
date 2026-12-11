@@ -67,6 +67,25 @@ class WidgetLogicTest {
         assertEquals("", WidgetLogic.goalLine(WidgetState()))
     }
 
+    @Test fun aLongGoalIsTrimmedWithAnEllipsis() {
+        val long = "Finish the quarterly report draft and send it to the team"
+        val line = WidgetLogic.goalLine(WidgetState(blockGoal = long))
+        assertEquals(WidgetLogic.MAX_GOAL_CHARS, line.length)
+        assertTrue(line.endsWith("…"))
+        assertTrue(long.startsWith(line.dropLast(1)))
+    }
+
+    @Test fun aGoalThatFitsIsKeptWholeOnOneLine() {
+        assertEquals("Read chapter 3", WidgetLogic.goalLine(WidgetState(blockGoal = "Read\nchapter   3")))
+        val exact = "x".repeat(WidgetLogic.MAX_GOAL_CHARS)
+        assertEquals(exact, WidgetLogic.goalLine(WidgetState(blockGoal = exact)))
+    }
+
+    @Test fun trimLineNeverEndsWithASpaceBeforeTheEllipsis() {
+        assertEquals("ab…", WidgetLogic.trimLine("ab cdef", 4))
+        assertEquals("", WidgetLogic.trimLine("   ", 10))
+    }
+
     @Test fun everyThemeHasAnAccentForEveryPhase() {
         for (theme in listOf("aurora", "ocean", "forest", "sunset", "rose", "graphite")) {
             for (kind in listOf("focus", "shortBreak", "longBreak")) {

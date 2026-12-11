@@ -3,6 +3,8 @@ package com.focusflow.desktop
 import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.focusflow.desktop.widget.DashboardWidget
 import com.focusflow.desktop.widget.TimerWidget
 import com.focusflow.desktop.widget.TodayWidget
@@ -21,6 +23,16 @@ class TimerNoticeArgs {
     /** Epoch milliseconds when the running phase ends. 0 when paused. */
     var endsAt: Long = 0
     var paused: Boolean = false
+    // The Live Update (see timerShowArgs in src/platform/android.ts). All optional.
+    var kind: String = "focus"
+    var theme: String = "aurora"
+    var plannedSeconds: Int = 0
+    var remainingMs: Long = 0
+    var segmentKinds: Array<String> = emptyArray()
+    var segmentSeconds: IntArray = IntArray(0)
+    var index: Int = 0
+    var toggleLabel: String = ""
+    var skipLabel: String = ""
 }
 
 @InvokeArg
@@ -42,9 +54,41 @@ class PinArgs {
  */
 @TauriPlugin
 class TimerPlugin(private val activity: Activity) : Plugin(activity) {
+    companion object {
+        @Volatile private var instance: TimerPlugin? = null
+
+        /** Hands a Live Update button press to the app. False when the app's engine is not running. */
+        fun emit(id: String): Boolean {
+            val plugin = instance ?: return false
+            val payload = app.tauri.plugin.JSObject()
+            payload.put("id", id)
+            plugin.trigger("action", payload)
+            return true
+        }
+
+        /** Labels and lengths are shown on the lock screen: keep them short and sane. */
+        private fun clip(text: String, max: Int = 40): String = if (text.length <= max) text else text.take(max)
+    }
+
+    init {
+        instance = this
+    }
+
     @Command
     fun show(invoke: Invoke) {
         val args = invoke.parseArgs(TimerNoticeArgs::class.java)
+        val count = minOf(args.segmentKinds.size, args.segmentSeconds.size, 24)
+        TimerNotification.spec = LiveSpec(
+            kind = args.kind,
+            theme = args.theme,
+            plannedSeconds = args.plannedSeconds.coerceIn(0, 24 * 3600),
+            remainingMs = args.remainingMs.coerceIn(0, 24 * 3600_000L),
+            segmentKinds = args.segmentKinds.take(count),
+            segmentSeconds = args.segmentSeconds.take(count).map { it.coerceIn(1, 24 * 3600) },
+            index = args.index,
+            toggleLabel = clip(args.toggleLabel),
+            skipLabel = clip(args.skipLabel),
+        )
         TimerNotification.ensureChannel(activity)
         if (!args.paused && args.endsAt > System.currentTimeMillis()) {
             TimerService.start(activity, args.title, args.text, args.endsAt)
@@ -63,6 +107,21 @@ class TimerPlugin(private val activity: Activity) : Plugin(activity) {
         TimerService.stop(activity)
         TimerNotification.manager(activity).cancel(TimerNotification.NOTIFICATION_ID)
         invoke.resolve()
+    }
+
+    /**
+     * Status-bar and navigation-bar heights in CSS pixels. The app is drawn edge to edge and Android's
+     * web view does not fill in `env(safe-area-inset-*)`, so the page asks here and pads itself.
+     */
+    @Command
+    fun insets(invoke: Invoke) {
+        val result = app.tauri.plugin.JSObject()
+        val view = activity.window.decorView
+        val bars = ViewCompat.getRootWindowInsets(view)?.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+        val density = activity.resources.displayMetrics.density.takeIf { it > 0f } ?: 1f
+        result.put("top", ((bars?.top ?: 0) / density).toDouble())
+        result.put("bottom", ((bars?.bottom ?: 0) / density).toDouble())
+        invoke.resolve(result)
     }
 
     /** The app's latest summary: store it and redraw the home-screen widgets. */

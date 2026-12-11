@@ -241,6 +241,20 @@ describe('timer and recording', () => {
     expect(store.getState().snapshot.status).toBe('idle');
   });
 
+  it('a lock-screen pause that reaches the app late counts from the press', async () => {
+    env.trayHandlers[0]!('toggle');
+    clock.advance(5 * 60_000);
+    const pressedAt = clock.now() - 20_000; // the app woke up 20 s after the press
+    env.trayHandlers[0]!('toggle', pressedAt);
+    expect(store.getState().snapshot).toMatchObject({ status: 'paused', remainingMs: 25 * 60_000 - 5 * 60_000 + 20_000 });
+    clock.advance(60_000);
+    const resumedAt = clock.now() - 10_000;
+    env.trayHandlers[0]!('toggle', resumedAt);
+    expect(store.getState().snapshot.status).toBe('running');
+    // resumed 10 s ago: 10 s of the remaining time are already gone
+    expect(store.getState().snapshot.remainingMs).toBe(25 * 60_000 - 5 * 60_000 + 20_000 - 10_000);
+  });
+
   it('popover "dashboard" opens the Dashboard tab', async () => {
     env.trayHandlers[0]!('dashboard');
     expect(store.getState().tab).toBe('dashboard');
@@ -708,7 +722,10 @@ describe('live countdown notice (phones)', () => {
     c.start();
     await c.idle();
     const end = store.getState().snapshot.endsAt as number;
-    expect(env.notices.at(-1)).toEqual({ title: 'Focus · Tenses', text: 'Time left', endsAt: end, paused: false });
+    expect(env.notices.at(-1)).toMatchObject({ title: 'Focus · Tenses', text: 'Time left', endsAt: end, paused: false });
+    // The Live Update: the whole cycle as segments, this block current, Pause and Skip buttons.
+    expect(env.notices.at(-1)?.live).toMatchObject({ kind: 'focus', index: 0, toggleLabel: 'Pause', skipLabel: 'Skip', locked: false });
+    expect(env.notices.at(-1)?.live?.segments.map((x: { kind: string }) => x.kind[0]).join('')).toBe('fsfsfsfl');
   });
 
   it('pausing shows "paused" with the time left and no end time; resuming counts down again', async () => {
@@ -716,11 +733,12 @@ describe('live countdown notice (phones)', () => {
     clock.advance(3 * MIN);
     c.pause();
     await c.idle();
-    expect(env.notices.at(-1)).toEqual({ title: 'Focus · paused', text: '22:00 left', endsAt: null, paused: true });
+    expect(env.notices.at(-1)).toMatchObject({ title: 'Focus · paused', text: '22:00 left', endsAt: null, paused: true });
+    expect(env.notices.at(-1)?.live).toMatchObject({ toggleLabel: 'Resume', remainingMs: 22 * MIN });
     clock.advance(10 * MIN);
     c.start();
     await c.idle();
-    expect(env.notices.at(-1)).toEqual({ title: 'Focus', text: 'Time left', endsAt: clock.now() + 22 * MIN, paused: false });
+    expect(env.notices.at(-1)).toMatchObject({ title: 'Focus', text: 'Time left', endsAt: clock.now() + 22 * MIN, paused: false });
   });
 
   it('finishing a phase swaps the notice to the break that starts (auto-start)', async () => {
@@ -1235,6 +1253,23 @@ describe('focus music and Background Sounds', () => {
     c.tick();
     await c.idle();
     expect(env.calls).toContain('bgs:off');
+  });
+
+  it('keeps Background Sounds on while paused, and turns them off for the break', async () => {
+    await c.createProfile('Me');
+    await c.updateSettings({ bgSoundsDuringFocus: true });
+    c.start();
+    await c.idle();
+    c.pause();
+    await c.idle();
+    c.start();
+    await c.idle();
+    const bgs = () => env.calls.filter((x) => x.startsWith('bgs:'));
+    expect(bgs()).toEqual(['bgs:on(FocusFlow Sounds On,FocusFlow Sounds Off)']);
+    clock.advance(25 * MIN);
+    c.tick();
+    await c.idle();
+    expect(bgs()).toEqual(['bgs:on(FocusFlow Sounds On,FocusFlow Sounds Off)', 'bgs:off']);
   });
 
   it('shows what the player reports and warns about an invalid saved link', async () => {

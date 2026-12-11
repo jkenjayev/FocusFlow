@@ -111,6 +111,26 @@ export interface TimerNotice {
   /** Epoch ms when the running phase ends (the system counts down to it by itself); null when paused. */
   endsAt: number | null;
   paused: boolean;
+  /**
+   * Phones: what the Live Update draws (Android 16+ progress notification on the lock screen and a
+   * status-bar chip): the whole cycle as segments, the phase colours and the action buttons.
+   */
+  live?: TimerLive;
+}
+
+export interface TimerLive {
+  kind: PhaseKind;
+  theme: string;
+  plannedSeconds: number;
+  remainingMs: number;
+  /** The cycle, one entry per phase, and which one is current. */
+  segments: Array<{ kind: PhaseKind; seconds: number }>;
+  index: number;
+  /** Button labels in the app's language. An empty skip label means no skip button (firm breaks). */
+  toggleLabel: string;
+  skipLabel: string;
+  /** Firm break mode: the break cannot be paused either. */
+  locked: boolean;
 }
 
 export interface NotifierPort {
@@ -145,7 +165,8 @@ export interface SecretPort {
 export type Unlisten = () => void;
 
 export interface EventsPort {
-  onTrayAction(handler: (id: string) => void): Promise<Unlisten>;
+  /** `at`: when the button was pressed (Unix ms), if the press may reach the app late (phone lock screen). */
+  onTrayAction(handler: (id: string, at?: number) => void): Promise<Unlisten>;
   onOverlaySkip(handler: () => void): Promise<Unlisten>;
   /** Native once-per-second pulse: keeps the timer exact while the window is hidden. */
   onHeartbeat(handler: () => void): Promise<Unlisten>;
@@ -170,7 +191,7 @@ export interface PlatformFeatures {
 }
 
 export interface Platform {
-  readonly name: 'tauri' | 'android' | 'browser';
+  readonly name: 'tauri' | 'android' | 'ios' | 'browser';
   readonly features: PlatformFeatures;
   focus: FocusPort;
   player: PlayerPort;

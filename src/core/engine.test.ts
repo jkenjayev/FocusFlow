@@ -28,6 +28,46 @@ describe('TimerEngine', () => {
     expect(ctx.engine.getSnapshot()).toMatchObject({ kind: 'focus', status: 'idle', remainingMs: 25 * MIN });
   });
 
+  it('pause(at) freezes the time left at the press, not at the call', () => {
+    ctx.engine.start();
+    ctx.clock.advance(5 * MIN);
+    ctx.engine.pause(ctx.clock.now() - 30_000);
+    expect(ctx.engine.getSnapshot()).toMatchObject({ status: 'paused', remainingMs: 20 * MIN + 30_000 });
+  });
+
+  it('start(at) resumes from the press', () => {
+    ctx.engine.start();
+    ctx.engine.pause();
+    ctx.clock.advance(MIN);
+    ctx.engine.start(ctx.clock.now() - 15_000);
+    expect(ctx.engine.getSnapshot()).toMatchObject({ status: 'running', remainingMs: 25 * MIN - 15_000 });
+  });
+
+  it('ignores a press time in the future, too old, or not a number', () => {
+    for (const bad of [Number.NaN, Number.POSITIVE_INFINITY]) {
+      const c = make();
+      c.engine.start();
+      c.clock.advance(MIN);
+      c.engine.pause(bad);
+      expect(c.engine.getSnapshot().remainingMs).toBe(24 * MIN);
+    }
+    const future = make();
+    future.engine.start();
+    future.clock.advance(MIN);
+    future.engine.pause(future.clock.now() + 10_000);
+    expect(future.engine.getSnapshot().remainingMs).toBe(24 * MIN);
+    const old = make();
+    old.engine.start();
+    old.clock.advance(5 * MIN);
+    old.engine.pause(old.clock.now() - 2 * MIN);
+    expect(old.engine.getSnapshot().remainingMs).toBe(20 * MIN);
+  });
+
+  it('start(at) from idle starts now: the press time only applies to a resume', () => {
+    ctx.engine.start(ctx.clock.now() - 30_000);
+    expect(ctx.engine.getSnapshot()).toMatchObject({ status: 'running', remainingMs: 25 * MIN });
+  });
+
   it('counts down from timestamps', () => {
     ctx.engine.start();
     ctx.clock.advance(5 * MIN);

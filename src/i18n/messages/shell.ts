@@ -44,6 +44,7 @@ const messages: MessageBundle = {
     // Notion form
     'shell.notion.step1': 'In Notion open <b>Settings → Connections → Develop or manage integrations</b> and create an <b>internal</b> integration (free).',
     'shell.notion.step2.android': 'Copy its <b>Internal Integration Secret</b>. Paste it below. It is stored in this app’s private storage on your phone (other apps cannot read it).',
+    'shell.notion.step2.ios': 'Copy its <b>Internal Integration Secret</b>. Paste it below. It is stored in the iPhone Keychain, never in a file.',
     'shell.notion.step2.tauri': 'Copy its <b>Internal Integration Secret</b>. Paste it below. It is stored in your Mac Keychain, not in a file.',
     'shell.notion.step2.web': 'Copy its <b>Internal Integration Secret</b>. Paste it below. It is stored in memory only (this is a browser preview).',
     'shell.notion.step3': 'Create or open a Notion page, <b>••• → Connections</b> → add your integration, then copy the page link.',
@@ -87,6 +88,19 @@ const messages: MessageBundle = {
     'shell.focus.streakUnit': { one: 'day', other: 'days' },
 
     // goals
+    // phone focus screen
+    'shell.mfocus.endsAt': 'Ends at {time}',
+    'shell.mfocus.paused': 'Paused',
+    'shell.mfocus.ready': 'Ready',
+    'shell.mfocus.intent': 'What will you focus on?',
+    'shell.mfocus.intentNext': 'Next block: what is it for?',
+    'shell.mfocus.intentAria': 'Goal for this block',
+    'shell.mfocus.cycleGoal': 'Cycle goal',
+    'shell.mfocus.goalProgress': '{done} of {count} today',
+    'shell.mfocus.statFocus': 'Focus today',
+    'shell.mfocus.statSessions': 'Sessions',
+    'shell.mfocus.statStreak': 'Streak',
+
     'shell.goals.aria': 'Goals',
     'shell.goals.cycleLabel': 'Cycle goal',
     'shell.goals.cyclePlaceholder': 'e.g. Focus on grammar',
@@ -157,6 +171,7 @@ const messages: MessageBundle = {
 
     'shell.notion.step1': 'В Notion откройте <b>Settings → Connections → Develop or manage integrations</b> и создайте <b>внутреннюю</b> (internal) интеграцию — это бесплатно.',
     'shell.notion.step2.android': 'Скопируйте её <b>Internal Integration Secret</b> и вставьте ниже. Токен хранится в закрытом хранилище этого приложения на телефоне, другие приложения не могут его прочитать.',
+    'shell.notion.step2.ios': 'Скопируйте её <b>Internal Integration Secret</b> и вставьте ниже. Токен хранится в связке ключей iPhone, а не в файле.',
     'shell.notion.step2.tauri': 'Скопируйте её <b>Internal Integration Secret</b> и вставьте ниже. Токен хранится в связке ключей Mac, а не в файле.',
     'shell.notion.step2.web': 'Скопируйте её <b>Internal Integration Secret</b> и вставьте ниже. Токен хранится только в памяти (это предпросмотр в браузере).',
     'shell.notion.step3': 'Создайте или откройте страницу Notion, нажмите <b>••• → Connections</b>, добавьте свою интеграцию и скопируйте ссылку на страницу.',
@@ -206,6 +221,19 @@ const messages: MessageBundle = {
     'shell.focus.statSessions': 'Сессии · дневная цель',
     'shell.focus.statStreak': 'Текущая серия',
     'shell.focus.streakUnit': { one: 'день', few: 'дня', many: 'дней', other: 'дня' },
+
+    // phone focus screen
+    'shell.mfocus.endsAt': 'Закончится в {time}',
+    'shell.mfocus.paused': 'Пауза',
+    'shell.mfocus.ready': 'Готово к старту',
+    'shell.mfocus.intent': 'На чём сосредоточитесь?',
+    'shell.mfocus.intentNext': 'Следующий блок: для чего он?',
+    'shell.mfocus.intentAria': 'Цель этого блока',
+    'shell.mfocus.cycleGoal': 'Цель цикла',
+    'shell.mfocus.goalProgress': '{done} из {count} сегодня',
+    'shell.mfocus.statFocus': 'Фокус сегодня',
+    'shell.mfocus.statSessions': 'Сессии',
+    'shell.mfocus.statStreak': 'Серия',
 
     'shell.goals.aria': 'Цели',
     'shell.goals.cycleLabel': 'Цель цикла',
@@ -275,6 +303,7 @@ const messages: MessageBundle = {
 
     'shell.notion.step1': 'Notion ichida <b>Settings → Connections → Develop or manage integrations</b> boʻlimini oching va <b>ichki</b> (internal) integratsiya yarating — bu bepul.',
     'shell.notion.step2.android': 'Integratsiyaning <b>Internal Integration Secret</b> kodini nusxalang va quyiga qoʻying. U telefoningizdagi ushbu ilovaning yopiq xotirasida saqlanadi, boshqa ilovalar uni oʻqiy olmaydi.',
+    'shell.notion.step2.ios': 'Integratsiyaning <b>Internal Integration Secret</b> kodini nusxalang va quyiga qoʻying. U iPhone kalitlar toʻplamida saqlanadi, faylga yozilmaydi.',
     'shell.notion.step2.tauri': 'Integratsiyaning <b>Internal Integration Secret</b> kodini nusxalang va quyiga qoʻying. U faylda emas, Mac kompyuteringizdagi Keychain xotirasida saqlanadi.',
     'shell.notion.step2.web': 'Integratsiyaning <b>Internal Integration Secret</b> kodini nusxalang va quyiga qoʻying. U faqat xotirada saqlanadi (bu brauzerdagi koʻrinish).',
     'shell.notion.step3': 'Notion sahifasini yarating yoki oching, <b>••• → Connections</b> tugmasini bosing, integratsiyangizni qoʻshing va sahifa havolasini nusxalang.',
@@ -318,6 +347,19 @@ const messages: MessageBundle = {
     'shell.focus.statSessions': 'Seanslar · kunlik maqsad',
     'shell.focus.statStreak': 'Joriy ketma-ketlik',
     'shell.focus.streakUnit': { one: 'kun', other: 'kun' },
+
+    // phone focus screen
+    'shell.mfocus.endsAt': '{time} da tugaydi',
+    'shell.mfocus.paused': 'Pauza',
+    'shell.mfocus.ready': 'Boshlashga tayyor',
+    'shell.mfocus.intent': 'Nimaga eʼtibor qaratasiz?',
+    'shell.mfocus.intentNext': 'Keyingi blok: nima uchun?',
+    'shell.mfocus.intentAria': 'Bu blokning maqsadi',
+    'shell.mfocus.cycleGoal': 'Sikl maqsadi',
+    'shell.mfocus.goalProgress': 'Bugun {count} tadan {done} ta',
+    'shell.mfocus.statFocus': 'Bugungi fokus',
+    'shell.mfocus.statSessions': 'Seanslar',
+    'shell.mfocus.statStreak': 'Seriya',
 
     'shell.goals.aria': 'Maqsadlar',
     'shell.goals.cycleLabel': 'Sikl maqsadi',

@@ -1,7 +1,8 @@
 import { formatClock } from '../core/format';
+import { buildLiveTrack } from '../core/liveTrack';
 import { type PhaseKind, type SessionRecord, type Settings } from '../core/types';
 import type { EngineEvent, EngineSnapshot, TimerEngine } from '../core/engine';
-import type { NotifierPort, OverlayPort, SoundPort } from '../platform/ports';
+import type { NotifierPort, OverlayPort, SoundPort, TimerLive } from '../platform/ports';
 import { getActiveLanguage, t } from '../i18n';
 import '../i18n/messages';
 import type { FocusEnvironment } from './focusEnvironment';
@@ -16,6 +17,23 @@ function phaseLabel(kind: PhaseKind): string {
     case 'longBreak':
       return t('phase.longBreak');
   }
+}
+
+/** What the phone's Live Update draws for this phase: the cycle track, colours and buttons. */
+export function liveFor(snap: EngineSnapshot, s: Settings, running: boolean): TimerLive {
+  const track = buildLiveTrack(snap, s);
+  const locked = s.breakMode === 'firm' && snap.kind !== 'focus';
+  return {
+    kind: snap.kind,
+    theme: s.theme,
+    plannedSeconds: snap.plannedSeconds,
+    remainingMs: snap.remainingMs,
+    segments: track.segments,
+    index: track.index,
+    toggleLabel: locked ? '' : running ? t('common.pause') : t('common.resume'),
+    skipLabel: locked ? '' : t('common.skip'),
+    locked,
+  };
 }
 
 export interface OrchestratorDeps {
@@ -89,7 +107,8 @@ export class Orchestrator {
         await this.enterPhase(e.snapshot, autoStarted);
         break;
       case 'paused':
-        await this.leavePhase();
+        // Still the same focus block: Background Sounds keep playing through the pause.
+        await this.leavePhase(true, { keepBgSounds: true });
         await this.showNotice(e.snapshot); // "paused, 22:22 left"
         break;
       case 'phaseEnded': {
@@ -123,6 +142,7 @@ export class Orchestrator {
         text: running ? t('runtime.notice.timeLeft') : t('runtime.notice.clockLeft', { time: formatClock(snap.remainingMs / 1000) }),
         endsAt: running ? snap.endsAt : null,
         paused: !running,
+        live: liveFor(snap, this.d.getSettings(), running),
       })
       .catch(() => undefined);
   }
@@ -163,10 +183,10 @@ export class Orchestrator {
     }
   }
 
-  private async leavePhase(hideOverlay = true): Promise<void> {
+  private async leavePhase(hideOverlay = true, env: { keepBgSounds?: boolean } = {}): Promise<void> {
     await this.d.notifier.cancelScheduled().catch(() => undefined);
     await this.d.notifier.timerNotice(null).catch(() => undefined);
-    this.d.onWarnings(await this.d.focusEnv.leave());
+    this.d.onWarnings(await this.d.focusEnv.leave(env));
     if (hideOverlay) await this.d.overlay.hide().catch(() => undefined);
   }
 

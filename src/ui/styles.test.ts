@@ -40,3 +40,19 @@ describe('narrow screens', () => {
     expect(css).toMatch(/\.shell\.mobile \.filter-row\s*\{[^}]*flex-direction:\s*column/);
   });
 });
+
+describe('phone fixes from device testing', () => {
+  it('turns blur off on phones (white patches on Android WebView) and uses solid cards', () => {
+    expect(css).toMatch(/\.shell\.mobile, \.shell\.mobile \*\s*\{[^}]*backdrop-filter:\s*none !important/);
+    expect(css).toMatch(/\.shell\.mobile \.card\s*\{[^}]*background:\s*var\(--surface-solid\)/);
+  });
+
+  it('never lets the phone page slide sideways', () => {
+    expect(css).toMatch(/\.shell\.mobile \.content\s*\{[^}]*overflow-x:\s*hidden/);
+    expect(css).toMatch(/\.m-focus\s*\{[^}]*overflow-x:\s*clip/);
+  });
+
+  it('stacks the dashboard card pair on phones', () => {
+    expect(css).toMatch(/\.shell\.mobile \.grid\.cols-2\.pair\s*\{[^}]*grid-template-columns:\s*1fr/);
+  });
+});

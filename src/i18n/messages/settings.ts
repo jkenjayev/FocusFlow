@@ -11,6 +11,8 @@ const messages: MessageBundle = {
     'settings.footer': 'FocusFlow 0.1 · {platform} · Device {id}',
     'settings.platform.desktop': 'Desktop',
     'settings.platform.browser': 'Browser preview',
+    'settings.platform.android': 'Android',
+    'settings.platform.ios': 'iOS',
 
     // ---- Rhythm
     'settings.rhythm.title': 'Rhythm',
@@ -259,6 +261,8 @@ const messages: MessageBundle = {
     'settings.footer': 'FocusFlow 0.1 · {platform} · Устройство {id}',
     'settings.platform.desktop': 'Настольное приложение',
     'settings.platform.browser': 'Предпросмотр в браузере',
+    'settings.platform.android': 'Андроид',
+    'settings.platform.ios': 'iOS',
 
     // ---- Rhythm
     'settings.rhythm.title': 'Ритм',
@@ -522,6 +526,8 @@ const messages: MessageBundle = {
     'settings.footer': 'FocusFlow 0.1 · {platform} · Qurilma {id}',
     'settings.platform.desktop': 'Kompyuter ilovasi',
     'settings.platform.browser': 'Brauzerda koʻrib chiqish',
+    'settings.platform.android': 'Android',
+    'settings.platform.ios': 'iOS',
 
     // ---- Rhythm
     'settings.rhythm.title': 'Ritm',

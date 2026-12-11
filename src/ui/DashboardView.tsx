@@ -97,7 +97,7 @@ export function DashboardView() {
             )}
           </section>
 
-          <div className="grid cols-2">
+          <div className="grid cols-2 pair">
             <section className="card" aria-label={t('insights.daily.aria')}>
               <div className="card-title"><h2>{t('insights.daily.title')}</h2><span className="chip focus">{t('insights.daily.chip', { done: d.today.focusSessions, goal: settings.dailyGoalSessions })}</span></div>
               <div className="row" style={{ gap: 22 }}>

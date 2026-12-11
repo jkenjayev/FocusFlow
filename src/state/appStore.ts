@@ -21,7 +21,7 @@ export interface SyncView {
 
 export interface AppState {
   ready: boolean;
-  platform: 'tauri' | 'android' | 'browser';
+  platform: 'tauri' | 'android' | 'ios' | 'browser';
   features: PlatformFeatures;
   profile: Profile | null;
   hasToken: boolean;

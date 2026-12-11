@@ -29,6 +29,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:ellipsize="end"
+            android:maxWidth="112dp"
+            android:singleLine="true"
             android:fontFamily="sans-serif-medium"
             android:letterSpacing="0.08"
             android:maxLines="1"
@@ -65,12 +67,16 @@
             android:maxLines="1"
             android:textSize="11sp" />
 
+        <!-- Capped to the ring's inner width: a long goal ends in "…" instead of stretching the column
+             past the ring (ellipsize needs a bounded width; wrap_content alone never cuts). -->
         <TextView
             android:id="@+id/goal"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="1dp"
             android:ellipsize="end"
+            android:maxWidth="96dp"
+            android:singleLine="true"
             android:maxLines="1"
             android:textColor="@color/widget_text_2"
             android:textSize="11sp" />

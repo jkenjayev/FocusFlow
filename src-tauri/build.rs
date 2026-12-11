@@ -37,14 +37,63 @@ fn build_widget_bridge() {
     println!("cargo:rustc-link-lib=framework=WidgetKit");
 }
 
+/// Android 15+ devices may use 16 KB memory pages, and Google Play requires native libraries aligned
+/// for them; otherwise the app runs in "page size compatibility mode" and warns on launch. NDK r28+
+/// aligns by default, r27 needs the flag. Set here rather than in `.cargo/config.toml`, because the
+/// Tauri CLI sets RUSTFLAGS, which makes cargo ignore target rustflags from config files.
+fn align_android_pages() {
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("android") {
+        println!("cargo:rustc-link-arg=-Wl,-z,max-page-size=16384");
+    }
+}
+
+/// iOS: builds the Swift side of the `timer` plugin (`ios-timer/`, the Live Activity and widget data)
+/// and links it in, the way Tauri plugins do: Tauri's Swift API is copied next to the package first.
+#[cfg(target_os = "macos")]
+fn link_ios_timer() {
+    use std::path::{Path, PathBuf};
+    println!("cargo:rerun-if-changed=ios-timer/Package.swift");
+    println!("cargo:rerun-if-changed=ios-timer/Sources");
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("ios") {
+        return;
+    }
+    fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
+        std::fs::create_dir_all(to)?;
+        for entry in std::fs::read_dir(from)? {
+            let entry = entry?;
+            let name = entry.file_name();
+            if [".build", "Package.resolved", "Tests"].iter().any(|skip| name == *skip) {
+                continue;
+            }
+            let target = to.join(&name);
+            if entry.file_type()?.is_dir() {
+                copy_dir(&entry.path(), &target)?;
+            } else {
+                std::fs::copy(entry.path(), target)?;
+            }
+        }
+        Ok(())
+    }
+    let api = std::env::var("DEP_TAURI_IOS_LIBRARY_PATH").expect("DEP_TAURI_IOS_LIBRARY_PATH (tauri must be a dependency)");
+    let pkg = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR")).join("ios-timer");
+    let dest = pkg.join(".tauri").join("tauri-api");
+    let _ = std::fs::remove_dir_all(&dest);
+    copy_dir(Path::new(&api), &dest).expect("copy Tauri's Swift API into ios-timer/.tauri");
+    tauri_utils::build::link_apple_library("ff-timer", &pkg);
+}
+#[cfg(not(target_os = "macos"))]
+fn link_ios_timer() {}
+
 fn main() {
     build_widget_bridge();
-    // The `timer` plugin lives in Kotlin on Android; its commands still need permissions.
+    align_android_pages();
+    link_ios_timer();
+    // The `timer` plugin lives in Kotlin on Android and Swift on iOS; its commands still need permissions.
     tauri_build::try_build(
         tauri_build::Attributes::new().plugin(
             "timer",
             tauri_build::InlinedPlugin::new()
-                .commands(&["show", "hide", "widget", "pinWidget"])
+                .commands(&["show", "hide", "widget", "pinWidget", "insets", "registerListener", "remove_listener"])
                 .default_permission(tauri_build::DefaultPermissionRule::AllowAllCommands),
         ),
     )

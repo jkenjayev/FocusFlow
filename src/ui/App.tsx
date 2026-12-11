@@ -3,6 +3,7 @@ import type { Tab } from '../state/appStore';
 import { relativeTime } from '../core/cycle';
 import { DashboardView } from './DashboardView';
 import { FocusView } from './FocusView';
+import { MobileFocusView } from './MobileFocusView';
 import { HistoryView } from './HistoryView';
 import { IconChart, IconCloud, IconGear, IconHeart, IconList, IconTimer, LogoMark } from './Icons';
 import { QuotesView } from './QuotesView';
@@ -79,7 +80,7 @@ export function App() {
         </div>
       </nav>
       <main className="content" ref={mainRef} onScroll={(e) => scrolls.save(tab, e.currentTarget.scrollTop)}>
-        {tab === 'focus' && <FocusView />}
+        {tab === 'focus' && (mobile ? <MobileFocusView /> : <FocusView />)}
         {tab === 'dashboard' && <DashboardView />}
         {tab === 'history' && <HistoryView />}
         {tab === 'quotes' && <QuotesView />}

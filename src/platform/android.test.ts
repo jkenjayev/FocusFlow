@@ -8,9 +8,10 @@ const h = vi.hoisted(() => ({
   isPermissionGranted: vi.fn(async () => true),
   requestPermission: vi.fn(async () => 'granted'),
   openUrl: vi.fn(async () => undefined),
+  addPluginListener: vi.fn(async (_plugin: string, _event: string, _cb: (e: unknown) => void) => ({ unregister: vi.fn() })),
 }));
 
-vi.mock('@tauri-apps/api/core', () => ({ invoke: h.invoke }));
+vi.mock('@tauri-apps/api/core', () => ({ invoke: h.invoke, addPluginListener: h.addPluginListener }));
 vi.mock('@tauri-apps/plugin-notification', () => ({
   Importance: { High: 4, Low: 2 },
   Schedule: { at: (date: Date, repeating?: boolean, allowWhileIdle?: boolean) => ({ at: { date, repeating, allowWhileIdle } }) },
@@ -23,7 +24,7 @@ vi.mock('@tauri-apps/plugin-notification', () => ({
 vi.mock('@tauri-apps/plugin-opener', () => ({ openUrl: h.openUrl }));
 vi.mock('@tauri-apps/plugin-http', () => ({ fetch: vi.fn() }));
 
-import { ALERT_ID, CHANNEL_ALERTS, createAndroidPlatform } from './android';
+import { ALERT_ID, ALLOWED_ACTIONS, CHANNEL_ALERTS, applySafeArea, createAndroidPlatform, timerShowArgs } from './android';
 import { isAndroid } from './index';
 
 beforeEach(() => {
@@ -101,13 +102,82 @@ describe('Android platform', () => {
   it('timerNotice: the live countdown goes to the native timer plugin with the end time', async () => {
     const p = createAndroidPlatform();
     await p.notifier.timerNotice({ title: 'Focus · Tenses', text: 'Time left', endsAt: 1_700_000_000_000, paused: false });
-    expect(h.invoke).toHaveBeenCalledWith('plugin:timer|show', { title: 'Focus · Tenses', text: 'Time left', endsAt: 1_700_000_000_000, paused: false });
+    expect(h.invoke).toHaveBeenCalledWith('plugin:timer|show', expect.objectContaining({ title: 'Focus · Tenses', text: 'Time left', endsAt: 1_700_000_000_000, paused: false }));
+  });
+
+  it('timerNotice: the Live Update goes as flat lists the Kotlin side can read', async () => {
+    const p = createAndroidPlatform();
+    await p.notifier.timerNotice({
+      title: 'Focus', text: 'Time left', endsAt: 5, paused: false,
+      live: {
+        kind: 'shortBreak', theme: 'ocean', plannedSeconds: 300, remainingMs: 120_400.6,
+        segments: [{ kind: 'focus', seconds: 1500 }, { kind: 'shortBreak', seconds: 299.6 }, { kind: 'focus', seconds: 0 }, { kind: 'longBreak', seconds: 900 }],
+        index: 1, toggleLabel: 'Pause', skipLabel: '', locked: true,
+      },
+    });
+    expect(h.invoke).toHaveBeenCalledWith('plugin:timer|show', {
+      title: 'Focus', text: 'Time left', endsAt: 5, paused: false,
+      kind: 'shortBreak', theme: 'ocean', plannedSeconds: 300, remainingMs: 120_401,
+      segmentKinds: ['focus', 'shortBreak', 'focus', 'longBreak'], segmentSeconds: [1500, 300, 1, 900],
+      index: 1, toggleLabel: 'Pause', skipLabel: '',
+    });
+  });
+
+  it('timerShowArgs without live data: classic countdown, empty track', () => {
+    expect(timerShowArgs({ title: 't', text: 'x', endsAt: null, paused: true })).toMatchObject({ endsAt: 0, segmentKinds: [], segmentSeconds: [], toggleLabel: '', skipLabel: '' });
+  });
+
+  it('applySafeArea sets the bar heights, and falls back to sane values on garbage or failure', async () => {
+    const set = new Map<string, string>();
+    const root = { style: { setProperty: (k: string, v: string) => void set.set(k, v) } };
+    await applySafeArea(root, async () => ({ top: 36.5, bottom: 24 }));
+    expect(set.get('--safe-top')).toBe('36.5px');
+    expect(set.get('--safe-bottom')).toBe('24px');
+    await applySafeArea(root, async () => ({ top: Number.NaN, bottom: 9999 }));
+    expect(set.get('--safe-top')).toBe('28px');
+    expect(set.get('--safe-bottom')).toBe('16px');
+    await applySafeArea(root, () => Promise.reject(new Error('no plugin')));
+    expect(set.get('--safe-top')).toBe('28px');
+  });
+
+  it('notification buttons reach the controller only for allowed actions', async () => {
+    const p = createAndroidPlatform();
+    const seen: string[] = [];
+    await p.events.onTrayAction((id) => seen.push(id));
+    const cb = h.addPluginListener.mock.calls[0]![2] as (e: unknown) => void;
+    cb({ id: 'toggle' });
+    cb({ id: 'skip' });
+    cb({ id: 'settings' });
+    cb({ id: 42 });
+    cb(null);
+    expect(seen).toEqual(['toggle', 'skip']);
+    expect(ALLOWED_ACTIONS.has('redo')).toBe(false);
+  });
+
+  it('a button press carries its time (Unix ms) when the native side sends one', async () => {
+    const p = createAndroidPlatform();
+    const seen: Array<[string, number | undefined]> = [];
+    await p.events.onTrayAction((id, at) => seen.push([id, at]));
+    const cb = h.addPluginListener.mock.calls[0]![2] as (e: unknown) => void;
+    cb({ id: 'toggle', at: 1_800_000_000_000 });
+    cb({ id: 'toggle', at: 'soon' });
+    cb({ id: 'skip', at: Number.NaN });
+    cb({ id: 'skip' });
+    expect(seen).toEqual([['toggle', 1_800_000_000_000], ['toggle', undefined], ['skip', undefined], ['skip', undefined]]);
+  });
+
+  it('iOS uses the same phone platform under its own name, without Android channels', async () => {
+    const p = createAndroidPlatform('ios');
+    expect(p.name).toBe('ios');
+    expect(p.features.mobileLayout).toBe(true);
+    await p.notifier.notify('Done', 'Take a break');
+    expect(h.createChannel).not.toHaveBeenCalled();
   });
 
   it('timerNotice: a paused timer is sent without an end time so the system stops counting', async () => {
     const p = createAndroidPlatform();
     await p.notifier.timerNotice({ title: 'Focus · paused', text: '22:22 left', endsAt: null, paused: true });
-    expect(h.invoke).toHaveBeenCalledWith('plugin:timer|show', { title: 'Focus · paused', text: '22:22 left', endsAt: 0, paused: true });
+    expect(h.invoke).toHaveBeenCalledWith('plugin:timer|show', expect.objectContaining({ title: 'Focus · paused', text: '22:22 left', endsAt: 0, paused: true }));
   });
 
   it('timerNotice(null) removes the notice, and a failure of the native plugin never throws', async () => {

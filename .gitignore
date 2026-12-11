@@ -17,3 +17,6 @@ src-tauri/gen/android/.idea
 src-tauri/gen/android/app/src/main/jniLibs
 src-tauri/gen/android/app/src/main/assets/tauri.conf.json
 src-tauri/target
+
+# Built apps (shipped as GitHub release assets, not in git)
+release/

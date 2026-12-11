@@ -82,7 +82,12 @@ struct FFState: Decodable {
     }
 
     var endDate: Date? { endsAt.map { Date(timeIntervalSince1970: $0 / 1000) } }
-    var goalLine: String { (blockGoal.isEmpty ? cycleGoal : blockGoal).trimmingCharacters(in: .whitespaces) }
+    /// The goal under the clock: one line, at most 28 characters, ending in "…" when cut.
+    var goalLine: String {
+        let raw = blockGoal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? cycleGoal : blockGoal
+        let flat = raw.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        return flat.count <= 28 ? flat : String(flat.prefix(27)).trimmingCharacters(in: .whitespaces) + "…"
+    }
 }
 
 enum Store {

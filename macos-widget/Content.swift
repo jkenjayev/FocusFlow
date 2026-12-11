@@ -65,7 +65,9 @@ struct TimerContent: View {
                     clock(s, running: running)
                     Dots(count: s.cycleLength, done: s.cycleDone, current: s.kind == "focus", tint: tint)
                     if !s.goalLine.isEmpty {
-                        Text(s.goalLine).font(.system(size: 10.5)).foregroundStyle(.tertiary).lineLimit(1).minimumScaleFactor(0.8)
+                        // Kept inside the ring: a long goal ends in "…" instead of running past it.
+                        Text(s.goalLine).font(.system(size: 10.5)).foregroundStyle(.tertiary).lineLimit(1).truncationMode(.tail)
+                            .minimumScaleFactor(0.85).frame(maxWidth: 100)
                     }
                 }
                 .padding(.horizontal, 14)

@@ -4,13 +4,18 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg"
+    android:gravity="center_vertical"
     android:orientation="vertical"
-    android:padding="16dp">
+    android:paddingStart="18dp"
+    android:paddingTop="14dp"
+    android:paddingEnd="16dp"
+    android:paddingBottom="14dp">
 
+    <!-- Numbers and chips stay together, centred as one block: a stretched top row used to push the
+         chips to the bottom edge and leave a dead gap in the middle on taller widgets. -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
+        android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
@@ -37,9 +42,10 @@
                 android:layout_height="wrap_content"
                 android:fontFamily="sans-serif-medium"
                 android:includeFontPadding="false"
+                android:ellipsize="end"
                 android:maxLines="1"
                 android:textColor="@color/widget_text"
-                android:textSize="32sp" />
+                android:textSize="30sp" />
 
             <TextView
                 android:id="@+id/focus_label"
@@ -51,8 +57,9 @@
         </LinearLayout>
 
         <FrameLayout
-            android:layout_width="72dp"
-            android:layout_height="72dp">
+            android:layout_width="64dp"
+            android:layout_height="64dp"
+            android:layout_marginStart="8dp">
 
             <ImageView
                 android:id="@+id/goal_ring"
@@ -77,7 +84,7 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="10dp"
         android:orientation="horizontal">
 
         <TextView
@@ -85,6 +92,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/widget_chip"
+            android:ellipsize="end"
             android:fontFamily="sans-serif-medium"
             android:maxLines="1"
             android:paddingStart="10dp"
@@ -94,19 +102,28 @@
             android:textColor="@color/widget_text"
             android:textSize="11sp" />
 
-        <TextView
-            android:id="@+id/chip_skipped"
-            android:layout_width="wrap_content"
+        <!-- Takes what is left of the row; the chip inside keeps its own width and ellipsizes only when
+             the text is too long (e.g. Uzbek), instead of running past the widget's edge. -->
+        <FrameLayout
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
-            android:background="@drawable/widget_chip_warn"
-            android:fontFamily="sans-serif-medium"
-            android:maxLines="1"
-            android:paddingStart="10dp"
-            android:paddingTop="4dp"
-            android:paddingEnd="10dp"
-            android:paddingBottom="4dp"
-            android:textColor="@color/widget_warn"
-            android:textSize="11sp" />
+            android:layout_weight="1">
+
+            <TextView
+                android:id="@+id/chip_skipped"
+                android:layout_width="wrap_content"
+                android:ellipsize="end"
+                android:layout_height="wrap_content"
+                android:background="@drawable/widget_chip_warn"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:paddingStart="10dp"
+                android:paddingTop="4dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="4dp"
+                android:textColor="@color/widget_warn"
+                android:textSize="11sp" />
+        </FrameLayout>
     </LinearLayout>
 </LinearLayout>

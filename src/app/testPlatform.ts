@@ -1,6 +1,6 @@
 import { FakeNotion } from '../sync/fakeNotion';
 import { MemoryKv } from '../storage/kv';
-import type { Platform, PlatformFeatures } from '../platform/ports';
+import type { Platform, PlatformFeatures, TimerNotice } from '../platform/ports';
 import type { IslandState } from '../core/island';
 import { MemoryVault } from '../sync/vault';
 import type { CalendarAccess, CalendarEvent, CalendarInfo } from '../core/calendar';
@@ -17,7 +17,7 @@ export interface FakeEnv {
   notifications: string[];
   scheduled: Array<{ at: number; title: string }>;
   /** Every live-countdown notice: null = removed. */
-  notices: Array<{ title: string; text: string; endsAt: number | null; paused: boolean } | null>;
+  notices: Array<TimerNotice | null>;
   cancels: { n: number };
   overlays: Array<{ kind: string; allowSkip: boolean; theme: string; lang?: string; quoteId?: string; blockGoal?: string; cycleGoal?: string; liked?: boolean }>;
   clickModes: string[];
@@ -57,7 +57,7 @@ export function fakePlatform(features?: PlatformFeatures): FakeEnv {
   const chimes: string[] = [];
   const notifications: string[] = [];
   const scheduled: Array<{ at: number; title: string }> = [];
-  const notices: Array<{ title: string; text: string; endsAt: number | null; paused: boolean } | null> = [];
+  const notices: Array<TimerNotice | null> = [];
   const cancels = { n: 0 };
   const overlays: Array<{ kind: string; allowSkip: boolean; theme: string; lang?: string; quoteId?: string; blockGoal?: string; cycleGoal?: string; liked?: boolean }> = [];
   const clickModes: string[] = [];

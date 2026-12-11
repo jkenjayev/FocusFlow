@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- Android 16: lets the running timer appear as a live status-bar chip (ignored on older versions). -->
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+    <!-- A short tick on Start / Pause and at the end of a phase (navigator.vibrate in the web view). -->
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <!-- AndroidTV support -->
     <uses-feature android:name="android.software.leanback" android:required="false" />
@@ -38,6 +40,11 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="focus_timer_countdown" />
         </service>
+
+        <!-- The Live Update's Pause / Resume and Skip buttons. Not exported: only our own notification reaches it. -->
+        <receiver
+            android:name=".TimerActionReceiver"
+            android:exported="false" />
 
         <!-- Home-screen widgets: the live timer and the summary of today. -->
         <receiver

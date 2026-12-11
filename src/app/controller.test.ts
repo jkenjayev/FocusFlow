@@ -708,7 +708,10 @@ describe('live countdown notice (phones)', () => {
     c.start();
     await c.idle();
     const end = store.getState().snapshot.endsAt as number;
-    expect(env.notices.at(-1)).toEqual({ title: 'Focus · Tenses', text: 'Time left', endsAt: end, paused: false });
+    expect(env.notices.at(-1)).toMatchObject({ title: 'Focus · Tenses', text: 'Time left', endsAt: end, paused: false });
+    // The Live Update: the whole cycle as segments, this block current, Pause and Skip buttons.
+    expect(env.notices.at(-1)?.live).toMatchObject({ kind: 'focus', index: 0, toggleLabel: 'Pause', skipLabel: 'Skip', locked: false });
+    expect(env.notices.at(-1)?.live?.segments.map((x: { kind: string }) => x.kind[0]).join('')).toBe('fsfsfsfl');
   });
 
   it('pausing shows "paused" with the time left and no end time; resuming counts down again', async () => {
@@ -716,11 +719,12 @@ describe('live countdown notice (phones)', () => {
     clock.advance(3 * MIN);
     c.pause();
     await c.idle();
-    expect(env.notices.at(-1)).toEqual({ title: 'Focus · paused', text: '22:00 left', endsAt: null, paused: true });
+    expect(env.notices.at(-1)).toMatchObject({ title: 'Focus · paused', text: '22:00 left', endsAt: null, paused: true });
+    expect(env.notices.at(-1)?.live).toMatchObject({ toggleLabel: 'Resume', remainingMs: 22 * MIN });
     clock.advance(10 * MIN);
     c.start();
     await c.idle();
-    expect(env.notices.at(-1)).toEqual({ title: 'Focus', text: 'Time left', endsAt: clock.now() + 22 * MIN, paused: false });
+    expect(env.notices.at(-1)).toMatchObject({ title: 'Focus', text: 'Time left', endsAt: clock.now() + 22 * MIN, paused: false });
   });
 
   it('finishing a phase swaps the notice to the break that starts (auto-start)', async () => {

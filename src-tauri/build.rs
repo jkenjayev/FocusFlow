@@ -37,14 +37,25 @@ fn build_widget_bridge() {
     println!("cargo:rustc-link-lib=framework=WidgetKit");
 }
 
+/// Android 15+ devices may use 16 KB memory pages, and Google Play requires native libraries aligned
+/// for them; otherwise the app runs in "page size compatibility mode" and warns on launch. NDK r28+
+/// aligns by default, r27 needs the flag. Set here rather than in `.cargo/config.toml`, because the
+/// Tauri CLI sets RUSTFLAGS, which makes cargo ignore target rustflags from config files.
+fn align_android_pages() {
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("android") {
+        println!("cargo:rustc-link-arg=-Wl,-z,max-page-size=16384");
+    }
+}
+
 fn main() {
     build_widget_bridge();
+    align_android_pages();
     // The `timer` plugin lives in Kotlin on Android; its commands still need permissions.
     tauri_build::try_build(
         tauri_build::Attributes::new().plugin(
             "timer",
             tauri_build::InlinedPlugin::new()
-                .commands(&["show", "hide", "widget", "pinWidget"])
+                .commands(&["show", "hide", "widget", "pinWidget", "insets", "registerListener", "remove_listener"])
                 .default_permission(tauri_build::DefaultPermissionRule::AllowAllCommands),
         ),
     )

@@ -141,6 +141,7 @@ struct Words {
     var unitM: String { lang == "ru" ? "мин" : lang == "uz" ? "daq" : "m" }
     var thisWeek: String { lang == "ru" ? "За 7 дней" : lang == "uz" ? "Soʻnggi 7 kun" : "Last 7 days" }
     var completed: String { lang == "ru" ? "завершено" : lang == "uz" ? "yakunlangan" : "completed" }
+    var noFocusYet: String { lang == "ru" ? "Начните первую сессию" : lang == "uz" ? "Birinchi seansni boshlang" : "Start your first session" }
     var dayStreak: String { lang == "ru" ? "серия" : lang == "uz" ? "seriya" : "streak" }
 
     /// Short weekday names for the chart ("Mon", "Пн", "Dush" cut to three letters), in the app's language (oldest of the last seven days first).

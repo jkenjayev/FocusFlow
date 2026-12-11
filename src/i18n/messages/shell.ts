@@ -87,6 +87,19 @@ const messages: MessageBundle = {
     'shell.focus.streakUnit': { one: 'day', other: 'days' },
 
     // goals
+    // phone focus screen
+    'shell.mfocus.endsAt': 'Ends at {time}',
+    'shell.mfocus.paused': 'Paused',
+    'shell.mfocus.ready': 'Ready',
+    'shell.mfocus.intent': 'What will you focus on?',
+    'shell.mfocus.intentNext': 'Next block: what is it for?',
+    'shell.mfocus.intentAria': 'Goal for this block',
+    'shell.mfocus.cycleGoal': 'Cycle goal',
+    'shell.mfocus.goalProgress': '{done} of {count} today',
+    'shell.mfocus.statFocus': 'Focus today',
+    'shell.mfocus.statSessions': 'Sessions',
+    'shell.mfocus.statStreak': 'Streak',
+
     'shell.goals.aria': 'Goals',
     'shell.goals.cycleLabel': 'Cycle goal',
     'shell.goals.cyclePlaceholder': 'e.g. Focus on grammar',
@@ -207,6 +220,19 @@ const messages: MessageBundle = {
     'shell.focus.statStreak': 'Текущая серия',
     'shell.focus.streakUnit': { one: 'день', few: 'дня', many: 'дней', other: 'дня' },
 
+    // phone focus screen
+    'shell.mfocus.endsAt': 'Закончится в {time}',
+    'shell.mfocus.paused': 'Пауза',
+    'shell.mfocus.ready': 'Готово к старту',
+    'shell.mfocus.intent': 'На чём сосредоточитесь?',
+    'shell.mfocus.intentNext': 'Следующий блок: для чего он?',
+    'shell.mfocus.intentAria': 'Цель этого блока',
+    'shell.mfocus.cycleGoal': 'Цель цикла',
+    'shell.mfocus.goalProgress': '{done} из {count} сегодня',
+    'shell.mfocus.statFocus': 'Фокус сегодня',
+    'shell.mfocus.statSessions': 'Сессии',
+    'shell.mfocus.statStreak': 'Серия',
+
     'shell.goals.aria': 'Цели',
     'shell.goals.cycleLabel': 'Цель цикла',
     'shell.goals.cyclePlaceholder': 'например, подтянуть грамматику',
@@ -318,6 +344,19 @@ const messages: MessageBundle = {
     'shell.focus.statSessions': 'Seanslar · kunlik maqsad',
     'shell.focus.statStreak': 'Joriy ketma-ketlik',
     'shell.focus.streakUnit': { one: 'kun', other: 'kun' },
+
+    // phone focus screen
+    'shell.mfocus.endsAt': '{time} da tugaydi',
+    'shell.mfocus.paused': 'Pauza',
+    'shell.mfocus.ready': 'Boshlashga tayyor',
+    'shell.mfocus.intent': 'Nimaga eʼtibor qaratasiz?',
+    'shell.mfocus.intentNext': 'Keyingi blok: nima uchun?',
+    'shell.mfocus.intentAria': 'Bu blokning maqsadi',
+    'shell.mfocus.cycleGoal': 'Sikl maqsadi',
+    'shell.mfocus.goalProgress': 'Bugun {count} tadan {done} ta',
+    'shell.mfocus.statFocus': 'Bugungi fokus',
+    'shell.mfocus.statSessions': 'Seanslar',
+    'shell.mfocus.statStreak': 'Seriya',
 
     'shell.goals.aria': 'Maqsadlar',
     'shell.goals.cycleLabel': 'Sikl maqsadi',

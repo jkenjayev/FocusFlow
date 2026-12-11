@@ -2,9 +2,15 @@
 
 ## [Unreleased]
 ### Added
+- Android Live Update (Android 16+): the running timer shows on the lock screen and in the shade as the whole focus cycle in coloured segments, with a live countdown, Pause/Resume and Skip buttons, and a status-bar chip with the minutes left. Older Android gets the countdown, a progress bar and the same buttons.
+- New phone focus screen: a large ring with "Ends at", the block goal under the clock, big thumb-reach controls, today's numbers in one strip, haptics, and a calmer screen while a block runs.
 - "Start break" button in the notch panel and the popover: ends the running focus early (counted as completed, with the time spent) and starts the break at once.
 
 ### Fixed
+- Android: content no longer scrolls under the status bar (real safe-area insets, frosted bar). The tab bar is frosted with an active pill, and Settings says "Android" instead of "Browser preview".
+- Android: no more "isn't 16 KB compatible" dialog (native library aligned to 16 KB pages).
+- Android Today widget: no dead gap between the numbers and the chips; long chips are cut off with "…" instead of overflowing.
+- macOS widgets: no stray dot on an empty ring, chips and the footer fit in every language, and the empty week chart says "Start your first session".
 - The notch panel grows to fit a goal line, the music row and the buttons (they were cut off at the bottom), button labels no longer wrap, and hovering the bottom row no longer closes the panel.
 - The menu-bar popover no longer closes by itself while you hover it: the notch window was being re-shown every 5 s, which took focus from the popover.
 - During a YouTube ad the notch and popover say "Ad playing…" and show no seek bar (clicking it used to seek the ad, which bounced back). The player log now records paused, playback rate, focus, muted and viewport (`dx`) to explain slow ads.

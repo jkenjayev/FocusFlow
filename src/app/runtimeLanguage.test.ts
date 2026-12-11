@@ -125,7 +125,9 @@ describe('end-of-phase text', () => {
     clock.advance(3 * MIN);
     c.pause();
     await c.idle();
-    expect(env.notices.at(-1)).toEqual({ title: 'Фокус · на паузе · Tenses', text: 'Осталось 22:00', endsAt: null, paused: true });
+    expect(env.notices.at(-1)).toMatchObject({ title: 'Фокус · на паузе · Tenses', text: 'Осталось 22:00', endsAt: null, paused: true });
+    // The Live Update's buttons are translated too.
+    expect(env.notices.at(-1)?.live).toMatchObject({ toggleLabel: expect.stringMatching(/[Ѐ-ӿ]/), skipLabel: expect.stringMatching(/[Ѐ-ӿ]/) });
 
     await c.updateSettings({ language: 'uz' });
     c.start();

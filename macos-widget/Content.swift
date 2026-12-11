@@ -15,11 +15,14 @@ struct Ring: View {
     var body: some View {
         ZStack {
             Circle().stroke(Color.primary.opacity(0.10), lineWidth: lineWidth)
-            Circle()
-                .trim(from: 0, to: max(0.001, min(1, progress)))
-                .stroke(tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-                .widgetAccentableIfAvailable()
+            // Nothing done yet: no arc at all. A trimmed sliver with a round cap drew a stray dot at the top.
+            if progress > 0.004 {
+                Circle()
+                    .trim(from: 0, to: min(1, progress))
+                    .stroke(tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .widgetAccentableIfAvailable()
+            }
         }
     }
 }
@@ -173,16 +176,18 @@ struct TodayContent: View {
     }
 
     @ViewBuilder private func chips(_ s: FFState, _ w: Words) -> some View {
+        // Long wording (Uzbek, Russian) used to run into the edge: fall back to shorter rows, last to icon + number.
         ViewThatFits(in: .horizontal) {
-            chipRow(s, w, showEvent: true)
-            chipRow(s, w, showEvent: false)
+            chipRow(s, w, showEvent: true, compact: false)
+            chipRow(s, w, showEvent: false, compact: false)
+            chipRow(s, w, showEvent: false, compact: true)
         }
     }
 
-    private func chipRow(_ s: FFState, _ w: Words, showEvent: Bool) -> some View {
+    private func chipRow(_ s: FFState, _ w: Words, showEvent: Bool, compact: Bool) -> some View {
         HStack(spacing: 6) {
-            if s.streakDays > 0 { Chip(symbol: "flame.fill", text: w.streak(s.streakDays), color: .orange) }
-            if s.skippedToday > 0 { Chip(symbol: "exclamationmark.triangle.fill", text: w.skipped(s.skippedToday), color: .yellow) }
+            if s.streakDays > 0 { Chip(symbol: "flame.fill", text: compact ? "\(s.streakDays)" : w.streak(s.streakDays), color: .orange) }
+            if s.skippedToday > 0 { Chip(symbol: "exclamationmark.triangle.fill", text: compact ? "\(s.skippedToday)" : w.skipped(s.skippedToday), color: .yellow) }
             if showEvent, let e = s.nextEvent, Date(timeIntervalSince1970: e.endsAt / 1000) > now {
                 Chip(symbol: "calendar", text: e.title, color: .secondary)
             }
@@ -248,6 +253,16 @@ struct DashboardContent: View {
                 Stat(symbol: "target", value: "\(week.completion)%", label: w.completed, color: .green)
             }
             Bars(days: week.days, labels: w.weekdayInitials(endingAt: now), tint: tint)
+                .overlay {
+                    // An empty week was seven flat lines and a blank box: say so instead.
+                    if week.days.allSatisfy({ $0 <= 0 }) {
+                        Label(w.noFocusYet, systemImage: "sparkles")
+                            .font(.system(size: 11.5, weight: .medium)).foregroundStyle(.secondary)
+                            .padding(.horizontal, 12).padding(.vertical, 6)
+                            .background(Capsule().fill(Color.primary.opacity(0.07)))
+                            .offset(y: -18)
+                    }
+                }
             HStack(spacing: 10) {
                 ZStack {
                     Ring(progress: progress, tint: tint, lineWidth: 3.5)
@@ -255,8 +270,14 @@ struct DashboardContent: View {
                 }
                 .frame(width: 26, height: 26)
                 Text("\(w.today) \(s.sessionsToday)/\(s.goal) \(w.sessions)").font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
+                    .layoutPriority(1)
                 Spacer(minLength: 4)
-                if week.skipped > 0 { Chip(symbol: "exclamationmark.triangle.fill", text: w.skipped(week.skipped), color: .yellow) }
+                if week.skipped > 0 {
+                    ViewThatFits(in: .horizontal) {
+                        Chip(symbol: "exclamationmark.triangle.fill", text: w.skipped(week.skipped), color: .yellow)
+                        Chip(symbol: "exclamationmark.triangle.fill", text: "\(week.skipped)", color: .yellow)
+                    }
+                }
             }
         }
     }

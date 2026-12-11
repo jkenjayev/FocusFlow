@@ -7,6 +7,7 @@
 - "Start break" button in the notch panel and the popover: ends the running focus early (counted as completed, with the time spent) and starts the break at once.
 
 ### Fixed
+- Android phones: no more white patches over lists (blur is off on phones), the Focus screen no longer slides sideways, and the Dashboard stacks its goal and quality cards instead of squeezing them.
 - Timer widgets (Android and macOS): a long goal is cut off with "…" inside the ring instead of running past it.
 - macOS: Background Sounds stay on while a focus block is paused (they used to switch off and on again). They still turn off for the break.
 - macOS: the calendar list is no longer empty after access is granted (one long-lived EventKit store that is refreshed before reads, with a retry).

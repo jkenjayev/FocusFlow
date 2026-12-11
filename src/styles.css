@@ -640,3 +640,19 @@ html[data-platform='mobile'] body { overscroll-behavior: none; }
 .m-focus[data-status='running'] .m-stats, .m-focus[data-status='running'] .m-quiet { opacity: .55; }
 .m-health { padding: 14px 16px; }
 @media (prefers-reduced-motion: reduce) { .m-focus[data-status='paused'] .m-clock { animation: none; } }
+
+/* ---------- phone fixes from device testing (Galaxy A23) ---------- */
+/* Blur on every card, the tab bar and the status strip left white patches that did not repaint on
+   Android WebView with Mali GPUs (seen over the quotes list), and costs battery. Phones use solid
+   surfaces instead. */
+.shell.mobile, .shell.mobile * { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+.shell.mobile .card { background: var(--surface-solid); }
+.shell.mobile::before { background: var(--bg); }
+.shell.mobile .sidebar { background: var(--surface-solid); }
+/* The focus screen's glow is wider than the screen: the page must not slide sideways. */
+.shell.mobile .content { overflow-x: hidden; overscroll-behavior-x: none; }
+.m-focus { overflow-x: clip; }
+/* Two cards side by side do not fit a phone: stack them (the 2x2 tiles inside stay). */
+.shell.mobile .grid.cols-2.pair { grid-template-columns: 1fr; }
+.shell.mobile .kpi .value { font-size: 26px; white-space: nowrap; }
+.shell.mobile .kpi .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

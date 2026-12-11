@@ -47,10 +47,48 @@ fn align_android_pages() {
     }
 }
 
+/// iOS: builds the Swift side of the `timer` plugin (`ios-timer/`, the Live Activity and widget data)
+/// and links it in, the way Tauri plugins do: Tauri's Swift API is copied next to the package first.
+#[cfg(target_os = "macos")]
+fn link_ios_timer() {
+    use std::path::{Path, PathBuf};
+    println!("cargo:rerun-if-changed=ios-timer/Package.swift");
+    println!("cargo:rerun-if-changed=ios-timer/Sources");
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("ios") {
+        return;
+    }
+    fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
+        std::fs::create_dir_all(to)?;
+        for entry in std::fs::read_dir(from)? {
+            let entry = entry?;
+            let name = entry.file_name();
+            if [".build", "Package.resolved", "Tests"].iter().any(|skip| name == *skip) {
+                continue;
+            }
+            let target = to.join(&name);
+            if entry.file_type()?.is_dir() {
+                copy_dir(&entry.path(), &target)?;
+            } else {
+                std::fs::copy(entry.path(), target)?;
+            }
+        }
+        Ok(())
+    }
+    let api = std::env::var("DEP_TAURI_IOS_LIBRARY_PATH").expect("DEP_TAURI_IOS_LIBRARY_PATH (tauri must be a dependency)");
+    let pkg = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR")).join("ios-timer");
+    let dest = pkg.join(".tauri").join("tauri-api");
+    let _ = std::fs::remove_dir_all(&dest);
+    copy_dir(Path::new(&api), &dest).expect("copy Tauri's Swift API into ios-timer/.tauri");
+    tauri_utils::build::link_apple_library("ff-timer", &pkg);
+}
+#[cfg(not(target_os = "macos"))]
+fn link_ios_timer() {}
+
 fn main() {
     build_widget_bridge();
     align_android_pages();
-    // The `timer` plugin lives in Kotlin on Android; its commands still need permissions.
+    link_ios_timer();
+    // The `timer` plugin lives in Kotlin on Android and Swift on iOS; its commands still need permissions.
     tauri_build::try_build(
         tauri_build::Attributes::new().plugin(
             "timer",

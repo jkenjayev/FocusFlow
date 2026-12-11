@@ -191,8 +191,8 @@ export class AppController {
     await this.configureIsland();
 
     this.unlisten.push(
-      await this.platform.events.onTrayAction((id) => {
-        if (id === 'toggle') this.toggle();
+      await this.platform.events.onTrayAction((id, at) => {
+        if (id === 'toggle') this.toggleAt(at);
         if (id === 'skip') this.skip();
         if (id === 'break') this.startBreak();
         if (id === 'settings') this.setTab('settings');
@@ -314,10 +314,19 @@ export class AppController {
     this.persistEngine();
   };
 
-  toggle = (): void => {
-    if (this.engine.getSnapshot().status === 'running') this.pause();
-    else this.start();
-  };
+  toggle = (): void => this.toggleAt(undefined);
+
+  /**
+   * Pause / Resume as of `at` (Unix ms): a press on the phone's lock screen can reach a suspended
+   * app seconds late, and the pause must count from the press, not from when the app woke up.
+   */
+  private toggleAt(at: number | undefined): void {
+    if (this.engine.getSnapshot().status === 'running') {
+      if (!this.refuseIfLocked()) this.act(() => this.engine.pause(at));
+    } else {
+      this.act(() => this.engine.start(at));
+    }
+  }
 
   /** "Test" buttons in Settings: plays exactly what the user would hear. */
   async testSignal(which: 'focusEnd' | 'breakEnd'): Promise<void> {

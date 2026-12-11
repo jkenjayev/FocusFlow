@@ -30,7 +30,7 @@ export interface FakeEnv {
   /** Every language the classic tray menu was told about. */
   trayLanguages: string[];
   hiddenWithNotch: boolean[];
-  trayHandlers: Array<(id: string) => void>;
+  trayHandlers: Array<(id: string, at?: number) => void>;
   skipHandlers: Array<() => void>;
   playerHandlers: Array<(s: import('../platform/ports').PlayerStatus) => void>;
   /** The fake Mac calendar store. `logged` holds one entry per distinct session uid (like the real marker check). */
@@ -69,7 +69,7 @@ export function fakePlatform(features?: PlatformFeatures): FakeEnv {
   const tray: Array<string | null> = [];
   const trayLanguages: string[] = [];
   const hiddenWithNotch: boolean[] = [];
-  const trayHandlers: Array<(id: string) => void> = [];
+  const trayHandlers: Array<(id: string, at?: number) => void> = [];
   const skipHandlers: Array<() => void> = [];
   const playerHandlers: Array<(s: import('../platform/ports').PlayerStatus) => void> = [];
 

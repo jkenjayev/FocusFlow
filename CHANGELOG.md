@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 ### Added
+- iOS app: the phone redesign, a Live Activity on the lock screen and in the Dynamic Island (live countdown, progress, Pause/Resume and Skip right from the lock screen on iOS 17+), and the Timer, Today and Dashboard home-screen widgets. The Notion token is kept in the iOS Keychain.
 - Android Live Update (Android 16+): the running timer shows on the lock screen and in the shade as the whole focus cycle in coloured segments, with a live countdown, Pause/Resume and Skip buttons, and a status-bar chip with the minutes left. Older Android gets the countdown, a progress bar and the same buttons.
 - New phone focus screen: a large ring with "Ends at", the block goal under the clock, big thumb-reach controls, today's numbers in one strip, haptics, and a calmer screen while a block runs.
 - "Start break" button in the notch panel and the popover: ends the running focus early (counted as completed, with the time spent) and starts the break at once.

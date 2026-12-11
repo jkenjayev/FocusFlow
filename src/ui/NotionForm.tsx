@@ -19,7 +19,7 @@ export function NotionForm({ onConnected, compact = false }: { onConnected?: () 
   const profile = useApp((s) => s.profile);
   const hasToken = useApp((s) => s.hasToken);
   const platform = useApp((s) => s.platform);
-  const step2 = platform === 'android' ? t('shell.notion.step2.android') : platform === 'tauri' ? t('shell.notion.step2.tauri') : t('shell.notion.step2.web');
+  const step2 = platform === 'android' ? t('shell.notion.step2.android') : platform === 'ios' ? t('shell.notion.step2.ios') : platform === 'tauri' ? t('shell.notion.step2.tauri') : t('shell.notion.step2.web');
   const [url, setUrl] = useState(profile?.notionPageUrl ?? '');
   const [token, setToken] = useState('');
   const [busy, setBusy] = useState(false);

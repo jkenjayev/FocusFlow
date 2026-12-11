@@ -115,13 +115,27 @@ export class TimerEngine {
     return { ...this.s };
   }
 
-  /** Start from idle, or resume from pause. No-op while already running. */
-  start(): void {
+  /**
+   * The moment an action really happened: `at` when it is a sane recent past (a press on the phone's
+   * lock screen that reached a suspended app late), otherwise now. Never in the future, never more
+   * than a minute back.
+   */
+  private actionTime(at?: number): number {
+    const now = this.deps.clock.now();
+    if (at === undefined || !Number.isFinite(at) || at > now || at < now - 60_000) return now;
+    return at;
+  }
+
+  /**
+   * Start from idle, or resume from pause. No-op while already running.
+   * `at` (resume only): when the user pressed resume, if that was a moment ago.
+   */
+  start(at?: number): void {
     if (this.s.status === 'running') return;
     const now = this.deps.clock.now();
     if (this.s.status === 'paused') {
       this.s.status = 'running';
-      this.s.endsAt = now + this.s.remainingMs;
+      this.s.endsAt = this.actionTime(at) + this.s.remainingMs;
       this.emit({ type: 'resumed', snapshot: this.getSnapshot() });
       return;
     }
@@ -132,9 +146,10 @@ export class TimerEngine {
     this.emit({ type: 'phaseStarted', snapshot: this.getSnapshot() });
   }
 
-  pause(): void {
+  /** `at`: when the user pressed pause, if that was a moment ago (see `actionTime`). */
+  pause(at?: number): void {
     if (this.s.status !== 'running' || this.s.endsAt === null) return;
-    this.s.remainingMs = Math.max(0, this.s.endsAt - this.deps.clock.now());
+    this.s.remainingMs = Math.max(0, this.s.endsAt - this.actionTime(at));
     this.s.status = 'paused';
     this.s.endsAt = null;
     this.emit({ type: 'paused', snapshot: this.getSnapshot() });

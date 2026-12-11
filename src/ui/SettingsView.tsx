@@ -166,7 +166,7 @@ export function SettingsView() {
 
       {f.obsidian && <ObsidianCard />}
 
-      <p className="muted small" style={{ textAlign: 'center' }}>{t('settings.footer', { platform: platform === 'tauri' ? t('settings.platform.desktop') : platform === 'android' ? t('settings.platform.android') : t('settings.platform.browser'), id: profile?.deviceId.slice(0, 8) ?? '—' })}</p>
+      <p className="muted small" style={{ textAlign: 'center' }}>{t('settings.footer', { platform: platform === 'tauri' ? t('settings.platform.desktop') : platform === 'android' ? t('settings.platform.android') : platform === 'ios' ? t('settings.platform.ios') : t('settings.platform.browser'), id: profile?.deviceId.slice(0, 8) ?? '—' })}</p>
     </div>
   );
 }

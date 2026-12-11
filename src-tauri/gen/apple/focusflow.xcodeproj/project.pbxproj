@@ -1,0 +1,706 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		022669E3AAAE063FBF30B009 /* FocusFlowIOSWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F46102C7C482C50A59CE9F6 /* FocusFlowIOSWidgets.swift */; };
+		06F42441151172ADA009FC5A /* FocusLiveModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18B7D3A3F866EDCCB0F6711A /* FocusLiveModel.swift */; };
+		0A10D8F08A2736A728271847 /* Data.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70CD1E1F35A83DC0756F456D /* Data.swift */; };
+		0D7A3308EAE85592130CC7F5 /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6856F68B6B5CB58BF68B8511 /* Metal.framework */; };
+		2991E056F15E6D725D7174F3 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8D7794E19DB56F5A83179744 /* SwiftUI.framework */; };
+		2B0838494F48361A3FAACB13 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 39CCDF18746136C3E7609D91 /* WidgetKit.framework */; };
+		36C88165B5D5179B83EDCC3A /* main.mm in Sources */ = {isa = PBXBuildFile; fileRef = F03301FC34B64FD5619498E2 /* main.mm */; };
+		3DFE2861B2D1785B38E883E8 /* FocusLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35B9C6E4F9857D7E22F6BC3C /* FocusLiveActivity.swift */; };
+		3E521B9C04580ED7515B5F69 /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AFA767AAA0D8319768EED019 /* QuartzCore.framework */; };
+		4F34FDA526735BAD4DDCEE70 /* FocusFlowWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = D499721E09041DE1B1DE129D /* FocusFlowWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		565F36B091BE9D3B3D71091A /* assets in Resources */ = {isa = PBXBuildFile; fileRef = 194F5A876DA7873AC504B131 /* assets */; };
+		755F6F537AD23F4E42D0EB34 /* Content.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3ADEFE7E913F9610A9DD1F82 /* Content.swift */; };
+		78C0FD2EEBD6E6B61E056882 /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 10034790EBD17692DAD1C957 /* MetalKit.framework */; };
+		A8843DAF48622DA986AC52EF /* FocusLiveModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18B7D3A3F866EDCCB0F6711A /* FocusLiveModel.swift */; };
+		AA4E4A6CA6FDAB166175A02A /* FocusActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4285DEB587D0CEFA16085A35 /* FocusActivity.swift */; };
+		B234C14AAB438B5E05F7B774 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 4ED065AEA9AC99122C937062 /* Assets.xcassets */; };
+		B586FD1A7BFB00C24AB834D4 /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2987D9FF9309E91DBB84EF57 /* WebKit.framework */; };
+		C4BEABD58FBDCCAF851D72F2 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 1ACD8DF3D77E136B0F3B8748 /* LaunchScreen.storyboard */; };
+		C6BEEAE69DA54D9561765350 /* FocusFlowWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDF1F637C4ADB231E5FE73B9 /* FocusFlowWidget.swift */; };
+		CE402BE7CEDD95D4A85E32E2 /* FocusActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4285DEB587D0CEFA16085A35 /* FocusActivity.swift */; };
+		CFBB92EF5D34F7E3B9E83578 /* libapp.a in Frameworks */ = {isa = PBXBuildFile; fileRef = CCCD8A263EBC4917D2F31EDE /* libapp.a */; };
+		D867841E15117D50FC78F9F2 /* ActivityKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8543CA49A7069EC0E566500D /* ActivityKit.framework */; };
+		E8989A1EE0877B837936E289 /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B79ED3BDA4EA12B44232F9BC /* Security.framework */; };
+		EC52DA0365D100749093D704 /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1E3AB4C4A2C8EA681C29B946 /* CoreGraphics.framework */; };
+		FC08DBADBB3B59719145D7D1 /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 016D2A9805029DFF1209CBC2 /* UIKit.framework */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		580F75FF80B1616E2BF5CD91 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = DB529178B3706A8EC5D318EB /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = DADBCA589F6165A3DD43097A;
+			remoteInfo = FocusFlowWidgets;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		3B68F5AD189EA99A6F63A787 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				4F34FDA526735BAD4DDCEE70 /* FocusFlowWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		016D2A9805029DFF1209CBC2 /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
+		020E60BB1BD6B3B8C99C25E6 /* widget.rs */ = {isa = PBXFileReference; path = widget.rs; sourceTree = "<group>"; };
+		061421FE25FD29C6B8EDDD27 /* focusflow_iOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = focusflow_iOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		0A302BE60CF5153E71AF47C5 /* bindings.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = bindings.h; sourceTree = "<group>"; };
+		0B83D1B8FDCD4912478A668F /* vault.rs */ = {isa = PBXFileReference; path = vault.rs; sourceTree = "<group>"; };
+		10034790EBD17692DAD1C957 /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = System/Library/Frameworks/MetalKit.framework; sourceTree = SDKROOT; };
+		18B7D3A3F866EDCCB0F6711A /* FocusLiveModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusLiveModel.swift; sourceTree = "<group>"; };
+		194F5A876DA7873AC504B131 /* assets */ = {isa = PBXFileReference; lastKnownFileType = folder; path = assets; sourceTree = SOURCE_ROOT; };
+		1ACD8DF3D77E136B0F3B8748 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
+		1E3AB4C4A2C8EA681C29B946 /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
+		25F8110530B61EB70B3D6142 /* level.rs */ = {isa = PBXFileReference; path = level.rs; sourceTree = "<group>"; };
+		26546F0404307EA27369A616 /* secrets.rs */ = {isa = PBXFileReference; path = secrets.rs; sourceTree = "<group>"; };
+		2987D9FF9309E91DBB84EF57 /* WebKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WebKit.framework; path = System/Library/Frameworks/WebKit.framework; sourceTree = SDKROOT; };
+		35B9C6E4F9857D7E22F6BC3C /* FocusLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusLiveActivity.swift; sourceTree = "<group>"; };
+		39CCDF18746136C3E7609D91 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
+		3ADEFE7E913F9610A9DD1F82 /* Content.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Content.swift; sourceTree = "<group>"; };
+		3F46102C7C482C50A59CE9F6 /* FocusFlowIOSWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusFlowIOSWidgets.swift; sourceTree = "<group>"; };
+		4285DEB587D0CEFA16085A35 /* FocusActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusActivity.swift; sourceTree = "<group>"; };
+		429B0A8F7D4E12F7EBE886E0 /* desktop.rs */ = {isa = PBXFileReference; path = desktop.rs; sourceTree = "<group>"; };
+		4BF027BB9024DB986D909052 /* mobile_timer.rs */ = {isa = PBXFileReference; path = mobile_timer.rs; sourceTree = "<group>"; };
+		4ED065AEA9AC99122C937062 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		5E96D5717168EBC4C759A132 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		616C2CFDE1E03268C17CF70F /* trayclick.rs */ = {isa = PBXFileReference; path = trayclick.rs; sourceTree = "<group>"; };
+		6856F68B6B5CB58BF68B8511 /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
+		70CD1E1F35A83DC0756F456D /* Data.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Data.swift; sourceTree = "<group>"; };
+		73AD6655EC67032649A61333 /* storage.rs */ = {isa = PBXFileReference; path = storage.rs; sourceTree = "<group>"; };
+		798C6D80AD9F1E1B1CD1A736 /* focusflow_iOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = focusflow_iOS.entitlements; sourceTree = "<group>"; };
+		7A10A0830D979A69F8B6EA5D /* sound.rs */ = {isa = PBXFileReference; path = sound.rs; sourceTree = "<group>"; };
+		7DE2AF8DF1CFA38833620AA1 /* main.rs */ = {isa = PBXFileReference; path = main.rs; sourceTree = "<group>"; };
+		8543CA49A7069EC0E566500D /* ActivityKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ActivityKit.framework; path = System/Library/Frameworks/ActivityKit.framework; sourceTree = SDKROOT; };
+		8D7794E19DB56F5A83179744 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
+		998ACE9F190D36CE364EC79E /* opener.rs */ = {isa = PBXFileReference; path = opener.rs; sourceTree = "<group>"; };
+		A85401B749B7606553226847 /* player_page.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = player_page.js; sourceTree = "<group>"; };
+		A97EDEEDBCF93AE98A11D88F /* calendar.rs */ = {isa = PBXFileReference; path = calendar.rs; sourceTree = "<group>"; };
+		AFA767AAA0D8319768EED019 /* QuartzCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuartzCore.framework; path = System/Library/Frameworks/QuartzCore.framework; sourceTree = SDKROOT; };
+		B79ED3BDA4EA12B44232F9BC /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = System/Library/Frameworks/Security.framework; sourceTree = SDKROOT; };
+		C709B43E88FB651B7D38C473 /* player.rs */ = {isa = PBXFileReference; path = player.rs; sourceTree = "<group>"; };
+		CCCD8A263EBC4917D2F31EDE /* libapp.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; path = libapp.a; sourceTree = "<group>"; };
+		CDF1F637C4ADB231E5FE73B9 /* FocusFlowWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusFlowWidget.swift; sourceTree = "<group>"; };
+		D499721E09041DE1B1DE129D /* FocusFlowWidgets.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = FocusFlowWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		D6027149AB8F3161231600BA /* lib.rs */ = {isa = PBXFileReference; path = lib.rs; sourceTree = "<group>"; };
+		E151665534FA62745F45783B /* island.rs */ = {isa = PBXFileReference; path = island.rs; sourceTree = "<group>"; };
+		EFD8BD53C7848AE0C45F4289 /* popover.rs */ = {isa = PBXFileReference; path = popover.rs; sourceTree = "<group>"; };
+		F03301FC34B64FD5619498E2 /* main.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = main.mm; sourceTree = "<group>"; };
+		F14FC24D3A39E38D503E215E /* focus.rs */ = {isa = PBXFileReference; path = focus.rs; sourceTree = "<group>"; };
+		FFF35E219937B203161CDA7E /* overlay.rs */ = {isa = PBXFileReference; path = overlay.rs; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		96B4BF32CA9675B01D5BD1F8 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CFBB92EF5D34F7E3B9E83578 /* libapp.a in Frameworks */,
+				EC52DA0365D100749093D704 /* CoreGraphics.framework in Frameworks */,
+				0D7A3308EAE85592130CC7F5 /* Metal.framework in Frameworks */,
+				78C0FD2EEBD6E6B61E056882 /* MetalKit.framework in Frameworks */,
+				3E521B9C04580ED7515B5F69 /* QuartzCore.framework in Frameworks */,
+				E8989A1EE0877B837936E289 /* Security.framework in Frameworks */,
+				FC08DBADBB3B59719145D7D1 /* UIKit.framework in Frameworks */,
+				B586FD1A7BFB00C24AB834D4 /* WebKit.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B20E1754A50EC5671964527F /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2B0838494F48361A3FAACB13 /* WidgetKit.framework in Frameworks */,
+				2991E056F15E6D725D7174F3 /* SwiftUI.framework in Frameworks */,
+				D867841E15117D50FC78F9F2 /* ActivityKit.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		229035698977A3D68994B5E5 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				8543CA49A7069EC0E566500D /* ActivityKit.framework */,
+				1E3AB4C4A2C8EA681C29B946 /* CoreGraphics.framework */,
+				CCCD8A263EBC4917D2F31EDE /* libapp.a */,
+				6856F68B6B5CB58BF68B8511 /* Metal.framework */,
+				10034790EBD17692DAD1C957 /* MetalKit.framework */,
+				AFA767AAA0D8319768EED019 /* QuartzCore.framework */,
+				B79ED3BDA4EA12B44232F9BC /* Security.framework */,
+				8D7794E19DB56F5A83179744 /* SwiftUI.framework */,
+				016D2A9805029DFF1209CBC2 /* UIKit.framework */,
+				2987D9FF9309E91DBB84EF57 /* WebKit.framework */,
+				39CCDF18746136C3E7609D91 /* WidgetKit.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		30EA90BEB9E1F0C75F0D9AAE = {
+			isa = PBXGroup;
+			children = (
+				194F5A876DA7873AC504B131 /* assets */,
+				4ED065AEA9AC99122C937062 /* Assets.xcassets */,
+				1ACD8DF3D77E136B0F3B8748 /* LaunchScreen.storyboard */,
+				565280093E55F59694141D11 /* Externals */,
+				3518BD8115045B2A6E2FE2F9 /* focusflow_iOS */,
+				4F6E2EC0AA4197043810887E /* ios-widget */,
+				D9EA600E986485A8F647980C /* macos-widget */,
+				A5FB462D3A91EE16BC6C4D55 /* Shared */,
+				AA96424E629C5AA9AC469DA9 /* Sources */,
+				9D63E18BE8BB06A4CD140350 /* src */,
+				229035698977A3D68994B5E5 /* Frameworks */,
+				C33EE123C41C38F6FBAF7398 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		3518BD8115045B2A6E2FE2F9 /* focusflow_iOS */ = {
+			isa = PBXGroup;
+			children = (
+				798C6D80AD9F1E1B1CD1A736 /* focusflow_iOS.entitlements */,
+				5E96D5717168EBC4C759A132 /* Info.plist */,
+			);
+			path = focusflow_iOS;
+			sourceTree = "<group>";
+		};
+		4F6E2EC0AA4197043810887E /* ios-widget */ = {
+			isa = PBXGroup;
+			children = (
+				3F46102C7C482C50A59CE9F6 /* FocusFlowIOSWidgets.swift */,
+				35B9C6E4F9857D7E22F6BC3C /* FocusLiveActivity.swift */,
+			);
+			name = "ios-widget";
+			path = "../../../ios-widget";
+			sourceTree = "<group>";
+		};
+		565280093E55F59694141D11 /* Externals */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			path = Externals;
+			sourceTree = "<group>";
+		};
+		58850B5D3A1FF7EC059E543E /* focusflow */ = {
+			isa = PBXGroup;
+			children = (
+				F03301FC34B64FD5619498E2 /* main.mm */,
+				5FDBFE3B4ADC8B7C32B53B51 /* bindings */,
+			);
+			path = focusflow;
+			sourceTree = "<group>";
+		};
+		5FDBFE3B4ADC8B7C32B53B51 /* bindings */ = {
+			isa = PBXGroup;
+			children = (
+				0A302BE60CF5153E71AF47C5 /* bindings.h */,
+			);
+			path = bindings;
+			sourceTree = "<group>";
+		};
+		9D63E18BE8BB06A4CD140350 /* src */ = {
+			isa = PBXGroup;
+			children = (
+				A97EDEEDBCF93AE98A11D88F /* calendar.rs */,
+				429B0A8F7D4E12F7EBE886E0 /* desktop.rs */,
+				F14FC24D3A39E38D503E215E /* focus.rs */,
+				E151665534FA62745F45783B /* island.rs */,
+				25F8110530B61EB70B3D6142 /* level.rs */,
+				D6027149AB8F3161231600BA /* lib.rs */,
+				7DE2AF8DF1CFA38833620AA1 /* main.rs */,
+				4BF027BB9024DB986D909052 /* mobile_timer.rs */,
+				998ACE9F190D36CE364EC79E /* opener.rs */,
+				FFF35E219937B203161CDA7E /* overlay.rs */,
+				A85401B749B7606553226847 /* player_page.js */,
+				C709B43E88FB651B7D38C473 /* player.rs */,
+				EFD8BD53C7848AE0C45F4289 /* popover.rs */,
+				26546F0404307EA27369A616 /* secrets.rs */,
+				7A10A0830D979A69F8B6EA5D /* sound.rs */,
+				73AD6655EC67032649A61333 /* storage.rs */,
+				616C2CFDE1E03268C17CF70F /* trayclick.rs */,
+				0B83D1B8FDCD4912478A668F /* vault.rs */,
+				020E60BB1BD6B3B8C99C25E6 /* widget.rs */,
+			);
+			name = src;
+			path = ../../src;
+			sourceTree = "<group>";
+		};
+		A5FB462D3A91EE16BC6C4D55 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				4285DEB587D0CEFA16085A35 /* FocusActivity.swift */,
+				18B7D3A3F866EDCCB0F6711A /* FocusLiveModel.swift */,
+			);
+			name = Shared;
+			path = "../../ios-timer/Sources/FFTimer/Shared";
+			sourceTree = "<group>";
+		};
+		AA96424E629C5AA9AC469DA9 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				58850B5D3A1FF7EC059E543E /* focusflow */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		C33EE123C41C38F6FBAF7398 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				061421FE25FD29C6B8EDDD27 /* focusflow_iOS.app */,
+				D499721E09041DE1B1DE129D /* FocusFlowWidgets.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		D9EA600E986485A8F647980C /* macos-widget */ = {
+			isa = PBXGroup;
+			children = (
+				3ADEFE7E913F9610A9DD1F82 /* Content.swift */,
+				70CD1E1F35A83DC0756F456D /* Data.swift */,
+				CDF1F637C4ADB231E5FE73B9 /* FocusFlowWidget.swift */,
+			);
+			name = "macos-widget";
+			path = "../../../macos-widget";
+			sourceTree = "<group>";
+		};
+		"TEMP_0C9F1FD8-4C4F-4239-9DF4-EC5F2927D0B1" /* x86_64 */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			path = x86_64;
+			sourceTree = "<group>";
+		};
+		"TEMP_E4F21B51-38BB-4535-9D56-445632786E88" /* arm64 */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			path = arm64;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		C43758380B5D528486A56E10 /* focusflow_iOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 8256F555B013AECBA1670BF4 /* Build configuration list for PBXNativeTarget "focusflow_iOS" */;
+			buildPhases = (
+				0E46BFFEEB7A5DBE17A76E77 /* Build Rust Code */,
+				7E6890B40F84CE58246D83AD /* Sources */,
+				143A97FD5FD1DA20584911C8 /* Resources */,
+				96B4BF32CA9675B01D5BD1F8 /* Frameworks */,
+				3B68F5AD189EA99A6F63A787 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				CB479672B27494732BCB32E9 /* PBXTargetDependency */,
+			);
+			name = focusflow_iOS;
+			packageProductDependencies = (
+			);
+			productName = focusflow_iOS;
+			productReference = 061421FE25FD29C6B8EDDD27 /* focusflow_iOS.app */;
+			productType = "com.apple.product-type.application";
+		};
+		DADBCA589F6165A3DD43097A /* FocusFlowWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F27EAD936767371D6D301737 /* Build configuration list for PBXNativeTarget "FocusFlowWidgets" */;
+			buildPhases = (
+				885C2BA28DD8FF6F917ED54C /* Sources */,
+				B20E1754A50EC5671964527F /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = FocusFlowWidgets;
+			packageProductDependencies = (
+			);
+			productName = FocusFlowWidgets;
+			productReference = D499721E09041DE1B1DE129D /* FocusFlowWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		DB529178B3706A8EC5D318EB /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+				};
+			};
+			buildConfigurationList = 56F08B2DF86190F7932AD963 /* Build configuration list for PBXProject "focusflow" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 30EA90BEB9E1F0C75F0D9AAE;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = C33EE123C41C38F6FBAF7398 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				C43758380B5D528486A56E10 /* focusflow_iOS */,
+				DADBCA589F6165A3DD43097A /* FocusFlowWidgets */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		143A97FD5FD1DA20584911C8 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B234C14AAB438B5E05F7B774 /* Assets.xcassets in Resources */,
+				C4BEABD58FBDCCAF851D72F2 /* LaunchScreen.storyboard in Resources */,
+				565F36B091BE9D3B3D71091A /* assets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		0E46BFFEEB7A5DBE17A76E77 /* Build Rust Code */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Build Rust Code";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(SRCROOT)/Externals/x86_64/${CONFIGURATION}/libapp.a",
+				"$(SRCROOT)/Externals/arm64/${CONFIGURATION}/libapp.a",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# FF_PREBUILT_RUST=1: Externals/arm64/<config>/libapp.a was built with cargo beforehand\n# (scripts/ios-sim.sh), for Xcode versions whose simulator runtime Tauri's CLI rejects.\nif [ \"${FF_PREBUILT_RUST:-}\" = \"1\" ]; then exit 0; fi\nnpm run -- tauri ios xcode-script -v --platform \"${PLATFORM_DISPLAY_NAME:?}\" --sdk-root \"${SDKROOT:?}\" --framework-search-paths \"${FRAMEWORK_SEARCH_PATHS:?}\" --header-search-paths \"${HEADER_SEARCH_PATHS:?}\" --gcc-preprocessor-definitions \"${GCC_PREPROCESSOR_DEFINITIONS:-}\" --configuration \"${CONFIGURATION:?}\" ${FORCE_COLOR} ${ARCHS:?}\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		7E6890B40F84CE58246D83AD /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CE402BE7CEDD95D4A85E32E2 /* FocusActivity.swift in Sources */,
+				A8843DAF48622DA986AC52EF /* FocusLiveModel.swift in Sources */,
+				36C88165B5D5179B83EDCC3A /* main.mm in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		885C2BA28DD8FF6F917ED54C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				755F6F537AD23F4E42D0EB34 /* Content.swift in Sources */,
+				0A10D8F08A2736A728271847 /* Data.swift in Sources */,
+				AA4E4A6CA6FDAB166175A02A /* FocusActivity.swift in Sources */,
+				022669E3AAAE063FBF30B009 /* FocusFlowIOSWidgets.swift in Sources */,
+				C6BEEAE69DA54D9561765350 /* FocusFlowWidget.swift in Sources */,
+				3DFE2861B2D1785B38E883E8 /* FocusLiveActivity.swift in Sources */,
+				06F42441151172ADA009FC5A /* FocusLiveModel.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		CB479672B27494732BCB32E9 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = DADBCA589F6165A3DD43097A /* FocusFlowWidgets */;
+			targetProxy = 580F75FF80B1616E2BF5CD91 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		0607C7B70E7F3B4AA7BFCF15 /* release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = release;
+		};
+		31497E340B52178CA16C91F8 /* release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = (
+					arm64,
+				);
+				CODE_SIGN_ENTITLEMENTS = "../../../ios-widget/Widget.entitlements";
+				INFOPLIST_FILE = FocusFlowWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.focusflow.desktop.widgets;
+				PRODUCT_NAME = FocusFlowWidgets;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = release;
+		};
+		396B2043EA46B1CA3069EB56 /* debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = (
+					arm64,
+				);
+				CODE_SIGN_ENTITLEMENTS = "../../../ios-widget/Widget.entitlements";
+				INFOPLIST_FILE = FocusFlowWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.focusflow.desktop.widgets;
+				PRODUCT_NAME = FocusFlowWidgets;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = debug;
+		};
+		651C59850F616BCE1D5503D7 /* debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = debug;
+		};
+		A812981AC87C0580188B38B0 /* debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				ARCHS = (
+					arm64,
+				);
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = focusflow_iOS/focusflow_iOS.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				ENABLE_BITCODE = NO;
+				"EXCLUDED_ARCHS[sdk=iphoneos*]" = x86_64;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"\".\"",
+				);
+				INFOPLIST_FILE = focusflow_iOS/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				"LIBRARY_SEARCH_PATHS[arch=arm64]" = "$(inherited) $(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
+				"LIBRARY_SEARCH_PATHS[arch=x86_64]" = "$(inherited) $(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.focusflow.desktop;
+				PRODUCT_NAME = FocusFlow;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALID_ARCHS = arm64;
+			};
+			name = debug;
+		};
+		B53FAA53AB6FBBB183EF8B0C /* release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				ARCHS = (
+					arm64,
+				);
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = focusflow_iOS/focusflow_iOS.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				ENABLE_BITCODE = NO;
+				"EXCLUDED_ARCHS[sdk=iphoneos*]" = x86_64;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"\".\"",
+				);
+				INFOPLIST_FILE = focusflow_iOS/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				"LIBRARY_SEARCH_PATHS[arch=arm64]" = "$(inherited) $(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
+				"LIBRARY_SEARCH_PATHS[arch=x86_64]" = "$(inherited) $(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.focusflow.desktop;
+				PRODUCT_NAME = FocusFlow;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALID_ARCHS = arm64;
+			};
+			name = release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		56F08B2DF86190F7932AD963 /* Build configuration list for PBXProject "focusflow" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				651C59850F616BCE1D5503D7 /* debug */,
+				0607C7B70E7F3B4AA7BFCF15 /* release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = debug;
+		};
+		8256F555B013AECBA1670BF4 /* Build configuration list for PBXNativeTarget "focusflow_iOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A812981AC87C0580188B38B0 /* debug */,
+				B53FAA53AB6FBBB183EF8B0C /* release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = debug;
+		};
+		F27EAD936767371D6D301737 /* Build configuration list for PBXNativeTarget "FocusFlowWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				396B2043EA46B1CA3069EB56 /* debug */,
+				31497E340B52178CA16C91F8 /* release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = DB529178B3706A8EC5D318EB /* Project object */;
+}

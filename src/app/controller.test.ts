@@ -241,6 +241,20 @@ describe('timer and recording', () => {
     expect(store.getState().snapshot.status).toBe('idle');
   });
 
+  it('a lock-screen pause that reaches the app late counts from the press', async () => {
+    env.trayHandlers[0]!('toggle');
+    clock.advance(5 * 60_000);
+    const pressedAt = clock.now() - 20_000; // the app woke up 20 s after the press
+    env.trayHandlers[0]!('toggle', pressedAt);
+    expect(store.getState().snapshot).toMatchObject({ status: 'paused', remainingMs: 25 * 60_000 - 5 * 60_000 + 20_000 });
+    clock.advance(60_000);
+    const resumedAt = clock.now() - 10_000;
+    env.trayHandlers[0]!('toggle', resumedAt);
+    expect(store.getState().snapshot.status).toBe('running');
+    // resumed 10 s ago: 10 s of the remaining time are already gone
+    expect(store.getState().snapshot.remainingMs).toBe(25 * 60_000 - 5 * 60_000 + 20_000 - 10_000);
+  });
+
   it('popover "dashboard" opens the Dashboard tab', async () => {
     env.trayHandlers[0]!('dashboard');
     expect(store.getState().tab).toBe('dashboard');

@@ -117,6 +117,8 @@ struct DashboardWidget: Widget {
     }
 }
 
+// iOS has its own bundle (ios-widget/), which adds the Live Activity.
+#if os(macOS)
 @main
 struct FocusFlowWidgets: WidgetBundle {
     var body: some Widget {
@@ -125,3 +127,4 @@ struct FocusFlowWidgets: WidgetBundle {
         DashboardWidget()
     }
 }
+#endif

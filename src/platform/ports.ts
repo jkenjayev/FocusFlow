@@ -165,7 +165,8 @@ export interface SecretPort {
 export type Unlisten = () => void;
 
 export interface EventsPort {
-  onTrayAction(handler: (id: string) => void): Promise<Unlisten>;
+  /** `at`: when the button was pressed (Unix ms), if the press may reach the app late (phone lock screen). */
+  onTrayAction(handler: (id: string, at?: number) => void): Promise<Unlisten>;
   onOverlaySkip(handler: () => void): Promise<Unlisten>;
   /** Native once-per-second pulse: keeps the timer exact while the window is hidden. */
   onHeartbeat(handler: () => void): Promise<Unlisten>;
@@ -190,7 +191,7 @@ export interface PlatformFeatures {
 }
 
 export interface Platform {
-  readonly name: 'tauri' | 'android' | 'browser';
+  readonly name: 'tauri' | 'android' | 'ios' | 'browser';
   readonly features: PlatformFeatures;
   focus: FocusPort;
   player: PlayerPort;

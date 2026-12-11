@@ -91,12 +91,19 @@ struct FFState: Decodable {
 }
 
 enum Store {
+    #if os(iOS)
+    /// iOS: the app group folder the app's timer plugin writes to.
+    static var file: URL? {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.focusflow.desktop")?.appendingPathComponent("widget.json")
+    }
+    #else
     /// The widget is sandboxed, so its own home is a container: read the real one.
     static var file: URL? {
         guard let pw = getpwuid(getuid()), let dir = pw.pointee.pw_dir else { return nil }
         let home = String(cString: dir)
         return URL(fileURLWithPath: home).appendingPathComponent("Library/Application Support/com.focusflow.desktop/widget.json")
     }
+    #endif
 
     static func load() -> FFState? {
         guard let url = file, let data = try? Data(contentsOf: url), data.count < 20_000 else { return nil }

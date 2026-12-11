@@ -44,6 +44,7 @@ const messages: MessageBundle = {
     // Notion form
     'shell.notion.step1': 'In Notion open <b>Settings → Connections → Develop or manage integrations</b> and create an <b>internal</b> integration (free).',
     'shell.notion.step2.android': 'Copy its <b>Internal Integration Secret</b>. Paste it below. It is stored in this app’s private storage on your phone (other apps cannot read it).',
+    'shell.notion.step2.ios': 'Copy its <b>Internal Integration Secret</b>. Paste it below. It is stored in the iPhone Keychain, never in a file.',
     'shell.notion.step2.tauri': 'Copy its <b>Internal Integration Secret</b>. Paste it below. It is stored in your Mac Keychain, not in a file.',
     'shell.notion.step2.web': 'Copy its <b>Internal Integration Secret</b>. Paste it below. It is stored in memory only (this is a browser preview).',
     'shell.notion.step3': 'Create or open a Notion page, <b>••• → Connections</b> → add your integration, then copy the page link.',
@@ -170,6 +171,7 @@ const messages: MessageBundle = {
 
     'shell.notion.step1': 'В Notion откройте <b>Settings → Connections → Develop or manage integrations</b> и создайте <b>внутреннюю</b> (internal) интеграцию — это бесплатно.',
     'shell.notion.step2.android': 'Скопируйте её <b>Internal Integration Secret</b> и вставьте ниже. Токен хранится в закрытом хранилище этого приложения на телефоне, другие приложения не могут его прочитать.',
+    'shell.notion.step2.ios': 'Скопируйте её <b>Internal Integration Secret</b> и вставьте ниже. Токен хранится в связке ключей iPhone, а не в файле.',
     'shell.notion.step2.tauri': 'Скопируйте её <b>Internal Integration Secret</b> и вставьте ниже. Токен хранится в связке ключей Mac, а не в файле.',
     'shell.notion.step2.web': 'Скопируйте её <b>Internal Integration Secret</b> и вставьте ниже. Токен хранится только в памяти (это предпросмотр в браузере).',
     'shell.notion.step3': 'Создайте или откройте страницу Notion, нажмите <b>••• → Connections</b>, добавьте свою интеграцию и скопируйте ссылку на страницу.',
@@ -301,6 +303,7 @@ const messages: MessageBundle = {
 
     'shell.notion.step1': 'Notion ichida <b>Settings → Connections → Develop or manage integrations</b> boʻlimini oching va <b>ichki</b> (internal) integratsiya yarating — bu bepul.',
     'shell.notion.step2.android': 'Integratsiyaning <b>Internal Integration Secret</b> kodini nusxalang va quyiga qoʻying. U telefoningizdagi ushbu ilovaning yopiq xotirasida saqlanadi, boshqa ilovalar uni oʻqiy olmaydi.',
+    'shell.notion.step2.ios': 'Integratsiyaning <b>Internal Integration Secret</b> kodini nusxalang va quyiga qoʻying. U iPhone kalitlar toʻplamida saqlanadi, faylga yozilmaydi.',
     'shell.notion.step2.tauri': 'Integratsiyaning <b>Internal Integration Secret</b> kodini nusxalang va quyiga qoʻying. U faylda emas, Mac kompyuteringizdagi Keychain xotirasida saqlanadi.',
     'shell.notion.step2.web': 'Integratsiyaning <b>Internal Integration Secret</b> kodini nusxalang va quyiga qoʻying. U faqat xotirada saqlanadi (bu brauzerdagi koʻrinish).',
     'shell.notion.step3': 'Notion sahifasini yarating yoki oching, <b>••• → Connections</b> tugmasini bosing, integratsiyangizni qoʻshing va sahifa havolasini nusxalang.',

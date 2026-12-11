@@ -12,6 +12,7 @@ const messages: MessageBundle = {
     'settings.platform.desktop': 'Desktop',
     'settings.platform.browser': 'Browser preview',
     'settings.platform.android': 'Android',
+    'settings.platform.ios': 'iOS',
 
     // ---- Rhythm
     'settings.rhythm.title': 'Rhythm',
@@ -261,6 +262,7 @@ const messages: MessageBundle = {
     'settings.platform.desktop': 'Настольное приложение',
     'settings.platform.browser': 'Предпросмотр в браузере',
     'settings.platform.android': 'Андроид',
+    'settings.platform.ios': 'iOS',
 
     // ---- Rhythm
     'settings.rhythm.title': 'Ритм',
@@ -525,6 +527,7 @@ const messages: MessageBundle = {
     'settings.platform.desktop': 'Kompyuter ilovasi',
     'settings.platform.browser': 'Brauzerda koʻrib chiqish',
     'settings.platform.android': 'Android',
+    'settings.platform.ios': 'iOS',
 
     // ---- Rhythm
     'settings.rhythm.title': 'Ritm',

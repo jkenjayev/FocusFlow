@@ -109,6 +109,7 @@
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
+html { background: var(--bg); }
 body {
   font-family: var(--font);
   font-size: 14px;

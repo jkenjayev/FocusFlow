@@ -154,6 +154,26 @@ describe('Android platform', () => {
     expect(ALLOWED_ACTIONS.has('redo')).toBe(false);
   });
 
+  it('a button press carries its time (Unix ms) when the native side sends one', async () => {
+    const p = createAndroidPlatform();
+    const seen: Array<[string, number | undefined]> = [];
+    await p.events.onTrayAction((id, at) => seen.push([id, at]));
+    const cb = h.addPluginListener.mock.calls[0]![2] as (e: unknown) => void;
+    cb({ id: 'toggle', at: 1_800_000_000_000 });
+    cb({ id: 'toggle', at: 'soon' });
+    cb({ id: 'skip', at: Number.NaN });
+    cb({ id: 'skip' });
+    expect(seen).toEqual([['toggle', 1_800_000_000_000], ['toggle', undefined], ['skip', undefined], ['skip', undefined]]);
+  });
+
+  it('iOS uses the same phone platform under its own name, without Android channels', async () => {
+    const p = createAndroidPlatform('ios');
+    expect(p.name).toBe('ios');
+    expect(p.features.mobileLayout).toBe(true);
+    await p.notifier.notify('Done', 'Take a break');
+    expect(h.createChannel).not.toHaveBeenCalled();
+  });
+
   it('timerNotice: a paused timer is sent without an end time so the system stops counting', async () => {
     const p = createAndroidPlatform();
     await p.notifier.timerNotice({ title: 'Focus · paused', text: '22:22 left', endsAt: null, paused: true });

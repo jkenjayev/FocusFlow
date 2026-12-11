@@ -95,7 +95,10 @@ async function allowed(): Promise<boolean> {
  * The OS posts the end-of-phase alert even when the app is in the background, and a native
  * ongoing notification counts the time down live (the Mac menu-bar timer's counterpart). Desktop-only controls are reported as unavailable.
  */
-export function createAndroidPlatform(): Platform {
+export type PhoneOs = 'android' | 'ios';
+
+/** Android and iOS share this platform: the native `timer` plugin has the same commands on both. */
+export function createAndroidPlatform(os: PhoneOs = 'android'): Platform {
   const noop = async () => undefined;
   if (typeof document !== 'undefined') {
     void applySafeArea(document.documentElement);
@@ -103,7 +106,7 @@ export function createAndroidPlatform(): Platform {
     window.addEventListener('resize', () => void applySafeArea(document.documentElement));
   }
   return {
-    name: 'android',
+    name: os,
     features: { desktopShell: false, focusControl: false, obsidian: false, backgroundAlerts: true, mobileLayout: true, calendar: false },
     kv: new AndroidKv(),
     http: new TauriHttpClient(),
@@ -149,12 +152,12 @@ export function createAndroidPlatform(): Platform {
     notifier: {
       async notify(title, body) {
         if (!(await allowed())) return;
-        await ensureChannels();
+        if (os === 'android') await ensureChannels();
         sendNotification({ title, body, channelId: CHANNEL_ALERTS });
       },
       async schedule(at, title, body) {
         if (!(await allowed())) return;
-        await ensureChannels();
+        if (os === 'android') await ensureChannels();
         // The alert the OS posts at the end, even with the app in the background.
         sendNotification({ id: ALERT_ID, title, body, channelId: CHANNEL_ALERTS, schedule: Schedule.at(new Date(at), false, true) });
       },
@@ -173,8 +176,9 @@ export function createAndroidPlatform(): Platform {
     events: {
       // The Live Update's buttons (Pause / Resume / Skip) arrive as the same actions as the Mac menu bar's.
       onTrayAction: async (handler) => {
-        const listener = await addPluginListener<{ id?: string }>('timer', 'action', (e) => {
-          if (typeof e?.id === 'string' && ALLOWED_ACTIONS.has(e.id)) handler(e.id);
+        const listener = await addPluginListener<{ id?: string; at?: number }>('timer', 'action', (e) => {
+          if (typeof e?.id !== 'string' || !ALLOWED_ACTIONS.has(e.id)) return;
+          handler(e.id, typeof e.at === 'number' && Number.isFinite(e.at) ? e.at : undefined);
         }).catch(() => null);
         return () => void listener?.unregister();
       },

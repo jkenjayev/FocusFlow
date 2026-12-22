@@ -42,14 +42,16 @@ describe('SyncScheduler', () => {
   let runSync: ReturnType<typeof vi.fn>;
   let policy: { syncOnChange: boolean; syncIntervalMinutes: number };
   let configured: boolean;
+  let syncing: boolean;
   const make = () =>
-    new SyncScheduler({ runSync: runSync as () => Promise<unknown>, isConfigured: () => configured, getPolicy: () => policy, timers, debounceMs: 3000 });
+    new SyncScheduler({ runSync: runSync as () => Promise<unknown>, isConfigured: () => configured, isSyncing: () => syncing, getPolicy: () => policy, timers, debounceMs: 3000 });
 
   beforeEach(() => {
     timers = new FakeTimers();
     runSync = vi.fn(async () => undefined);
     policy = { syncOnChange: true, syncIntervalMinutes: 60 };
     configured = true;
+    syncing = false;
   });
 
   it('syncs once on start to catch up', () => {
@@ -140,5 +142,39 @@ describe('SyncScheduler', () => {
     runSync.mockClear();
     timers.advance(2 * 60 * 60_000);
     expect(runSync).not.toHaveBeenCalled();
+  });
+
+  describe('a change while a sync is running', () => {
+    let finish: () => void;
+    beforeEach(() => {
+      runSync = vi.fn(() => new Promise<void>((r) => { finish = r; }));
+    });
+
+    it('is followed by one more sync, after the running one', async () => {
+      const s = make();
+      s.start();
+      syncing = true;
+      s.notifyChange();
+      timers.advance(3000);
+      expect(runSync).toHaveBeenCalledTimes(2); // joined the running one
+      syncing = false;
+      finish();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(runSync).toHaveBeenCalledTimes(3);
+    });
+
+    it('does not sync again once stopped', async () => {
+      const s = make();
+      s.start();
+      syncing = true;
+      s.notifyChange();
+      timers.advance(3000);
+      s.stop();
+      finish();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(runSync).toHaveBeenCalledTimes(2);
+    });
   });
 });

@@ -46,6 +46,11 @@ export interface LocalData {
   lastObsidianSyncAt: number | null;
 }
 
+export interface LocalChange {
+  /** There is something new to send to Notion or the vault. False for the sync's own bookkeeping. */
+  needsSync: boolean;
+}
+
 const KEY = 'data.json';
 
 export function emptyData(): LocalData {
@@ -80,7 +85,7 @@ export function emptyData(): LocalData {
 export class LocalStore {
   private data: LocalData;
   private writing: Promise<void> = Promise.resolve();
-  private readonly listeners = new Set<() => void>();
+  private readonly listeners = new Set<(change: LocalChange) => void>();
 
   private constructor(
     private readonly kv: KeyValueStore,
@@ -115,7 +120,7 @@ export class LocalStore {
     return new LocalStore(kv, data);
   }
 
-  subscribe(l: () => void): () => void {
+  subscribe(l: (change: LocalChange) => void): () => void {
     this.listeners.add(l);
     return () => this.listeners.delete(l);
   }
@@ -133,7 +138,7 @@ export class LocalStore {
     this.data.records[record.id] = record;
     if (!this.data.dirty.includes(record.id)) this.data.dirty.push(record.id);
     this.markObsidianDirty(record.id);
-    this.changed();
+    this.changed(true);
   }
 
   private markObsidianDirty(id: string): void {
@@ -167,7 +172,7 @@ export class LocalStore {
         changed += 1;
       }
     }
-    if (changed > 0) this.changed();
+    if (changed > 0) this.changed(source === 'obsidian' || this.data.obsidianTracking);
     return changed;
   }
 
@@ -207,7 +212,7 @@ export class LocalStore {
     this.data.quoteLikes = next;
     this.data.quoteLikesDirty = true;
     if (this.data.obsidianTracking) this.data.obsidianLikesDirty = true;
-    this.changed();
+    this.changed(true);
   }
 
   /** Merges likes from Notion. Returns true if anything changed locally. */
@@ -217,8 +222,9 @@ export class LocalStore {
     this.data.quoteLikes = merged;
     // If we hold something newer than the remote copy, it still has to go up.
     this.data.quoteLikesDirty = !sameLikes(merged, remote);
-    if (changed && this.data.obsidianTracking) this.data.obsidianLikesDirty = true;
-    this.changed();
+    const forVault = changed && this.data.obsidianTracking;
+    if (forVault) this.data.obsidianLikesDirty = true;
+    this.changed(forVault);
     return changed;
   }
 
@@ -246,7 +252,7 @@ export class LocalStore {
     if (sameTodos(next, this.data.todos)) return;
     this.data.todos = next;
     this.data.todosDirty = true;
-    this.changed();
+    this.changed(true);
   }
 
   /** Merges the checklist from Notion. Returns true if anything changed locally. */
@@ -344,7 +350,8 @@ export class LocalStore {
 
   setShared(value: SharedSettings, updatedAt: number, dirty: boolean): void {
     this.data.shared = { ...this.data.shared, value, updatedAt, dirty };
-    this.changed();
+    // Settings that came from Notion still have to reach the vault's settings note.
+    this.changed(dirty || this.data.obsidianTracking);
   }
 
   /** Remote settings were newer: adopt without queueing a push. */
@@ -381,11 +388,15 @@ export class LocalStore {
     await this.writing;
   }
 
-  private changed(): void {
+  /**
+   * Saves and tells the listeners. `needsSync` only for something new to send: a sync also writes here
+   * (cursor, page ids, "last synced"), and if that asked for a sync, syncing would never stop.
+   */
+  private changed(needsSync = false): void {
     const payload = JSON.stringify(this.data);
     this.writing = this.writing
       .catch(() => undefined)
       .then(() => this.kv.set(KEY, payload));
-    for (const l of [...this.listeners]) l();
+    for (const l of [...this.listeners]) l({ needsSync });
   }
 }

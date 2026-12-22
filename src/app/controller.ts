@@ -12,7 +12,7 @@ import {
 } from '../core/settings';
 import type { DeviceSettings, Profile, SessionRecord, Settings, SharedSettings } from '../core/types';
 import type { Platform } from '../platform/ports';
-import { LocalStore } from '../storage/localStore';
+import { LocalStore, type LocalChange } from '../storage/localStore';
 import { readJson, writeJson } from '../storage/kv';
 import { NotionApi } from '../sync/notionApi';
 import { ensureDatabases } from '../sync/notionSetup';
@@ -123,6 +123,7 @@ export class AppController {
     this.scheduler = new SyncScheduler({
       runSync: () => this.syncNow(),
       isConfigured: () => this.isConnected || this.obsidianConfigured,
+      isSyncing: () => this.sync.isSyncing || this.obsidian.isSyncing,
       getPolicy: () => ({
         syncOnChange: this.shared.syncOnChange,
         syncIntervalMinutes: this.shared.syncIntervalMinutes,
@@ -181,7 +182,7 @@ export class AppController {
 
   private async afterBoot(): Promise<void> {
     // Subscribe first so the UI sees everything saved below.
-    this.local.subscribe(() => this.onLocalChanged());
+    this.local.subscribe((change) => this.onLocalChanged(change));
 
     // A phase that finished while the app was closed still counts.
     const recovered = this.engine.takeRecoveredRecord();
@@ -746,7 +747,6 @@ export class AppController {
     }));
   }
 
-  /** LocalStore changed (local save or remote merge): refresh what the UI shows. */
   /** The language the app shows now: the setting, or the device language for "system". */
   private applyLanguage(): void {
     const lang = resolveLanguage(this.mergedSettings().language, deviceLocales());
@@ -758,7 +758,8 @@ export class AppController {
     }
   }
 
-  private onLocalChanged(): void {
+  /** LocalStore changed (local save or remote merge): refresh what the UI shows. */
+  private onLocalChanged({ needsSync }: LocalChange): void {
     this.engine.onSettingsChanged();
     this.store.setState({
       records: this.local.allRecords(),
@@ -770,7 +771,7 @@ export class AppController {
     this.applyLanguage();
     this.refreshSyncView();
     this.refreshObsidianView();
-    this.scheduler.notifyChange();
+    if (needsSync) this.scheduler.notifyChange();
     this.pushIsland();
   }
 

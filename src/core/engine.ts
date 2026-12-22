@@ -54,6 +54,9 @@ export interface PersistedEngine {
   /** Goal of the current cycle and of the current/next block. Optional in old saved files. */
   cycleGoal?: string;
   blockGoal?: string;
+  /** Goals chosen during the long break are for the next cycle: they outlive the break. */
+  keepCycleGoal?: boolean;
+  keepBlockGoal?: boolean;
 }
 
 /** Interrupted phases shorter than this are noise and are not recorded. */
@@ -73,7 +76,13 @@ export class TimerEngine {
     restored?: PersistedEngine | null,
   ) {
     this.s = restored
-      ? { ...restored, cycleGoal: sanitizeGoal(restored.cycleGoal), blockGoal: sanitizeGoal(restored.blockGoal) }
+      ? {
+          ...restored,
+          cycleGoal: sanitizeGoal(restored.cycleGoal),
+          blockGoal: sanitizeGoal(restored.blockGoal),
+          keepCycleGoal: restored.keepCycleGoal === true,
+          keepBlockGoal: restored.keepBlockGoal === true,
+        }
       : this.fresh(initialPhase(deps.getSettings()), '', '');
     if (restored) this.recoverAfterRestart();
   }
@@ -107,8 +116,15 @@ export class TimerEngine {
    * values at the moment a phase ends are stored with its record.
    */
   setGoals(patch: { cycleGoal?: string; blockGoal?: string }): void {
-    if (patch.cycleGoal !== undefined) this.s.cycleGoal = sanitizeGoal(patch.cycleGoal);
-    if (patch.blockGoal !== undefined) this.s.blockGoal = sanitizeGoal(patch.blockGoal);
+    const cycleGoal = sanitizeGoal(patch.cycleGoal ?? this.s.cycleGoal);
+    const blockGoal = sanitizeGoal(patch.blockGoal ?? this.s.blockGoal);
+    if (this.s.kind === 'longBreak') {
+      // The old cycle is over: a goal changed now is the next cycle's.
+      if (cycleGoal !== this.s.cycleGoal) this.s.keepCycleGoal = true;
+      if (blockGoal !== this.s.blockGoal) this.s.keepBlockGoal = true;
+    }
+    this.s.cycleGoal = cycleGoal;
+    this.s.blockGoal = blockGoal;
   }
 
   serialize(): PersistedEngine {
@@ -225,6 +241,8 @@ export class TimerEngine {
     return {
       cycleGoal,
       blockGoal,
+      keepCycleGoal: false,
+      keepBlockGoal: false,
       kind: p.kind,
       status: 'idle',
       plannedSeconds: p.durationSeconds,
@@ -256,15 +274,20 @@ export class TimerEngine {
     );
     const auto = next.kind === 'focus' ? settings.autoStartFocus : settings.autoStartBreaks;
     // Auto-start only after a natural completion; skipping always waits for the user.
-    const cycleEnded = this.s.kind === 'longBreak';
+    this.clearFinishedCycleGoals();
     this.enter(next, forceStart || (completed && auto));
-    if (cycleEnded) {
-      // A new cycle starts: its goal is chosen again.
-      this.s.cycleGoal = '';
-      this.s.blockGoal = '';
-    }
     this.emit({ type: 'phaseEnded', record, reason, snapshot: this.getSnapshot() });
     if (this.s.status === 'running') this.emit({ type: 'phaseStarted', snapshot: this.getSnapshot() });
+  }
+
+  /**
+   * Call when a phase ends, before entering the next one. After the long break a new cycle starts:
+   * its goals are chosen again, except the ones already chosen during the break.
+   */
+  private clearFinishedCycleGoals(): void {
+    if (this.s.kind !== 'longBreak') return;
+    if (!this.s.keepCycleGoal) this.s.cycleGoal = '';
+    if (!this.s.keepBlockGoal) this.s.blockGoal = '';
   }
 
   private skippedIdleBreak(): SessionRecord {
@@ -328,6 +351,7 @@ export class TimerEngine {
       { kind: this.s.kind, focusCountInCycle: this.s.focusCountInCycle },
       this.deps.getSettings(),
     );
+    this.clearFinishedCycleGoals();
     this.enter(next, false);
     this.pendingRecovered = record;
   }

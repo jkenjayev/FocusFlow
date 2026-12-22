@@ -95,7 +95,7 @@ Design decisions are in [docs/adr](docs/adr). Per-change notes are in [docs/chan
 |---|---|---|
 | 1 ✅ | macOS Intel + Apple Silicon | this release |
 | 2 | Windows, Linux (Ubuntu) | needs Windows Credential Manager / libsecret and OS-specific focus controls |
-| 3 ✅ (first version) | Android | Same app and Notion sync, phone layout with a bottom tab bar, scheduled end-of-phase alerts and a live countdown notification (see below). Do Not Disturb and Obsidian are not on Android yet |
+| 3 ✅ (first version) | Android | Same app and Notion sync, phone layout with a bottom tab bar, scheduled end-of-phase alerts and a live countdown notification (see below). Obsidian is not on Android yet |
 | 4 | iOS | Tauri 2 mobile; iOS cannot silence other apps programmatically: uses Focus filters / Shortcuts. Installing on a real iPhone needs an Apple ID (free profile expires after 7 days) or a paid developer account |
 
 ## Known limits (honest list)
@@ -107,11 +107,15 @@ Design decisions are in [docs/adr](docs/adr). Per-change notes are in [docs/chan
 
 ## Android (first version)
 
-Same engine, goals, quotes, dashboard, themes and Notion sync as the Mac, in a phone layout (bottom tab bar, safe-area aware, compact timer so Start is always visible).
+Same engine, goals, quotes, dashboard, themes and Notion sync as the Mac, in a phone layout made for it (see ADR 0013).
+
+- **Put it down to focus**: on the Focus screen, lay the phone face down to start a block; picking it up pauses it. Settings, While you focus, switches it off.
+- **Do Not Disturb** during a focus block: allowed once in the system settings, lifted when the block pauses or ends.
+- **Focus sounds** (rain, brown noise, white noise), made on the phone.
 
 - **Live countdown in the status bar / notification shade / lock screen**: an ongoing notification whose countdown Android draws itself (chronometer), so it is exact even when the app is in the background. Pausing shows "paused, 22:22 left". On Android 16 it can appear as a status-bar chip (not verified, the test emulator is Android 15).
 - **End-of-phase alert** scheduled with the OS, so it arrives with the app in the background.
-- **Not on Android yet**: Do Not Disturb / mute / app hiding, break overlay over other apps, notch island, menu bar, Obsidian sync (a phone cannot write to an arbitrary vault folder). These settings are hidden, not shown dead.
+- **Not on Android yet**: mute / app hiding, break overlay over other apps, notch island, menu bar, Obsidian sync (a phone cannot write to an arbitrary vault folder). These settings are hidden, not shown dead.
 - The Notion token is kept in the app's private storage (other apps cannot read it). Hardening to the Android Keystore is planned.
 
 Build (needs Android SDK + NDK + JDK 17 and the Rust Android targets):

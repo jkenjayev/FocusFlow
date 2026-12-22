@@ -6,8 +6,10 @@ import '../i18n/messages';
 import type { KeyValueStore } from '../storage/kv';
 import { TauriHttpClient } from '../sync/tauriHttp';
 import { MemoryVault } from '../sync/vault';
-import type { Platform, TimerNotice } from './ports';
+import type { FocusPort, Platform, PosturePort, SilencePort, TimerNotice } from './ports';
+import { noPhonePorts } from './noPhone';
 import { WebAudioSound } from './sound';
+import { WebAmbience } from './webAmbience';
 
 class AndroidKv implements KeyValueStore {
   get(key: string) {
@@ -90,6 +92,33 @@ async function allowed(): Promise<boolean> {
   return (await isPermissionGranted()) || (await requestPermission()) === 'granted';
 }
 
+/** The motion sensor, through the native `timer` plugin. */
+const nativePosture: PosturePort = {
+  watch: (on) => invoke('plugin:timer|watchPosture', { on }),
+  hold: (until) => invoke('plugin:timer|holdPosture', { until: until ?? 0 }),
+  onChange: async (handler) => {
+    const listener = await addPluginListener<{ posture?: string; at?: number }>('timer', 'posture', (e) => {
+      if (e?.posture !== 'down' && e?.posture !== 'up') return;
+      handler(e.posture, typeof e.at === 'number' && Number.isFinite(e.at) ? e.at : undefined);
+    }).catch(() => null);
+    return () => void listener?.unregister();
+  },
+};
+
+const nativeSilence: SilencePort = {
+  access: async () => ((await invoke<{ granted?: boolean } | null>('plugin:timer|silenceAccess'))?.granted === true ? 'granted' : 'needed'),
+  openSettings: () => invoke('plugin:timer|silenceSettings'),
+};
+
+/** Android's own Do Not Disturb needs no Shortcuts, unlike the Mac's. */
+const nativeDnd: Pick<FocusPort, 'dndEnable' | 'dndDisable'> = {
+  dndEnable: (_on, _off, until) =>
+    invoke<void>('plugin:timer|silence', { on: true, until: until ?? 0 }).catch(() => {
+      throw new Error(t('runtime.focus.silenceNotAllowed'));
+    }),
+  dndDisable: () => invoke('plugin:timer|silence', { on: false }),
+};
+
 /**
  * Android: same engine and UI, phone layout, notifications instead of the Mac's menu bar.
  * The OS posts the end-of-phase alert even when the app is in the background, and a native
@@ -100,6 +129,8 @@ export type PhoneOs = 'android' | 'ios';
 /** Android and iOS share this platform: the native `timer` plugin has the same commands on both. */
 export function createAndroidPlatform(os: PhoneOs = 'android'): Platform {
   const noop = async () => undefined;
+  // Apple lets no app switch Do Not Disturb; the iOS motion sensor part is not written yet.
+  const android = os === 'android';
   if (typeof document !== 'undefined') {
     void applySafeArea(document.documentElement);
     // Rotation and split screen change the bars.
@@ -107,7 +138,7 @@ export function createAndroidPlatform(os: PhoneOs = 'android'): Platform {
   }
   return {
     name: os,
-    features: { desktopShell: false, focusControl: false, obsidian: false, backgroundAlerts: true, mobileLayout: true, calendar: false },
+    features: { desktopShell: false, focusControl: false, obsidian: false, backgroundAlerts: true, mobileLayout: true, calendar: false, faceDown: android, ambience: true },
     kv: new AndroidKv(),
     http: new TauriHttpClient(),
     sound: new WebAudioSound(),
@@ -117,8 +148,7 @@ export function createAndroidPlatform(os: PhoneOs = 'android'): Platform {
       remove: () => invoke('secret_delete'),
     },
     focus: {
-      dndEnable: noop,
-      dndDisable: noop,
+      ...(android ? nativeDnd : { dndEnable: noop, dndDisable: noop }),
       audioSilence: noop,
       audioRestore: noop,
       mediaPause: async () => [],
@@ -131,6 +161,9 @@ export function createAndroidPlatform(os: PhoneOs = 'android'): Platform {
     player: { start: noop, pause: noop, setVolume: noop, stop: noop },
     calendar: { status: async () => 'unavailable', requestAccess: async () => false, calendars: async () => [], upcoming: async () => [], logSession: async () => '' },
     overlay: { show: noop, hide: noop },
+    posture: android ? nativePosture : noPhonePorts().posture,
+    silence: android ? nativeSilence : noPhonePorts().silence,
+    ambience: new WebAmbience(),
     tray: { setTitle: noop, setClickMode: noop, setLanguage: noop, setHiddenWithNotch: noop },
     // No island on a phone: its summary feeds the home-screen widgets instead.
     island: {

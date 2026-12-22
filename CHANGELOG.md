@@ -2,11 +2,19 @@
 
 ## [Unreleased]
 ### Added
+- Put it down to focus (Android): lay the phone face down on the Focus screen and the block starts, pick it up and it pauses. The screen stays dark in between. It can be switched off in Settings, While you focus.
+- New phone Focus screen: the whole screen is colour that drains with the time and stays level when you tilt the phone. While a block runs the tab bar steps aside (a button brings it back).
+- Phone: focus sounds (rain, brown noise, white noise) made on the device, so they work offline.
+- Android: "Silence notifications" turns Do Not Disturb on for the block and off when it pauses or ends, also if the app was closed meanwhile.
+- Phone: full-screen breaks with a breathing guide, and a summary after each block: today's progress, tick the to-do, choose the next one.
 - To-do checklist: a new To-do tab to add, tick, edit and delete items. Any item can be made the cycle goal or the block goal, there or with "From to-do" next to the goal fields on the Focus screen. The list syncs through Notion.
 - iOS app: the phone redesign, a Live Activity on the lock screen and in the Dynamic Island (live countdown, progress, Pause/Resume and Skip right from the lock screen on iOS 17+), and the Timer, Today and Dashboard home-screen widgets. The Notion token is kept in the iOS Keychain.
 - Android Live Update (Android 16+): the running timer shows on the lock screen and in the shade as the whole focus cycle in coloured segments, with a live countdown, Pause/Resume and Skip buttons, and a status-bar chip with the minutes left. Older Android gets the countdown, a progress bar and the same buttons.
 - New phone focus screen: a large ring with "Ends at", the block goal under the clock, big thumb-reach controls, today's numbers in one strip, haptics, and a calmer screen while a block runs.
 - "Start break" button in the notch panel and the popover: ends the running focus early (counted as completed, with the time spent) and starts the break at once.
+
+### Changed
+- Phone: four tabs instead of six. Progress holds the overview and a history with one line per day; Settings is a short list that shows what each part is set to, and holds the quotes. The Back button closes what is open.
 
 ### Fixed
 - Notion and Obsidian sync no longer runs non-stop: every sync used to start the next one about 3 seconds later. It now runs after a change, on the schedule, at launch, when back online, or when you press Sync now. A change made while a sync is running is sent right after it.

@@ -94,13 +94,14 @@ export interface Bar {
   highlight?: boolean;
 }
 
-export function BarChart({ data, color, height = 180, ariaLabel }: { data: Bar[]; color: string; height?: number; ariaLabel: string }) {
-  const W = 640;
+/** `width`: the width it is drawn for. Give a phone its own, or the labels shrink with the chart. */
+export function BarChart({ data, color, height = 180, width: W = 640, ariaLabel }: { data: Bar[]; color: string; height?: number; width?: number; ariaLabel: string }) {
   const pad = { t: 10, b: 24, l: 4, r: 4 };
   const max = Math.max(1, ...data.map((d) => d.value));
   const slot = (W - pad.l - pad.r) / Math.max(1, data.length);
   const barW = Math.min(34, slot * 0.62);
   const ih = height - pad.t - pad.b;
+  const labelEvery = Math.ceil(data.length / (W / 80));
   return (
     <svg className="bars" viewBox={`0 0 ${W} ${height}`} width="100%" role="img" aria-label={ariaLabel}>
       <line x1={pad.l} x2={W - pad.r} y1={height - pad.b} y2={height - pad.b} stroke="var(--border)" />
@@ -112,8 +113,8 @@ export function BarChart({ data, color, height = 180, ariaLabel }: { data: Bar[]
             <rect className="bar" data-testid="bar" x={x} y={height - pad.b - h} width={barW} height={h} rx={6} fill={color} opacity={d.highlight ? 1 : 0.55}>
               <title>{d.tooltip}</title>
             </rect>
-            {i % Math.ceil(data.length / 8) === 0 || i === data.length - 1 ? (
-              <text x={x + barW / 2} y={height - 7} textAnchor="middle">{d.label}</text>
+            {(data.length - 1 - i) % labelEvery === 0 ? (
+              <text x={i === data.length - 1 ? W - pad.r : x + barW / 2} y={height - 7} textAnchor={i === data.length - 1 ? 'end' : 'middle'}>{d.label}</text>
             ) : null}
           </g>
         );

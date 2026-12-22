@@ -376,11 +376,17 @@ describe('App', () => {
     expect(document.querySelector('.drag')).toBeNull();
     expect(document.documentElement.dataset.platform).toBe('mobile');
     fireEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+    const sections = Array.from(document.querySelectorAll('.set-list b')).map((b) => b.textContent!);
+    for (const name of [...sections.filter((x) => x !== 'Breaks'), 'Breaks']) {
+      fireEvent.click(screen.getByText(name));
+      for (const hidden of ['Notch island', 'Show in the Dock', 'Menu-bar click', 'Full-screen break overlay', 'Obsidian', 'Focus protection']) {
+        expect(screen.queryByText(hidden), `${hidden} in ${name}`).toBeNull();
+      }
+      for (const label of ['Focus music', 'Background Sounds', 'Calendar']) expect(screen.queryByLabelText(label), `${label} in ${name}`).toBeNull();
+      if (name !== 'Breaks') fireEvent.click(document.querySelector('.set-back')!);
+    }
     expect(screen.getByText('Break mode')).toBeTruthy();
     expect(screen.getByText('Quote after a break')).toBeTruthy();
-    for (const hidden of ['Notch island', 'Show in the Dock', 'Menu-bar click', 'Full-screen break overlay', 'Obsidian', 'Focus protection']) {
-      expect(screen.queryByText(hidden), hidden).toBeNull();
-    }
     expect(screen.queryByRole('button', { name: 'Full screen' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Card' })).toBeTruthy();
   });
@@ -439,15 +445,6 @@ describe('App', () => {
     });
     expect(await screen.findByText('On: found')).toBeTruthy();
     expect(screen.getByText('Off: missing')).toBeTruthy();
-  });
-
-  it('phone layout has no focus-music or Background Sounds controls', async () => {
-    await mount(undefined, PHONE_FEATURES);
-    await createProfile();
-    fireEvent.click(await screen.findByRole('button', { name: /Skip for now/ }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Settings' }));
-    expect(screen.queryByLabelText('Focus music')).toBeNull();
-    expect(screen.queryByLabelText('Background Sounds')).toBeNull();
   });
 
   async function openSettings() {
@@ -519,12 +516,6 @@ describe('App', () => {
       fireEvent.click(chip('Work'));
     });
     expect(controller.store.getState().settings.calendarReadIds).toEqual(['cal-google']);
-  });
-
-  it('phone layout has no calendar controls', async () => {
-    await mount(undefined, PHONE_FEATURES);
-    await openSettings();
-    expect(screen.queryByLabelText('Calendar')).toBeNull();
   });
 
   it('every page keeps its own scroll position (they share one scrolling area)', async () => {

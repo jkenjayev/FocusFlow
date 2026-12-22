@@ -1,9 +1,10 @@
 import type { YouTubeSource } from '../core/youtube';
-import type { DeviceSettings, IslandMode, PhaseKind, SignalSoundId, ThemeId } from '../core/types';
+import type { Ambience, DeviceSettings, IslandMode, PhaseKind, SignalSoundId, ThemeId } from '../core/types';
 
 /** OS features, behind interfaces so logic is testable and other platforms can plug in later. */
 export interface FocusPort {
-  dndEnable(onShortcut: string, offShortcut: string): Promise<void>;
+  /** `until` (epoch ms): when the phase ends, so a phone can lift the silence even if the app is gone by then. */
+  dndEnable(onShortcut: string, offShortcut: string, until?: number): Promise<void>;
   dndDisable(): Promise<void>;
   audioSilence(): Promise<void>;
   audioRestore(): Promise<void>;
@@ -104,6 +105,33 @@ export interface AppPort {
   setDockVisible(visible: boolean): Promise<void>;
 }
 
+/** How the phone lies: 'down' = still, with its screen on the table. */
+export type Posture = 'down' | 'up';
+
+/** Phones: "lay it down to focus". */
+export interface PosturePort {
+  /** Start or stop reading the motion sensor. */
+  watch(on: boolean): Promise<void>;
+  /** While the phone lies face down, keep it awake with a dark screen until this time (null = let it sleep). */
+  hold(until: number | null): Promise<void>;
+  /** `at`: when the phone was moved (Unix ms). */
+  onChange(handler: (posture: Posture, at?: number) => void): Promise<Unlisten>;
+}
+
+/** Steady background sound, made on the device. */
+export interface AmbiencePort {
+  /** Plays it, or changes what is playing. Volume 0..100. */
+  start(kind: Exclude<Ambience, 'off'>, volume: number): Promise<void>;
+  stop(): Promise<void>;
+}
+
+/** Phones: may the app silence notifications? The user allows it once, in the system settings. */
+export type SilenceAccess = 'granted' | 'needed' | 'unavailable';
+export interface SilencePort {
+  access(): Promise<SilenceAccess>;
+  openSettings(): Promise<void>;
+}
+
 /** What the Android status bar / notification shade shows while a phase runs or is paused. */
 export interface TimerNotice {
   title: string;
@@ -188,6 +216,10 @@ export interface PlatformFeatures {
   mobileLayout: boolean;
   /** The Mac's calendars can be read and written. */
   calendar: boolean;
+  /** The motion sensor can tell that the phone lies face down. */
+  faceDown: boolean;
+  /** Rain and noise can be played while you focus. */
+  ambience: boolean;
 }
 
 export interface Platform {
@@ -198,6 +230,9 @@ export interface Platform {
   calendar: CalendarPort;
   widgets: WidgetsPort;
   overlay: OverlayPort;
+  posture: PosturePort;
+  ambience: AmbiencePort;
+  silence: SilencePort;
   tray: TrayPort;
   island: IslandPort;
   app: AppPort;
@@ -229,4 +264,6 @@ export type FocusFeatures = Pick<
   | 'bgSoundsDuringFocus'
   | 'bgSoundsShortcutOn'
   | 'bgSoundsShortcutOff'
+  | 'ambience'
+  | 'ambienceVolume'
 >;

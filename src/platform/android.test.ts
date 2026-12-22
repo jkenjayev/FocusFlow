@@ -37,7 +37,7 @@ describe('Android platform', () => {
   it('reports a phone: no desktop shell, no focus control, no Obsidian, background alerts on', () => {
     const p = createAndroidPlatform();
     expect(p.name).toBe('android');
-    expect(p.features).toEqual({ desktopShell: false, focusControl: false, obsidian: false, backgroundAlerts: true, mobileLayout: true, calendar: false });
+    expect(p.features).toEqual({ desktopShell: false, focusControl: false, obsidian: false, backgroundAlerts: true, mobileLayout: true, calendar: false, faceDown: true, ambience: true });
   });
 
   it('feeds the app summary to the home-screen widgets and can ask the launcher to add one', async () => {
@@ -66,7 +66,6 @@ describe('Android platform', () => {
 
   it('desktop-only features are harmless no-ops', async () => {
     const p = createAndroidPlatform();
-    await expect(p.focus.dndEnable('a', 'b')).resolves.toBeUndefined();
     await expect(p.focus.mediaPause()).resolves.toEqual([]);
     await expect(p.focus.appsHide(['x'], false)).resolves.toBe(0);
     await expect(p.island.configure('always')).resolves.toBe('unavailable');
@@ -164,6 +163,42 @@ describe('Android platform', () => {
     cb({ id: 'skip', at: Number.NaN });
     cb({ id: 'skip' });
     expect(seen).toEqual([['toggle', 1_800_000_000_000], ['toggle', undefined], ['skip', undefined], ['skip', undefined]]);
+  });
+
+  it('laying the phone down or picking it up reaches the app; anything malformed is ignored', async () => {
+    const p = createAndroidPlatform();
+    const seen: unknown[] = [];
+    await p.posture.onChange((posture, at) => seen.push([posture, at]));
+    expect(h.addPluginListener).toHaveBeenCalledWith('timer', 'posture', expect.any(Function));
+    const cb = h.addPluginListener.mock.calls[0]![2] as (e: unknown) => void;
+    for (const e of [{ posture: 'down', at: 5 }, { posture: 'up', at: 'x' }, { posture: 'sideways' }, null]) cb(e);
+    expect(seen).toEqual([['down', 5], ['up', undefined]]);
+    await p.posture.watch(true);
+    await p.posture.hold(9);
+    await p.posture.hold(null);
+    expect(h.invoke.mock.calls).toEqual([['plugin:timer|watchPosture', { on: true }], ['plugin:timer|holdPosture', { until: 9 }], ['plugin:timer|holdPosture', { until: 0 }]]);
+  });
+
+  it('Do Not Disturb goes with the end of the block, and a missing permission reads like a sentence', async () => {
+    const p = createAndroidPlatform();
+    await p.focus.dndEnable('on', 'off', 77);
+    await p.focus.dndDisable();
+    expect(h.invoke.mock.calls).toEqual([['plugin:timer|silence', { on: true, until: 77 }], ['plugin:timer|silence', { on: false }]]);
+    h.invoke.mockRejectedValueOnce('not allowed');
+    await expect(p.focus.dndEnable('on', 'off')).rejects.toThrow('allow it in Settings first');
+    h.invoke.mockResolvedValueOnce({ granted: true });
+    await expect(p.silence.access()).resolves.toBe('granted');
+    h.invoke.mockResolvedValueOnce({ granted: false });
+    await expect(p.silence.access()).resolves.toBe('needed');
+  });
+
+  it('iOS has no motion sensor part and no Do Not Disturb, and never calls the missing commands', async () => {
+    const p = createAndroidPlatform('ios');
+    expect(p.features).toMatchObject({ faceDown: false, ambience: true });
+    await p.posture.watch(true);
+    await p.focus.dndEnable('on', 'off', 1);
+    await expect(p.silence.access()).resolves.toBe('unavailable');
+    expect(h.invoke).not.toHaveBeenCalled();
   });
 
   it('iOS uses the same phone platform under its own name, without Android channels', async () => {

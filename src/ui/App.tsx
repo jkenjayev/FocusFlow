@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import type { Tab } from '../state/appStore';
+import { isImmersive, type Tab } from '../state/appStore';
 import { relativeTime } from '../core/cycle';
 import { DashboardView } from './DashboardView';
 import { FocusView } from './FocusView';
@@ -11,10 +11,12 @@ import { ScrollMemory } from './scrollMemory';
 import { SettingsView } from './SettingsView';
 import { TodosView } from './TodosView';
 import { Welcome } from './Welcome';
+import { MobileProgressView } from './phone/MobileProgressView';
+import { MobileSettingsView } from './phone/MobileSettingsView';
 import { useApp, useController } from './context';
 import { useT } from './useT';
 
-const NAV_ICONS: Array<{ id: Tab; icon: ReactNode }> = [
+const NAV: ReadonlyArray<{ id: Tab; icon: ReactNode }> = [
   { id: 'focus', icon: <IconTimer /> },
   { id: 'todos', icon: <IconCheckSquare /> },
   { id: 'dashboard', icon: <IconChart /> },
@@ -22,6 +24,10 @@ const NAV_ICONS: Array<{ id: Tab; icon: ReactNode }> = [
   { id: 'quotes', icon: <IconHeart /> },
   { id: 'settings', icon: <IconGear /> },
 ];
+
+/** Phones have four tabs: history is a side of Progress, and the quotes are in Settings. */
+const PHONE_NAV: ReadonlyArray<{ id: Tab; icon: ReactNode }> = NAV.filter((n) => n.id !== 'history' && n.id !== 'quotes');
+const PHONE_HOME: Partial<Record<Tab, Tab>> = { history: 'dashboard', quotes: 'settings' };
 
 export function App() {
   const c = useController();
@@ -35,12 +41,12 @@ export function App() {
 
   const theme = useApp((s) => s.settings.theme);
   const appearance = useApp((s) => s.settings.appearance);
-  const mobileAttr = useApp((s) => s.features.mobileLayout);
+  const immersive = useApp(isImmersive);
   useEffect(() => {
-    document.documentElement.dataset.platform = mobileAttr ? 'mobile' : 'desktop';
+    document.documentElement.dataset.platform = mobile ? 'mobile' : 'desktop';
     document.documentElement.dataset.theme = theme;
     document.documentElement.dataset.appearance = appearance;
-  }, [theme, appearance, mobileAttr]);
+  }, [theme, appearance, mobile]);
 
   // The welcome flow (profile, then optional Notion) stays up until the user finishes it.
   const [welcoming, setWelcoming] = useState(false);
@@ -57,19 +63,40 @@ export function App() {
   const label: Record<Tab, string> = {
     focus: t('phase.focus'),
     todos: t('todos.nav'),
-    dashboard: t('shell.nav.dashboard'),
+    dashboard: mobile ? t('phone.progress.title') : t('shell.nav.dashboard'),
     history: t('shell.nav.history'),
     quotes: t('shell.nav.quotes'),
     settings: t('shell.nav.settings'),
   };
   if (!profile || welcoming) return <Welcome onStarted={() => setWelcoming(true)} onDone={() => setWelcoming(false)} />;
 
+  if (mobile) {
+    const home = PHONE_HOME[tab] ?? tab;
+    return (
+      <div className={`shell mobile${tab === 'focus' ? ' on-focus' : ''}`}>
+        <main className="content" ref={mainRef} onScroll={(e) => scrolls.save(tab, e.currentTarget.scrollTop)}>
+          {home === 'focus' && <MobileFocusView />}
+          {home === 'todos' && <TodosView />}
+          {home === 'dashboard' && <MobileProgressView />}
+          {home === 'settings' && <MobileSettingsView />}
+        </main>
+        {!immersive && (
+          <nav className="sidebar" aria-label={t('shell.nav.main')}>
+            {PHONE_NAV.map((n) => (
+              <button key={n.id} className="nav-item" aria-current={home === n.id ? 'page' : undefined} onClick={() => c.setTab(n.id)}>{n.icon}{label[n.id]}</button>
+            ))}
+          </nav>
+        )}
+      </div>
+    );
+  }
+
   return (
-    <div className={`shell${mobile ? ' mobile' : ''}`}>
-      {!mobile && <div className="drag" />}
+    <div className="shell">
+      <div className="drag" />
       <nav className="sidebar" aria-label={t('shell.nav.main')}>
         <div className="brand"><span className="brand-mark"><LogoMark /></span> FocusFlow</div>
-        {NAV_ICONS.map((n) => (
+        {NAV.map((n) => (
           <button key={n.id} className="nav-item" aria-current={tab === n.id ? 'page' : undefined} onClick={() => c.setTab(n.id)}>{n.icon}{label[n.id]}</button>
         ))}
         <div className="sidebar-foot">
@@ -83,7 +110,7 @@ export function App() {
         </div>
       </nav>
       <main className="content" ref={mainRef} onScroll={(e) => scrolls.save(tab, e.currentTarget.scrollTop)}>
-        {tab === 'focus' && (mobile ? <MobileFocusView /> : <FocusView />)}
+        {tab === 'focus' && <FocusView />}
         {tab === 'todos' && <TodosView />}
         {tab === 'dashboard' && <DashboardView />}
         {tab === 'history' && <HistoryView />}

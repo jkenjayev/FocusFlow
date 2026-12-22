@@ -25,8 +25,11 @@ import '../i18n/messages';
 import { nextEvent } from '../core/calendar';
 import { SyncScheduler } from '../sync/syncScheduler';
 import type { AppState, Tab } from '../state/appStore';
+import { FaceDownFocus } from './faceDownFocus';
 import { FocusEnvironment } from './focusEnvironment';
 import { Orchestrator } from './orchestrator';
+import { SilenceControl } from './silenceControl';
+import { Soundscape } from './soundscape';
 import { TodoList } from './todoList';
 
 const PROFILE_KEY = 'profile.json';
@@ -60,6 +63,9 @@ export class AppController {
   private readonly scheduler: SyncScheduler;
   private readonly orchestrator: Orchestrator;
   private readonly focusEnv: FocusEnvironment;
+  private readonly soundscape: Soundscape;
+  private readonly faceDown: FaceDownFocus;
+  private readonly silence: SilenceControl;
   private ticker: ReturnType<typeof setInterval> | null = null;
   private lastTick = '';
   private lastIsland = '';
@@ -130,7 +136,20 @@ export class AppController {
       }),
     });
 
-    this.focusEnv = new FocusEnvironment(platform.focus, undefined, platform.player);
+    this.soundscape = new Soundscape(platform.ambience);
+    this.faceDown = new FaceDownFocus({
+      port: platform.posture,
+      snapshot: () => this.engine.getSnapshot(),
+      onFocusScreen: () => this.store.getState().profile !== null && this.store.getState().tab === 'focus',
+      start: () => this.start(),
+      pause: (at) => this.act(() => this.engine.pause(at)),
+    });
+    this.silence = new SilenceControl({
+      port: platform.silence,
+      save: (on) => this.updateSettings({ dndDuringFocus: on }),
+      onAccess: (access) => this.store.setState({ silence: access }),
+    });
+    this.focusEnv = new FocusEnvironment(platform.focus, undefined, platform.player, this.soundscape);
     this.orchestrator = new Orchestrator({
       engine: this.engine,
       focusEnv: this.focusEnv,
@@ -224,9 +243,18 @@ export class AppController {
         this.pushIsland();
       }),
     );
+    if (this.platform.features.faceDown) {
+      this.unlisten.push(await this.faceDown.listen());
+      await this.faceDown.setEnabled(this.device.settings.faceDownFocus);
+    }
+    void this.silence.refresh();
+    this.unlisten.push(this.trackFinishedBlock());
     if (typeof window !== 'undefined') {
       const online = () => this.scheduler.onOnline();
-      const visible = () => this.tick();
+      const visible = () => {
+        this.tick();
+        if (document.visibilityState === 'visible') void this.silence.refresh();
+      };
       window.addEventListener('online', online);
       document.addEventListener('visibilitychange', visible);
       this.unlisten.push(
@@ -366,6 +394,7 @@ export class AppController {
     if (key === this.lastTick) return;
     this.lastTick = key;
     this.store.setState({ snapshot: snap });
+    this.faceDown.timerChanged();
     void this.updateTray(snap.status, snap.remainingMs);
     this.pushIsland();
   }
@@ -427,10 +456,30 @@ export class AppController {
     }
     if (calendarKey(nextDevice) !== calendarKey(current)) void this.calendar.refresh();
     await this.applyMusicSettings(current, nextDevice);
+    await this.soundscape.choose(current, nextDevice, this.focusRunning).catch(() => undefined);
+    if (this.platform.features.faceDown) await this.faceDown.setEnabled(nextDevice.faceDownFocus);
     if (nextDevice.menuBarClick !== current.menuBarClick) await this.platform.tray.setClickMode(nextDevice.menuBarClick).catch(() => undefined);
     if (nextDevice.showInDock !== current.showInDock) await this.platform.app.setDockVisible(nextDevice.showInDock).catch(() => undefined);
     this.pushIsland();
   }
+
+  // ---- phone ---------------------------------------------------------------
+
+  /** Silence notifications while you focus. The first time it opens the system settings to allow it. */
+  setSilence = (on: boolean): void => void this.silence.set(on);
+
+  /** The block that just ended is what the phone's summary shows. */
+  private trackFinishedBlock(): () => void {
+    return this.engine.subscribe((e) => {
+      if (e.type === 'phaseStarted' && e.snapshot.kind === 'focus') this.closeSummary();
+      if (e.type === 'phaseEnded' && e.reason === 'completed' && e.record?.kind === 'focus') this.store.setState({ finished: e.record });
+    });
+  }
+
+  closeSummary = (): void => this.store.setState({ finished: null });
+
+  /** Brings the tab bar back while this phase fills the screen. */
+  showMenu = (): void => this.store.setState((s) => ({ menuFor: s.snapshot.sessionId }));
 
   // ---- calendar ----------------------------------------------------------
 

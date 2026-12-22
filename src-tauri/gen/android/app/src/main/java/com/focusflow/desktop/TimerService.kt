@@ -49,6 +49,7 @@ class TimerService : Service() {
             if (now >= endsAt) {
                 // One last redraw so the widget says "Time's up" instead of counting below zero.
                 WidgetRenderer.updateAll(this@TimerService, now)
+                Silence.stopIfOver(this@TimerService, now)
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
                 return

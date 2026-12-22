@@ -3,7 +3,7 @@ import { useStore } from 'zustand';
 import { DEFAULT_SETTINGS } from '../core/settings';
 import type { EngineSnapshot } from '../core/engine';
 import type { Profile, SessionRecord, Settings } from '../core/types';
-import type { IslandStatus, PlatformFeatures, PlayerStatus } from '../platform/ports';
+import type { IslandStatus, PlatformFeatures, PlayerStatus, SilenceAccess } from '../platform/ports';
 import type { QuoteLikes } from '../core/quotes';
 import type { Todos } from '../core/todos';
 import { EMPTY_CALENDAR_VIEW, type CalendarView } from '../app/calendarSync';
@@ -43,6 +43,19 @@ export interface AppState {
   music: PlayerStatus | null;
   /** The Mac calendar: permission, calendars, upcoming events. */
   calendar: CalendarView;
+  /** Phones: may the app silence notifications? */
+  silence: SilenceAccess;
+  /** Phones: the focus block that just ended, until its summary is closed or the next block starts. */
+  finished: SessionRecord | null;
+  /** Phones: the phase (session id) for which the user brought the tab bar back. */
+  menuFor: string | null;
+}
+
+/** Phones: a running phase takes the whole Focus screen, without the tab bar, until the user asks for it. */
+export function isImmersive(s: Pick<AppState, 'features' | 'tab' | 'snapshot' | 'menuFor' | 'settings'>): boolean {
+  const { kind, status, sessionId } = s.snapshot;
+  const wanted = kind === 'focus' || s.settings.breakOverlayEnabled;
+  return s.features.mobileLayout && s.tab === 'focus' && status === 'running' && wanted && s.menuFor !== sessionId;
 }
 
 export const initialSnapshot: EngineSnapshot = {
@@ -61,7 +74,7 @@ export function createAppStore(): StoreApi<AppState> {
   return createStore<AppState>(() => ({
     ready: false,
     platform: 'browser',
-    features: { desktopShell: true, focusControl: true, obsidian: true, backgroundAlerts: false, mobileLayout: false, calendar: true },
+    features: { desktopShell: true, focusControl: true, obsidian: true, backgroundAlerts: false, mobileLayout: false, calendar: true, faceDown: false, ambience: false },
     profile: null,
     hasToken: false,
     settings: DEFAULT_SETTINGS,
@@ -77,6 +90,9 @@ export function createAppStore(): StoreApi<AppState> {
     todos: {},
     music: null,
     calendar: EMPTY_CALENDAR_VIEW,
+    silence: 'unavailable',
+    finished: null,
+    menuFor: null,
   }));
 }
 

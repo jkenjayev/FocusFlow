@@ -52,10 +52,28 @@ describe('phone fixes from device testing', () => {
     expect(css).toMatch(/\.m-focus\s*\{[^}]*overflow-x:\s*clip/);
   });
 
-  it('fits six tabs on a 360 px phone: the page never grows with its tab bar', () => {
+  it('fits its tabs on a 360 px phone: the page never grows with its tab bar', () => {
     expect(css).toMatch(/\.shell\.mobile\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
     const icon = Number(/\.shell\.mobile \.nav-item svg\s*\{[^}]*width:\s*(\d+)px/.exec(css)?.[1]);
     expect(icon * 6).toBeLessThanOrEqual(360 - 8);
+  });
+
+  it('keeps white text readable on the timer colour in every palette', () => {
+    const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const lum = (c: number[]) => c.map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((n, v, i) => n + v * [0.2126, 0.7152, 0.0722][i]!, 0);
+    const mixes = Object.fromEntries([...css.matchAll(/^  --tank-(\w+): color-mix\(in srgb, var\(--\w+\) (\d+)%, #000\)/gm)].map((m) => [m[1], Number(m[2])]));
+    const sunset = Number(/data-theme='sunset'\] \{ --tank-focus: color-mix\(in srgb, var\(--focus\) (\d+)%/.exec(css)![1]);
+    // The two extra graphite blocks for dark mode do not change the timer colour (it is fixed there).
+    expect(css).toMatch(/data-theme='graphite'\] \{ --tank-focus: #475569; --tank-short: #0f766e; --tank-long: #1d4ed8; \}/);
+    const palettes = [...css.matchAll(/^  --focus: (#\w{6});[\s\S]*?--short: (#\w{6});[\s\S]*?--long: (#\w{6});/gm)];
+    expect(palettes).toHaveLength(6);
+    for (const [, focus, short, long] of palettes) {
+      for (const [kind, hex] of Object.entries({ focus, short, long })) {
+        const share = hex === '#ea580c' ? sunset : mixes[kind]!;
+        const contrast = 1.05 / (lum(channels(hex!).map((v) => (v * share) / 100)) + 0.05);
+        expect(contrast, `${kind} ${hex}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
 
   it('stacks the dashboard card pair on phones', () => {

@@ -161,7 +161,7 @@ export class Orchestrator {
     await this.showNotice(snap);
     if (snap.kind === 'focus') {
       if (!(autoStarted && this.quoteUp)) await this.d.overlay.hide().catch(() => undefined);
-      this.d.onWarnings(await this.d.focusEnv.enter(s));
+      this.d.onWarnings(await this.d.focusEnv.enter(s, snap.endsAt ?? undefined));
       return;
     }
     this.quoteUp = false;

@@ -93,7 +93,7 @@ fn main() {
         tauri_build::Attributes::new().plugin(
             "timer",
             tauri_build::InlinedPlugin::new()
-                .commands(&["show", "hide", "widget", "pinWidget", "insets", "registerListener", "remove_listener"])
+                .commands(&["show", "hide", "widget", "pinWidget", "insets", "watchPosture", "holdPosture", "silenceAccess", "silenceSettings", "silence", "registerListener", "remove_listener"])
                 .default_permission(tauri_build::DefaultPermissionRule::AllowAllCommands),
         ),
     )

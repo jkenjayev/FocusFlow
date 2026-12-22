@@ -11,6 +11,7 @@ import { TauriHttpClient } from '../sync/tauriHttp';
 import { playerQuery, type YouTubeSource } from '../core/youtube';
 import { t } from '../i18n';
 import '../i18n/messages';
+import { noPhonePorts } from './noPhone';
 import type { Platform } from './ports';
 
 class TauriKv implements KeyValueStore {
@@ -54,7 +55,7 @@ export { playerQuery };
 export function createTauriPlatform(): Platform {
   return {
     name: 'tauri',
-    features: { desktopShell: true, focusControl: true, obsidian: true, backgroundAlerts: false, mobileLayout: false, calendar: true },
+    features: { desktopShell: true, focusControl: true, obsidian: true, backgroundAlerts: false, mobileLayout: false, calendar: true, faceDown: false, ambience: false },
     kv: new TauriKv(),
     http: new TauriHttpClient(),
     sound: {
@@ -91,6 +92,7 @@ export function createTauriPlatform(): Platform {
       show: (request) => invoke('overlay_show', { request }),
       hide: () => invoke('overlay_hide'),
     },
+    ...noPhonePorts(),
     tray: {
       setTitle: (title) => invoke('tray_set_title', { title }),
       setClickMode: (mode) => invoke('tray_set_click_mode', { mode }),

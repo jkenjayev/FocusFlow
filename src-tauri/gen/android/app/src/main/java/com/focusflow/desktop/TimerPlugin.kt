@@ -3,6 +3,7 @@ package com.focusflow.desktop
 import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.focusflow.desktop.widget.DashboardWidget
@@ -47,6 +48,24 @@ class PinArgs {
     var kind: String = "timer"
 }
 
+@InvokeArg
+class WatchArgs {
+    var on: Boolean = false
+}
+
+@InvokeArg
+class SilenceArgs {
+    var on: Boolean = false
+    /** Epoch milliseconds when the focus block ends. 0 = unknown. */
+    var until: Long = 0
+}
+
+@InvokeArg
+class HoldArgs {
+    /** Epoch milliseconds when the running phase ends. 0 = nothing runs. */
+    var until: Long = 0
+}
+
 /**
  * The Android counterpart of the Mac menu-bar timer.
  * Running: a foreground service keeps the status-bar icon showing the minutes left, and the
@@ -70,8 +89,63 @@ class TimerPlugin(private val activity: Activity) : Plugin(activity) {
         private fun clip(text: String, max: Int = 40): String = if (text.length <= max) text else text.take(max)
     }
 
+    private val faceDown = FaceDownSensor(activity) { down, at ->
+        val payload = app.tauri.plugin.JSObject()
+        payload.put("posture", if (down) "down" else "up")
+        payload.put("at", at)
+        trigger("posture", payload)
+    }
+
     init {
         instance = this
+        // The app may have been closed in the middle of a silent block.
+        Silence.stopIfOver(activity)
+    }
+
+    override fun onPause(activity: AppCompatActivity) = faceDown.setVisible(false)
+    override fun onResume(activity: AppCompatActivity) = faceDown.setVisible(true)
+    override fun onDestroy(activity: AppCompatActivity) = faceDown.close()
+
+    /** Start or stop noticing that the phone is laid face down or picked up (event "posture"). */
+    @Command
+    fun watchPosture(invoke: Invoke) {
+        val on = invoke.parseArgs(WatchArgs::class.java).on
+        activity.runOnUiThread { faceDown.setEnabled(on) }
+        invoke.resolve()
+    }
+
+    /** Keep a phone that lies face down awake, with its screen dark, until the phase ends. */
+    @Command
+    fun holdPosture(invoke: Invoke) {
+        val until = invoke.parseArgs(HoldArgs::class.java).until
+        activity.runOnUiThread { faceDown.hold(until) }
+        invoke.resolve()
+    }
+
+    @Command
+    fun silenceAccess(invoke: Invoke) {
+        val result = app.tauri.plugin.JSObject()
+        result.put("granted", Silence.allowed(activity))
+        invoke.resolve(result)
+    }
+
+    @Command
+    fun silenceSettings(invoke: Invoke) {
+        try {
+            activity.startActivity(Silence.settingsIntent())
+            invoke.resolve()
+        } catch (e: android.content.ActivityNotFoundException) {
+            invoke.reject("This phone has no Do Not Disturb settings")
+        }
+    }
+
+    /** Do Not Disturb for a focus block, on or off. Rejected when the user has not allowed it. */
+    @Command
+    fun silence(invoke: Invoke) {
+        val args = invoke.parseArgs(SilenceArgs::class.java)
+        if (!args.on) Silence.stop(activity)
+        else if (!Silence.start(activity, args.until)) return invoke.reject("not allowed")
+        invoke.resolve()
     }
 
     @Command

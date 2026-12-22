@@ -5,9 +5,10 @@ import type { EngineSnapshot } from '../core/engine';
 import type { Profile, SessionRecord, Settings } from '../core/types';
 import type { IslandStatus, PlatformFeatures, PlayerStatus } from '../platform/ports';
 import type { QuoteLikes } from '../core/quotes';
+import type { Todos } from '../core/todos';
 import { EMPTY_CALENDAR_VIEW, type CalendarView } from '../app/calendarSync';
 
-export type Tab = 'focus' | 'dashboard' | 'history' | 'quotes' | 'settings';
+export type Tab = 'focus' | 'todos' | 'dashboard' | 'history' | 'quotes' | 'settings';
 
 export type SyncStatus = 'idle' | 'syncing' | 'ok' | 'error';
 
@@ -36,6 +37,8 @@ export interface AppState {
   /** The quote shown after the last break (null before the first one). */
   quote: { id: string | null };
   likes: QuoteLikes;
+  /** The to-do checklist (with tombstones: use `openTodos` / `doneTodos`). */
+  todos: Todos;
   /** What the focus-music player reports; null while it is not running. */
   music: PlayerStatus | null;
   /** The Mac calendar: permission, calendars, upcoming events. */
@@ -71,6 +74,7 @@ export function createAppStore(): StoreApi<AppState> {
     obsidian: { status: 'idle', lastSyncAt: null, message: null, pending: 0 },
     quote: { id: null },
     likes: {},
+    todos: {},
     music: null,
     calendar: EMPTY_CALENDAR_VIEW,
   }));

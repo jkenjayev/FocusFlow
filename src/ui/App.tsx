@@ -5,16 +5,18 @@ import { DashboardView } from './DashboardView';
 import { FocusView } from './FocusView';
 import { MobileFocusView } from './MobileFocusView';
 import { HistoryView } from './HistoryView';
-import { IconChart, IconCloud, IconGear, IconHeart, IconList, IconTimer, LogoMark } from './Icons';
+import { IconChart, IconCheckSquare, IconCloud, IconGear, IconHeart, IconList, IconTimer, LogoMark } from './Icons';
 import { QuotesView } from './QuotesView';
 import { ScrollMemory } from './scrollMemory';
 import { SettingsView } from './SettingsView';
+import { TodosView } from './TodosView';
 import { Welcome } from './Welcome';
 import { useApp, useController } from './context';
 import { useT } from './useT';
 
 const NAV_ICONS: Array<{ id: Tab; icon: ReactNode }> = [
   { id: 'focus', icon: <IconTimer /> },
+  { id: 'todos', icon: <IconCheckSquare /> },
   { id: 'dashboard', icon: <IconChart /> },
   { id: 'history', icon: <IconList /> },
   { id: 'quotes', icon: <IconHeart /> },
@@ -54,6 +56,7 @@ export function App() {
   if (!ready) return null;
   const label: Record<Tab, string> = {
     focus: t('phase.focus'),
+    todos: t('todos.nav'),
     dashboard: t('shell.nav.dashboard'),
     history: t('shell.nav.history'),
     quotes: t('shell.nav.quotes'),
@@ -81,6 +84,7 @@ export function App() {
       </nav>
       <main className="content" ref={mainRef} onScroll={(e) => scrolls.save(tab, e.currentTarget.scrollTop)}>
         {tab === 'focus' && (mobile ? <MobileFocusView /> : <FocusView />)}
+        {tab === 'todos' && <TodosView />}
         {tab === 'dashboard' && <DashboardView />}
         {tab === 'history' && <HistoryView />}
         {tab === 'quotes' && <QuotesView />}

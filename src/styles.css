@@ -467,7 +467,7 @@ button.chip[aria-pressed='true'] { background: rgba(var(--focus-rgb), .18); colo
 
 /* ---------- phone layout (Android): bottom tab bar, safe areas, touch sizes ---------- */
 html[data-platform='mobile'] body { overscroll-behavior: none; }
-.shell.mobile { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; height: 100%; }
+.shell.mobile { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; height: 100%; }
 .shell.mobile { --safe-t: var(--safe-top, env(safe-area-inset-top, 0px)); --safe-b: var(--safe-bottom, env(safe-area-inset-bottom, 0px)); }
 .shell.mobile .content { grid-row: 1; padding: calc(var(--safe-t) + 10px) 16px 28px; scroll-padding-top: calc(var(--safe-t) + 10px); }
 /* Edge to edge: a frosted strip under the status bar so scrolled content never runs under the clock. */
@@ -482,8 +482,9 @@ html[data-platform='mobile'] body { overscroll-behavior: none; }
   background: color-mix(in srgb, var(--surface-solid) 82%, transparent); backdrop-filter: blur(24px) saturate(1.5); -webkit-backdrop-filter: blur(24px) saturate(1.5);
 }
 .shell.mobile .brand, .shell.mobile .sidebar-foot { display: none; }
-.shell.mobile .nav-item { flex: 1; min-width: 0; flex-direction: column; align-items: center; gap: 4px; padding: 4px 2px; min-height: 56px; font-size: 11.5px; font-weight: 600; border-radius: 0; background: transparent !important; -webkit-tap-highlight-color: transparent; }
-.shell.mobile .nav-item svg { width: 56px; height: 30px; padding: 4px 16px; border-radius: 999px; transition: background .2s ease, color .2s ease; flex: none; }
+.shell.mobile .nav-item { flex: 1; min-width: 0; flex-direction: column; align-items: center; gap: 4px; padding: 4px 0; min-height: 56px; font-size: clamp(10px, 2.75vw, 11.5px); white-space: nowrap; font-weight: 600; border-radius: 0; background: transparent !important; -webkit-tap-highlight-color: transparent; }
+/* Six tabs have to fit a 360 px phone in every language (see styles.test.ts). */
+.shell.mobile .nav-item svg { width: 50px; height: 30px; padding: 4px 13px; border-radius: 999px; transition: background .2s ease, color .2s ease; flex: none; }
 .shell.mobile .nav-item[aria-current='page'] svg { background: rgba(var(--focus-rgb), .18); }
 .shell.mobile .nav-item:active svg { transform: scale(.94); }
 .shell.mobile .page { gap: 14px; }
@@ -657,3 +658,37 @@ html[data-platform='mobile'] body { overscroll-behavior: none; }
 .shell.mobile .grid.cols-2.pair { grid-template-columns: 1fr; }
 .shell.mobile .kpi .value { font-size: 26px; white-space: nowrap; }
 .shell.mobile .kpi .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- to-do checklist ---------- */
+.todo-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
+.todo-add p { grid-column: 1 / -1; margin: 0; color: var(--danger); font-size: 13px; }
+.todo-list { list-style: none; margin: 0; padding: 0; }
+.card.todo-list { padding: 8px 20px; }
+.todo { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); }
+.todo:first-child { border-top: 0; }
+.todo.done { grid-template-columns: auto minmax(0, 1fr) auto; }
+.todo-check { position: relative; width: 22px; height: 22px; padding: 0; border-radius: 7px; border: 2px solid var(--text-3); background: transparent; color: #fff; display: grid; place-items: center; flex: none; }
+.todo-check::after { content: ''; position: absolute; inset: -11px; } /* a 44 px target around a 22 px box */
+.todo-check:hover { border-color: var(--focus); }
+.todo-check[aria-checked='true'] { border-color: transparent; background: linear-gradient(135deg, var(--grad-a), var(--grad-b)); }
+.todo-text { min-width: 0; text-align: left; font-weight: 600; overflow-wrap: anywhere; }
+button.todo-text { border: 0; background: transparent; padding: 6px 0; cursor: text; }
+.todo.done .todo-text { color: var(--text-3); font-weight: 500; }
+.todo.done button.todo-text { text-decoration: line-through; }
+.todo-goals button[aria-pressed='true'] { background: linear-gradient(135deg, var(--grad-a), var(--grad-b)); color: #fff; }
+.todo-delete { color: var(--text-3); }
+
+/* "From to-do" beside a goal's label: a native select, invisible, over the text. */
+.goal-field { position: relative; }
+.todo-pick { position: relative; display: inline-flex; align-items: center; gap: 5px; color: var(--focus); font-size: 12.5px; font-weight: 600; border-radius: 6px; }
+.todo-pick select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.todo-pick:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.goal-field > .todo-pick { position: absolute; top: 0; right: 0; }
+.card.goal-field > .todo-pick { top: 16px; right: 16px; }
+
+.shell.mobile .todo { gap: 8px 12px; }
+.shell.mobile .todo:not(.done) { grid-template-columns: auto minmax(0, 1fr) auto; }
+.shell.mobile .todo-goals { grid-column: 2 / -1; grid-row: 2; justify-self: start; }
+.shell.mobile .todo-goals button { min-height: 38px; }
+.shell.mobile .todo-pick { min-height: 32px; }
+.shell.mobile .goal-field > .todo-pick { top: 8px; }

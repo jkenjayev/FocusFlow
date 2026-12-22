@@ -52,6 +52,12 @@ describe('phone fixes from device testing', () => {
     expect(css).toMatch(/\.m-focus\s*\{[^}]*overflow-x:\s*clip/);
   });
 
+  it('fits six tabs on a 360 px phone: the page never grows with its tab bar', () => {
+    expect(css).toMatch(/\.shell\.mobile\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
+    const icon = Number(/\.shell\.mobile \.nav-item svg\s*\{[^}]*width:\s*(\d+)px/.exec(css)?.[1]);
+    expect(icon * 6).toBeLessThanOrEqual(360 - 8);
+  });
+
   it('stacks the dashboard card pair on phones', () => {
     expect(css).toMatch(/\.shell\.mobile \.grid\.cols-2\.pair\s*\{[^}]*grid-template-columns:\s*1fr/);
   });

@@ -2,12 +2,14 @@
 
 ## [Unreleased]
 ### Added
+- To-do checklist: a new To-do tab to add, tick, edit and delete items. Any item can be made the cycle goal or the block goal, there or with "From to-do" next to the goal fields on the Focus screen. The list syncs through Notion.
 - iOS app: the phone redesign, a Live Activity on the lock screen and in the Dynamic Island (live countdown, progress, Pause/Resume and Skip right from the lock screen on iOS 17+), and the Timer, Today and Dashboard home-screen widgets. The Notion token is kept in the iOS Keychain.
 - Android Live Update (Android 16+): the running timer shows on the lock screen and in the shade as the whole focus cycle in coloured segments, with a live countdown, Pause/Resume and Skip buttons, and a status-bar chip with the minutes left. Older Android gets the countdown, a progress bar and the same buttons.
 - New phone focus screen: a large ring with "Ends at", the block goal under the clock, big thumb-reach controls, today's numbers in one strip, haptics, and a calmer screen while a block runs.
 - "Start break" button in the notch panel and the popover: ends the running focus early (counted as completed, with the time spent) and starts the break at once.
 
 ### Fixed
+- Goals chosen during a long break are kept for the next cycle (they were wiped when the break ended), and the old cycle's goals are cleared even if the long break ends while the app is closed.
 - Android phones: no more white patches over lists (blur is off on phones), the Focus screen no longer slides sideways, and the Dashboard stacks its goal and quality cards instead of squeezing them.
 - Timer widgets (Android and macOS): a long goal is cut off with "…" inside the ring instead of running past it.
 - macOS: Background Sounds stay on while a focus block is paused (they used to switch off and on again). They still turn off for the break.

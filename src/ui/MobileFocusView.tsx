@@ -6,6 +6,7 @@ import { assessBreakHealth, computeDashboard } from '../core/stats';
 import { PHASE_CHIP, PHASE_COLOR, timeOfDay } from './phaseStyle';
 import { TimerRing } from './components';
 import { QuoteCard } from './QuoteCard';
+import { TodoPicker } from './TodoPicker';
 import { IconAlert, IconFlame, IconLock, IconPause, IconPlay, IconReset, IconSkip } from './Icons';
 import { useApp, useController } from './context';
 import { useLang, useT } from './useT';
@@ -147,6 +148,7 @@ export function MobileFocusView() {
           value={snap.blockGoal}
           onCommit={(v) => c.setGoals({ blockGoal: v })}
         />
+        <TodoPicker kind="block" />
       </section>
 
       {locked ? (
@@ -183,10 +185,13 @@ export function MobileFocusView() {
 
       <div className="m-quiet">
         <QuoteCard />
-        <label className="card m-cycle">
-          <span>{t('shell.mfocus.cycleGoal')}</span>
-          <GoalField className="input" label={t('shell.mfocus.cycleGoal')} placeholder={t('shell.goals.cyclePlaceholder')} value={snap.cycleGoal} onCommit={(v) => c.setGoals({ cycleGoal: v })} />
-        </label>
+        <div className="card goal-field">
+          <label className="m-cycle">
+            <span>{t('shell.mfocus.cycleGoal')}</span>
+            <GoalField className="input" label={t('shell.mfocus.cycleGoal')} placeholder={t('shell.goals.cyclePlaceholder')} value={snap.cycleGoal} onCommit={(v) => c.setGoals({ cycleGoal: v })} />
+          </label>
+          <TodoPicker kind="cycle" />
+        </div>
       </div>
     </div>
   );

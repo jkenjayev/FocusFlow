@@ -16,6 +16,7 @@ import {
   recordToProperties,
   settingsToProperties,
 } from './notionSchema';
+import { TodoSync } from './todoSync';
 
 export type SyncFailureKind = 'not_configured' | 'offline' | 'auth' | 'not_shared' | 'other';
 
@@ -39,8 +40,10 @@ const CURSOR_OVERLAP_MS = 5 * 60_000;
 export class SyncEngine {
   private inflight: Promise<SyncResult> | null = null;
   private readonly now: () => number;
+  private readonly todos: TodoSync;
 
   constructor(private readonly deps: SyncDeps) {
+    this.todos = new TodoSync(deps.api, deps.store);
     this.now = deps.now ?? (() => Date.now());
   }
 
@@ -70,9 +73,11 @@ export class SyncEngine {
       pulled += await this.pullSessions(profile);
       pulled += await this.pullSettings(profile);
       pulled += await this.pullLikes(profile);
+      pulled += await this.todos.pull(profile);
       pushed += await this.pushSessions(profile);
       pushed += await this.pushSettings(profile);
       pushed += await this.pushLikes(profile);
+      pushed += await this.todos.push(profile);
       this.deps.store.setLastSync(this.now());
       return { ok: true, pulled, pushed };
     } catch (e) {

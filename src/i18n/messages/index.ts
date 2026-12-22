@@ -4,7 +4,8 @@ import insights from './insights';
 import runtime from './runtime';
 import settings from './settings';
 import shell from './shell';
+import todos from './todos';
 import windows from './windows';
 
 // One file per area, so several people (or tools) can translate in parallel without clashing.
-for (const bundle of [common, shell, settings, insights, windows, runtime]) registerMessages(bundle);
+for (const bundle of [common, shell, settings, insights, todos, windows, runtime]) registerMessages(bundle);

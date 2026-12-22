@@ -36,6 +36,7 @@ Product and service names: FocusFlow, Notion, Obsidian, Shortcuts, YouTube, Goog
 | Session | Сессия | Seans |
 | Cycle (goal) | Цикл (цель цикла) | Sikl (sikl maqsadi) |
 | Block goal | Цель блока | Blok maqsadi |
+| To-do (list, item) | Задачи, задача | Vazifalar, vazifa |
 | Streak | Серия дней | Ketma-ket kunlar |
 | Dashboard | Панель | Panel |
 | History | История | Tarix |

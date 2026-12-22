@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { MAX_GOAL_LENGTH } from '../core/goals';
+import { TodoPicker } from './TodoPicker';
 import { useApp, useController } from './context';
 import { useT } from './useT';
 
@@ -19,20 +20,26 @@ export function GoalsCard() {
 
   return (
     <section className="card goals" aria-label={t('shell.goals.aria')}>
-      <label className="field">{t('shell.goals.cycleLabel')}
-        <input
-          className="input" placeholder={t('shell.goals.cyclePlaceholder')} maxLength={MAX_GOAL_LENGTH} value={cycle}
-          onChange={(e) => setCycle(e.target.value)} onBlur={() => commit({ cycleGoal: cycle })} onKeyDown={enter}
-        />
-        <span className="hint">{t('shell.goals.cycleHint')}</span>
-      </label>
-      <label className="field">{onFocus ? t('shell.goals.blockLabel') : t('shell.goals.nextBlockLabel')}
-        <input
-          className="input" placeholder={t('shell.goals.blockPlaceholder')} maxLength={MAX_GOAL_LENGTH} value={block}
-          onChange={(e) => setBlock(e.target.value)} onBlur={() => commit({ blockGoal: block })} onKeyDown={enter}
-        />
-        <span className="hint">{onFocus ? t('shell.goals.blockHintFocus') : t('shell.goals.blockHintBreak')}</span>
-      </label>
+      <div className="goal-field">
+        <label className="field">{t('shell.goals.cycleLabel')}
+          <input
+            className="input" placeholder={t('shell.goals.cyclePlaceholder')} maxLength={MAX_GOAL_LENGTH} value={cycle}
+            onChange={(e) => setCycle(e.target.value)} onBlur={() => commit({ cycleGoal: cycle })} onKeyDown={enter}
+          />
+          <span className="hint">{t('shell.goals.cycleHint')}</span>
+        </label>
+        <TodoPicker kind="cycle" />
+      </div>
+      <div className="goal-field">
+        <label className="field">{onFocus ? t('shell.goals.blockLabel') : t('shell.goals.nextBlockLabel')}
+          <input
+            className="input" placeholder={t('shell.goals.blockPlaceholder')} maxLength={MAX_GOAL_LENGTH} value={block}
+            onChange={(e) => setBlock(e.target.value)} onBlur={() => commit({ blockGoal: block })} onKeyDown={enter}
+          />
+          <span className="hint">{onFocus ? t('shell.goals.blockHintFocus') : t('shell.goals.blockHintBreak')}</span>
+        </label>
+        <TodoPicker kind="block" />
+      </div>
     </section>
   );
 }

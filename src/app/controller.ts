@@ -27,6 +27,7 @@ import { SyncScheduler } from '../sync/syncScheduler';
 import type { AppState, Tab } from '../state/appStore';
 import { FocusEnvironment } from './focusEnvironment';
 import { Orchestrator } from './orchestrator';
+import { TodoList } from './todoList';
 
 const PROFILE_KEY = 'profile.json';
 const DEVICE_KEY = 'device.json';
@@ -51,6 +52,8 @@ function newId(): string {
 /** Composition root: builds every service and exposes the actions the UI can call. */
 export class AppController {
   readonly engine: TimerEngine;
+  /** The to-do checklist. */
+  readonly todos: TodoList;
   private readonly sync: SyncEngine;
   private readonly obsidian: ObsidianSync;
   private readonly calendar: CalendarSync;
@@ -109,6 +112,14 @@ export class AppController {
       persistedEngine,
     );
 
+    this.todos = new TodoList({
+      read: () => local.snapshot.todos,
+      write: (todos) => local.setTodos(todos),
+      goals: { get: () => this.engine.getSnapshot(), set: (patch) => this.setGoals(patch) },
+      now: () => clock.now(),
+      newId,
+    });
+
     this.scheduler = new SyncScheduler({
       runSync: () => this.syncNow(),
       isConfigured: () => this.isConnected || this.obsidianConfigured,
@@ -141,6 +152,7 @@ export class AppController {
       snapshot: this.engine.getSnapshot(),
       records: local.allRecords(),
       likes: local.snapshot.quoteLikes,
+      todos: local.snapshot.todos,
     });
     this.applyLanguage();
     this.refreshSyncView();
@@ -723,7 +735,7 @@ export class AppController {
 
   private refreshSyncView(over: { status: AppState['sync']['status']; message: string | null } | null = null): void {
     const snap = this.local.snapshot;
-    const pending = snap.dirty.length + (snap.shared.dirty ? 1 : 0) + (snap.quoteLikesDirty ? 1 : 0);
+    const pending = snap.dirty.length + (snap.shared.dirty ? 1 : 0) + (snap.quoteLikesDirty ? 1 : 0) + (snap.todosDirty ? 1 : 0);
     this.store.setState((s) => ({
       sync: {
         status: over?.status ?? (s.sync.status === 'syncing' ? 'syncing' : s.sync.status),
@@ -753,6 +765,7 @@ export class AppController {
       settings: this.mergedSettings(),
       snapshot: this.engine.getSnapshot(),
       likes: this.local.snapshot.quoteLikes,
+      todos: this.local.snapshot.todos,
     });
     this.applyLanguage();
     this.refreshSyncView();

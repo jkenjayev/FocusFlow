@@ -21,6 +21,6 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.{ts,tsx}'],
-    environmentMatchGlobs: [['src/ui/**', 'jsdom']],
+    environmentMatchGlobs: [['src/ui/**', 'jsdom'], ['src/player/**', 'jsdom']],
   },
 });

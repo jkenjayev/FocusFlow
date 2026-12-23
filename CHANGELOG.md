@@ -17,6 +17,7 @@
 - Phone: four tabs instead of six. Progress holds the overview and a history with one line per day; Settings is a short list that shows what each part is set to, and holds the quotes. The Back button closes what is open.
 
 ### Fixed
+- macOS: no more dark square behind the notch island and the menu-bar popover (the page background added for iPhone overscroll also filled these transparent windows).
 - Notion and Obsidian sync no longer runs non-stop: every sync used to start the next one about 3 seconds later. It now runs after a change, on the schedule, at launch, when back online, or when you press Sync now. A change made while a sync is running is sent right after it.
 - Goals chosen during a long break are kept for the next cycle (they were wiped when the break ended), and the old cycle's goals are cleared even if the long break ends while the app is closed.
 - Android phones: no more white patches over lists (blur is off on phones), the Focus screen no longer slides sideways, and the Dashboard stacks its goal and quality cards instead of squeezing them.

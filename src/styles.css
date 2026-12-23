@@ -109,7 +109,9 @@
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
-html { background: var(--bg); }
+/* Phones only (no white behind the page on overscroll). The notch and popover windows are transparent: a
+   background on their <html> fills the whole window with a dark square. */
+html[data-platform='mobile'] { background: var(--bg); }
 body {
   font-family: var(--font);
   font-size: 14px;

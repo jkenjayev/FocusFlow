@@ -80,3 +80,19 @@ describe('phone fixes from device testing', () => {
     expect(css).toMatch(/\.shell\.mobile \.grid\.cols-2\.pair\s*\{[^}]*grid-template-columns:\s*1fr/);
   });
 });
+
+describe('transparent windows (notch island, menu-bar popover)', () => {
+  it('never paints a background on <html> outside phones: it would fill the whole window', () => {
+    const rules = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+    const painted = rules
+      .filter(([, , body]) => /(^|[;\s])background(-color|-image)?\s*:/.test(body!))
+      .flatMap(([, selectors]) => selectors!.split(',').map((s) => s.trim()))
+      .filter((s) => /^(html|:root)(\[[^\]]*\]|:not\([^)]*\))*$/.test(s));
+    expect(painted).toEqual(["html[data-platform='mobile']"]);
+  });
+
+  it('clears the body of both windows', () => {
+    expect(css).toMatch(/\.island-body\s*\{[^}]*background:\s*transparent !important/);
+    expect(css).toMatch(/\.popover-body\s*\{[^}]*background:\s*transparent !important/);
+  });
+});

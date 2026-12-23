@@ -12,7 +12,7 @@ import {
 } from '../core/settings';
 import type { DeviceSettings, Profile, SessionRecord, Settings, SharedSettings } from '../core/types';
 import type { Platform } from '../platform/ports';
-import { LocalStore } from '../storage/localStore';
+import { LocalStore, type LocalChange } from '../storage/localStore';
 import { readJson, writeJson } from '../storage/kv';
 import { NotionApi } from '../sync/notionApi';
 import { ensureDatabases } from '../sync/notionSetup';
@@ -25,8 +25,12 @@ import '../i18n/messages';
 import { nextEvent } from '../core/calendar';
 import { SyncScheduler } from '../sync/syncScheduler';
 import type { AppState, Tab } from '../state/appStore';
+import { FaceDownFocus } from './faceDownFocus';
 import { FocusEnvironment } from './focusEnvironment';
 import { Orchestrator } from './orchestrator';
+import { SilenceControl } from './silenceControl';
+import { Soundscape } from './soundscape';
+import { TodoList } from './todoList';
 
 const PROFILE_KEY = 'profile.json';
 const DEVICE_KEY = 'device.json';
@@ -51,12 +55,17 @@ function newId(): string {
 /** Composition root: builds every service and exposes the actions the UI can call. */
 export class AppController {
   readonly engine: TimerEngine;
+  /** The to-do checklist. */
+  readonly todos: TodoList;
   private readonly sync: SyncEngine;
   private readonly obsidian: ObsidianSync;
   private readonly calendar: CalendarSync;
   private readonly scheduler: SyncScheduler;
   private readonly orchestrator: Orchestrator;
   private readonly focusEnv: FocusEnvironment;
+  private readonly soundscape: Soundscape;
+  private readonly faceDown: FaceDownFocus;
+  private readonly silence: SilenceControl;
   private ticker: ReturnType<typeof setInterval> | null = null;
   private lastTick = '';
   private lastIsland = '';
@@ -109,16 +118,38 @@ export class AppController {
       persistedEngine,
     );
 
+    this.todos = new TodoList({
+      read: () => local.snapshot.todos,
+      write: (todos) => local.setTodos(todos),
+      goals: { get: () => this.engine.getSnapshot(), set: (patch) => this.setGoals(patch) },
+      now: () => clock.now(),
+      newId,
+    });
+
     this.scheduler = new SyncScheduler({
       runSync: () => this.syncNow(),
       isConfigured: () => this.isConnected || this.obsidianConfigured,
+      isSyncing: () => this.sync.isSyncing || this.obsidian.isSyncing,
       getPolicy: () => ({
         syncOnChange: this.shared.syncOnChange,
         syncIntervalMinutes: this.shared.syncIntervalMinutes,
       }),
     });
 
-    this.focusEnv = new FocusEnvironment(platform.focus, undefined, platform.player);
+    this.soundscape = new Soundscape(platform.ambience);
+    this.faceDown = new FaceDownFocus({
+      port: platform.posture,
+      snapshot: () => this.engine.getSnapshot(),
+      onFocusScreen: () => this.store.getState().profile !== null && this.store.getState().tab === 'focus',
+      start: () => this.start(),
+      pause: (at) => this.act(() => this.engine.pause(at)),
+    });
+    this.silence = new SilenceControl({
+      port: platform.silence,
+      save: (on) => this.updateSettings({ dndDuringFocus: on }),
+      onAccess: (access) => this.store.setState({ silence: access }),
+    });
+    this.focusEnv = new FocusEnvironment(platform.focus, undefined, platform.player, this.soundscape);
     this.orchestrator = new Orchestrator({
       engine: this.engine,
       focusEnv: this.focusEnv,
@@ -141,6 +172,7 @@ export class AppController {
       snapshot: this.engine.getSnapshot(),
       records: local.allRecords(),
       likes: local.snapshot.quoteLikes,
+      todos: local.snapshot.todos,
     });
     this.applyLanguage();
     this.refreshSyncView();
@@ -169,7 +201,7 @@ export class AppController {
 
   private async afterBoot(): Promise<void> {
     // Subscribe first so the UI sees everything saved below.
-    this.local.subscribe(() => this.onLocalChanged());
+    this.local.subscribe((change) => this.onLocalChanged(change));
 
     // A phase that finished while the app was closed still counts.
     const recovered = this.engine.takeRecoveredRecord();
@@ -211,9 +243,18 @@ export class AppController {
         this.pushIsland();
       }),
     );
+    if (this.platform.features.faceDown) {
+      this.unlisten.push(await this.faceDown.listen());
+      await this.faceDown.setEnabled(this.device.settings.faceDownFocus);
+    }
+    void this.silence.refresh();
+    this.unlisten.push(this.trackFinishedBlock());
     if (typeof window !== 'undefined') {
       const online = () => this.scheduler.onOnline();
-      const visible = () => this.tick();
+      const visible = () => {
+        this.tick();
+        if (document.visibilityState === 'visible') void this.silence.refresh();
+      };
       window.addEventListener('online', online);
       document.addEventListener('visibilitychange', visible);
       this.unlisten.push(
@@ -353,6 +394,7 @@ export class AppController {
     if (key === this.lastTick) return;
     this.lastTick = key;
     this.store.setState({ snapshot: snap });
+    this.faceDown.timerChanged();
     void this.updateTray(snap.status, snap.remainingMs);
     this.pushIsland();
   }
@@ -414,10 +456,30 @@ export class AppController {
     }
     if (calendarKey(nextDevice) !== calendarKey(current)) void this.calendar.refresh();
     await this.applyMusicSettings(current, nextDevice);
+    await this.soundscape.choose(current, nextDevice, this.focusRunning).catch(() => undefined);
+    if (this.platform.features.faceDown) await this.faceDown.setEnabled(nextDevice.faceDownFocus);
     if (nextDevice.menuBarClick !== current.menuBarClick) await this.platform.tray.setClickMode(nextDevice.menuBarClick).catch(() => undefined);
     if (nextDevice.showInDock !== current.showInDock) await this.platform.app.setDockVisible(nextDevice.showInDock).catch(() => undefined);
     this.pushIsland();
   }
+
+  // ---- phone ---------------------------------------------------------------
+
+  /** Silence notifications while you focus. The first time it opens the system settings to allow it. */
+  setSilence = (on: boolean): void => void this.silence.set(on);
+
+  /** The block that just ended is what the phone's summary shows. */
+  private trackFinishedBlock(): () => void {
+    return this.engine.subscribe((e) => {
+      if (e.type === 'phaseStarted' && e.snapshot.kind === 'focus') this.closeSummary();
+      if (e.type === 'phaseEnded' && e.reason === 'completed' && e.record?.kind === 'focus') this.store.setState({ finished: e.record });
+    });
+  }
+
+  closeSummary = (): void => this.store.setState({ finished: null });
+
+  /** Brings the tab bar back while this phase fills the screen. */
+  showMenu = (): void => this.store.setState((s) => ({ menuFor: s.snapshot.sessionId }));
 
   // ---- calendar ----------------------------------------------------------
 
@@ -723,7 +785,7 @@ export class AppController {
 
   private refreshSyncView(over: { status: AppState['sync']['status']; message: string | null } | null = null): void {
     const snap = this.local.snapshot;
-    const pending = snap.dirty.length + (snap.shared.dirty ? 1 : 0) + (snap.quoteLikesDirty ? 1 : 0);
+    const pending = snap.dirty.length + (snap.shared.dirty ? 1 : 0) + (snap.quoteLikesDirty ? 1 : 0) + (snap.todosDirty ? 1 : 0);
     this.store.setState((s) => ({
       sync: {
         status: over?.status ?? (s.sync.status === 'syncing' ? 'syncing' : s.sync.status),
@@ -734,7 +796,6 @@ export class AppController {
     }));
   }
 
-  /** LocalStore changed (local save or remote merge): refresh what the UI shows. */
   /** The language the app shows now: the setting, or the device language for "system". */
   private applyLanguage(): void {
     const lang = resolveLanguage(this.mergedSettings().language, deviceLocales());
@@ -746,18 +807,20 @@ export class AppController {
     }
   }
 
-  private onLocalChanged(): void {
+  /** LocalStore changed (local save or remote merge): refresh what the UI shows. */
+  private onLocalChanged({ needsSync }: LocalChange): void {
     this.engine.onSettingsChanged();
     this.store.setState({
       records: this.local.allRecords(),
       settings: this.mergedSettings(),
       snapshot: this.engine.getSnapshot(),
       likes: this.local.snapshot.quoteLikes,
+      todos: this.local.snapshot.todos,
     });
     this.applyLanguage();
     this.refreshSyncView();
     this.refreshObsidianView();
-    this.scheduler.notifyChange();
+    if (needsSync) this.scheduler.notifyChange();
     this.pushIsland();
   }
 

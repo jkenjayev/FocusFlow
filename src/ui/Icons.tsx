@@ -32,3 +32,8 @@ export const IconAlert = (p: P) => (<svg {...base} {...p}><path d="M10.3 3.9 1.8
 export const IconLock = (p: P) => (<svg {...base} {...p}><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>);
 export const IconVolume = (p: P) => (<svg {...base} {...p}><path d="M11 5 6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14" /></svg>);
 export const IconCalendar = (p: P) => (<svg {...base} {...p}><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>);
+export const IconCheckSquare = (p: P) => (<svg {...base} {...p}><rect x="3" y="3" width="18" height="18" rx="4" /><path d="m8 12 3 3 5-6" /></svg>);
+export const IconChevron = (p: P) => (<svg {...base} {...p}><path d="m9 5 7 7-7 7" /></svg>);
+export const IconBack = (p: P) => (<svg {...base} {...p}><path d="m15 5-7 7 7 7" /></svg>);
+/** A screen with a bar at the bottom: bring the tab bar back. */
+export const IconTabs = (p: P) => (<svg {...base} {...p}><rect x="5" y="3" width="14" height="18" rx="3" /><path d="M5 16h14" /></svg>);

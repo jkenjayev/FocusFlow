@@ -8,6 +8,10 @@
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <!-- A short tick on Start / Pause and at the end of a phase (navigator.vibrate in the web view). -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- "Put it down to focus": notice at once when a phone lying face down is picked up. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Do Not Disturb during a focus block. The user has to allow it in the system settings. -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
 
     <!-- AndroidTV support -->
     <uses-feature android:name="android.software.leanback" android:required="false" />
@@ -44,6 +48,11 @@
         <!-- The Live Update's Pause / Resume and Skip buttons. Not exported: only our own notification reaches it. -->
         <receiver
             android:name=".TimerActionReceiver"
+            android:exported="false" />
+
+        <!-- Lifts Do Not Disturb if the app was closed during a focus block. Not exported. -->
+        <receiver
+            android:name=".SilenceEndReceiver"
             android:exported="false" />
 
         <!-- Home-screen widgets: the live timer and the summary of today. -->

@@ -59,6 +59,10 @@ export type MenuBarClick = 'quick' | 'popover';
 /** After a break: nothing, a quote card in the app and popover, or also a full-screen quote on every display. */
 export type QuoteMode = 'off' | 'card' | 'screen';
 
+/** Steady sound made on the device while you focus (phones). */
+export const AMBIENCES = ['off', 'rain', 'brown', 'white'] as const;
+export type Ambience = (typeof AMBIENCES)[number];
+
 /** Settings that only make sense on one machine (OS specific), never synced. */
 export interface DeviceSettings {
   dndDuringFocus: boolean;
@@ -94,6 +98,11 @@ export interface DeviceSettings {
   bgSoundsDuringFocus: boolean;
   bgSoundsShortcutOn: string;
   bgSoundsShortcutOff: string;
+  /** Phones: lay the phone face down to start a focus block, pick it up to pause. */
+  faceDownFocus: boolean;
+  ambience: Ambience;
+  /** 0..100 */
+  ambienceVolume: number;
   menuBarClick: MenuBarClick;
   /** macOS Calendar (iCloud, Google, Exchange... whatever the Mac has): show the next event and log focus blocks. */
   calendarEnabled: boolean;

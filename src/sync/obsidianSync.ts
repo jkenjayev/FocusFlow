@@ -69,6 +69,10 @@ export class ObsidianSync {
     this.now = d.now ?? (() => Date.now());
   }
 
+  get isSyncing(): boolean {
+    return this.inflight !== null;
+  }
+
   syncNow(): Promise<ObsidianResult> {
     if (this.inflight) return this.inflight;
     const run = this.run().finally(() => {

@@ -13,6 +13,7 @@ No email, no password, no purchase. A profile is just a title.
 - **Flexible or Firm breaks** – *Flexible*: you may skip, but every skipped break is counted and shown prominently (health alert on the dashboard, banner on the Focus screen, highlighted in History, and a `SKIPPED` marker in the Notion row). *Firm*: the skip button does not exist anywhere (window, overlay, menu bar, notch island); pause and reset are blocked during a break. In flexible mode a break is skipped only by a mouse or trackpad click on the button: there is no keyboard shortcut (Esc does nothing).
 - **Signals** – a different sound for *focus time is up* and *break time is up* (macOS system sounds, per-device volume 0-100, a Test button for each), plus an optional spoken announcement. Played natively, so they work while the window is hidden. The Mac's own volume must be above 0.
 - **Cycle goal and block goal** – optional titles, e.g. cycle goal "Focus on grammar", block goal "Dynamic programming exercises, slow practice". The cycle goal is set once and cleared when the cycle ends; the block title is prefilled from the previous block. Shown on the Focus screen, popover, island and break screen, saved with every session (Notion columns *Cycle goal* / *Block goal*, Obsidian properties), History can be grouped and filtered by goal, and the Dashboard shows focus time per cycle goal and per block goal. "Redo cycle" keeps the goals.
+- **To-do checklist** – a To-do tab for what you want to get done (up to 200 items, tick, edit, delete). Press **Cycle** or **Block** on an item to make it that goal, or pick it with **From to-do** next to the goal fields on the Focus screen. You tick items yourself: finishing a block does not. Syncs between devices through Notion.
 - **Quotes** – 197 motivational quotes (classic attributed sayings and original lines). After a break that ran to its end you get a fresh one as a card and, by default, a full-screen quote on every display that stays until you press **Start focus** (with a ♡ Like button). The **Quotes** tab lists liked quotes and the whole library with search. Likes sync through Notion (and a *Liked quotes* note in Obsidian). A skipped break gets one too (and is still counted as skipped).
 - **Focus music and Background Sounds (macOS)** – paste a YouTube video or playlist link (Settings > Focus protection) and it plays quietly in the background during focus blocks, pauses for breaks and continues next block. Or switch on the Mac's own **Background Sounds** (rain, ocean, noise) for focus only, through two Shortcuts you create once. While it plays, the menu-bar popover and the notch island show what is playing (title, animated bars) with a pause/resume button, and Settings has a Stop button that always stops it. Focus music takes priority over "Mute all sound". Some videos block playback outside YouTube and YouTube may show ads; the status chip tells you when a link will not play.
 - **Languages** – English, Russian and Uzbek (Latin script). Settings > Appearance > Language; *System* follows the device. The choice is shared with your other devices through Notion and Obsidian. Everything is translated, including the quotes.
@@ -94,7 +95,7 @@ Design decisions are in [docs/adr](docs/adr). Per-change notes are in [docs/chan
 |---|---|---|
 | 1 ✅ | macOS Intel + Apple Silicon | this release |
 | 2 | Windows, Linux (Ubuntu) | needs Windows Credential Manager / libsecret and OS-specific focus controls |
-| 3 ✅ (first version) | Android | Same app and Notion sync, phone layout with a bottom tab bar, scheduled end-of-phase alerts and a live countdown notification (see below). Do Not Disturb and Obsidian are not on Android yet |
+| 3 ✅ (first version) | Android | Same app and Notion sync, phone layout with a bottom tab bar, scheduled end-of-phase alerts and a live countdown notification (see below). Obsidian is not on Android yet |
 | 4 | iOS | Tauri 2 mobile; iOS cannot silence other apps programmatically: uses Focus filters / Shortcuts. Installing on a real iPhone needs an Apple ID (free profile expires after 7 days) or a paid developer account |
 
 ## Known limits (honest list)
@@ -106,11 +107,15 @@ Design decisions are in [docs/adr](docs/adr). Per-change notes are in [docs/chan
 
 ## Android (first version)
 
-Same engine, goals, quotes, dashboard, themes and Notion sync as the Mac, in a phone layout (bottom tab bar, safe-area aware, compact timer so Start is always visible).
+Same engine, goals, quotes, dashboard, themes and Notion sync as the Mac, in a phone layout made for it (see ADR 0013).
+
+- **Put it down to focus**: on the Focus screen, lay the phone face down to start a block; picking it up pauses it. Settings, While you focus, switches it off.
+- **Do Not Disturb** during a focus block: allowed once in the system settings, lifted when the block pauses or ends.
+- **Focus sounds** (rain, brown noise, white noise), made on the phone.
 
 - **Live countdown in the status bar / notification shade / lock screen**: an ongoing notification whose countdown Android draws itself (chronometer), so it is exact even when the app is in the background. Pausing shows "paused, 22:22 left". On Android 16 it can appear as a status-bar chip (not verified, the test emulator is Android 15).
 - **End-of-phase alert** scheduled with the OS, so it arrives with the app in the background.
-- **Not on Android yet**: Do Not Disturb / mute / app hiding, break overlay over other apps, notch island, menu bar, Obsidian sync (a phone cannot write to an arbitrary vault folder). These settings are hidden, not shown dead.
+- **Not on Android yet**: mute / app hiding, break overlay over other apps, notch island, menu bar, Obsidian sync (a phone cannot write to an arbitrary vault folder). These settings are hidden, not shown dead.
 - The Notion token is kept in the app's private storage (other apps cannot read it). Hardening to the Android Keystore is planned.
 
 Build (needs Android SDK + NDK + JDK 17 and the Rust Android targets):

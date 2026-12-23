@@ -15,6 +15,8 @@ export const realTimers: TimerApi = {
 export interface SyncSchedulerDeps {
   runSync: () => Promise<unknown>;
   isConfigured: () => boolean;
+  /** A sync is running now (started by anyone, e.g. the Sync button). */
+  isSyncing: () => boolean;
   getPolicy: () => { syncOnChange: boolean; syncIntervalMinutes: number };
   timers?: TimerApi;
   /** Wait before pushing after a change, so bursts collapse into one sync. */
@@ -73,6 +75,14 @@ export class SyncScheduler {
 
   private trigger(): void {
     if (!this.deps.isConfigured()) return;
-    void this.deps.runSync();
+    if (!this.deps.isSyncing()) {
+      void this.deps.runSync();
+      return;
+    }
+    // Asking now only joins the running sync, which may be past the point where it would notice the
+    // latest change. Wait for it, then sync once more (several requests share that one run).
+    void this.deps.runSync().then(() => {
+      if (this.started && this.deps.isConfigured()) void this.deps.runSync();
+    });
   }
 }

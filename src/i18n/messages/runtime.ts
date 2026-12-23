@@ -10,6 +10,7 @@ import type { MessageBundle } from '../index';
 const messages: MessageBundle = {
   en: {
     // Focus environment: the label in front of "label: <system message>" warnings
+    'runtime.focus.silenceNotAllowed': 'allow it in Settings first',
     'runtime.focus.dnd': 'Do Not Disturb',
     'runtime.focus.dndOff': 'Do Not Disturb off',
     'runtime.focus.pauseMusic': 'Pause music',
@@ -18,6 +19,7 @@ const messages: MessageBundle = {
     'runtime.focus.bgSounds': 'Background Sounds',
     'runtime.focus.bgSoundsOff': 'Background Sounds off',
     'runtime.focus.music': 'Focus music',
+    'runtime.focus.ambience': 'Focus sound',
     'runtime.focus.musicOff': 'Focus music off',
     'runtime.focus.hideApps': 'Hide apps',
     'runtime.focus.badMusicLink': 'add a valid YouTube link in Settings',
@@ -81,6 +83,7 @@ const messages: MessageBundle = {
     'runtime.android.channelDescription': 'Sound when a focus block or break ends',
   },
   ru: {
+    'runtime.focus.silenceNotAllowed': 'сначала разрешите это в настройках',
     'runtime.focus.dnd': 'Не беспокоить',
     'runtime.focus.dndOff': 'Выключение режима «Не беспокоить»',
     'runtime.focus.pauseMusic': 'Пауза музыки',
@@ -89,6 +92,7 @@ const messages: MessageBundle = {
     'runtime.focus.bgSounds': 'Фоновые звуки',
     'runtime.focus.bgSoundsOff': 'Выключение фоновых звуков',
     'runtime.focus.music': 'Музыка для фокуса',
+    'runtime.focus.ambience': 'Звук для фокуса',
     'runtime.focus.musicOff': 'Выключение музыки для фокуса',
     'runtime.focus.hideApps': 'Скрытие приложений',
     'runtime.focus.badMusicLink': 'укажите корректную ссылку YouTube в настройках',
@@ -146,6 +150,7 @@ const messages: MessageBundle = {
     'runtime.android.channelDescription': 'Звук при окончании блока фокуса или перерыва',
   },
   uz: {
+    'runtime.focus.silenceNotAllowed': 'avval sozlamalarda ruxsat bering',
     'runtime.focus.dnd': 'Bezovta qilmang',
     'runtime.focus.dndOff': 'Bezovta qilmang rejimini oʻchirish',
     'runtime.focus.pauseMusic': 'Musiqani pauza qilish',
@@ -154,6 +159,7 @@ const messages: MessageBundle = {
     'runtime.focus.bgSounds': 'Fon tovushlari',
     'runtime.focus.bgSoundsOff': 'Fon tovushlarini oʻchirish',
     'runtime.focus.music': 'Fokus musiqasi',
+    'runtime.focus.ambience': 'Fokus ovozi',
     'runtime.focus.musicOff': 'Fokus musiqasini oʻchirish',
     'runtime.focus.hideApps': 'Ilovalarni yashirish',
     'runtime.focus.badMusicLink': 'sozlamalarda YouTube havolasini toʻgʻri kiriting',

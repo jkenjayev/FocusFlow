@@ -1,0 +1,137 @@
+import type { MessageBundle } from '../index';
+
+// Area: what only the phone app has (src/ui/phone, MobileFocusView)
+// Key prefix: `phone.` (reuse `common.*`, `shell.mfocus.*` and `settings.*` for shared words).
+const messages: MessageBundle = {
+  en: {
+    'phone.showTabs': 'Show the tab bar',
+    'phone.block': 'Block {current} of {total}',
+    'phone.layDown': 'or lay the phone face down',
+    'phone.layDownPaused': 'Lay the phone face down to go on',
+
+    'phone.sound.title': 'Focus sound',
+    'phone.sound.rain': 'Rain',
+    'phone.sound.brown': 'Brown noise',
+    'phone.sound.white': 'White noise',
+    'phone.sound.volume': 'Volume',
+    'phone.sound.hint': 'Plays while a focus block runs. It is made on the phone, so it works offline.',
+
+    'phone.breathe.in': 'Breathe in',
+    'phone.breathe.out': 'Breathe out',
+
+    'phone.done.title': '{time} on {goal}',
+    'phone.done.titlePlain': '{time} of focus',
+    'phone.done.today': '{done} of {goal} blocks today',
+    'phone.done.reached': 'You reached your goal for today',
+    'phone.done.tick': 'Tick off “{text}”',
+    'phone.done.next': 'Next block',
+    'phone.done.takeBreak': 'Take my break',
+    'phone.done.close': 'Close',
+
+    'phone.progress.title': 'Progress',
+    'phone.progress.overview': 'Overview',
+    'phone.progress.focusedToday': 'focused today',
+    'phone.progress.streak': { one: '{count} day in a row', other: '{count} days in a row' },
+    'phone.progress.byGoal': 'Time per cycle goal',
+
+    'phone.focus.title': 'While you focus',
+    'phone.focus.plain': 'Timer only',
+    'phone.faceDown.name': 'Lay it down to focus',
+    'phone.faceDown.short': 'Lay down to start',
+    'phone.faceDown.desc': 'On the Focus screen, lay the phone face down to start a block. Pick it up and the block pauses.',
+    'phone.silence.name': 'Silence notifications',
+    'phone.silence.desc': 'Do Not Disturb is on while a block runs, and off again when it pauses or ends. Alarms still ring.',
+    'phone.silence.needed': 'Android asks you to allow this once: switch FocusFlow on in the list that opens, then come back.',
+    'phone.rhythm.now': '{focus}, {short} and {long} min',
+    'phone.breaks.name': 'Full-screen breaks',
+    'phone.breaks.desc': 'A break fills the screen and guides your breathing.',
+  },
+  ru: {
+    'phone.showTabs': 'Показать панель вкладок',
+    'phone.block': 'Блок {current} из {total}',
+    'phone.layDown': 'или положите телефон экраном вниз',
+    'phone.layDownPaused': 'Продолжить: положите экраном вниз',
+
+    'phone.sound.title': 'Звук для фокуса',
+    'phone.sound.rain': 'Дождь',
+    'phone.sound.brown': 'Коричневый шум',
+    'phone.sound.white': 'Белый шум',
+    'phone.sound.volume': 'Громкость',
+    'phone.sound.hint': 'Играет, пока идёт блок фокуса. Звук создаётся на телефоне и работает без интернета.',
+
+    'phone.breathe.in': 'Вдох',
+    'phone.breathe.out': 'Выдох',
+
+    'phone.done.title': 'Готово: {goal}, {time}',
+    'phone.done.titlePlain': 'Фокус: {time}',
+    'phone.done.today': 'Блоков сегодня: {done} из {goal}',
+    'phone.done.reached': 'Цель на сегодня достигнута',
+    'phone.done.tick': 'Отметить «{text}»',
+    'phone.done.next': 'Следующий блок',
+    'phone.done.takeBreak': 'Отдохнуть',
+    'phone.done.close': 'Закрыть',
+
+    'phone.progress.title': 'Прогресс',
+    'phone.progress.overview': 'Обзор',
+    'phone.progress.focusedToday': 'фокуса сегодня',
+    'phone.progress.streak': { one: '{count} день подряд', few: '{count} дня подряд', many: '{count} дней подряд', other: '{count} дня подряд' },
+    'phone.progress.byGoal': 'Время по целям цикла',
+
+    'phone.focus.title': 'Во время фокуса',
+    'phone.focus.plain': 'Только таймер',
+    'phone.faceDown.name': 'Положить, чтобы начать',
+    'phone.faceDown.short': 'Старт экраном вниз',
+    'phone.faceDown.desc': 'На экране фокуса положите телефон экраном вниз, и блок начнётся. Поднимете телефон, и блок встанет на паузу.',
+    'phone.silence.name': 'Без уведомлений',
+    'phone.silence.desc': 'Пока идёт блок, включён режим «Не беспокоить». На паузе и в конце он выключается. Будильники звонят.',
+    'phone.silence.needed': 'Android просит разрешить это один раз: включите FocusFlow в открывшемся списке и вернитесь.',
+    'phone.rhythm.now': '{focus}, {short} и {long} мин',
+    'phone.breaks.name': 'Перерыв на весь экран',
+    'phone.breaks.desc': 'Перерыв занимает весь экран и подсказывает ритм дыхания.',
+  },
+  uz: {
+    'phone.showTabs': 'Boʻlimlar panelini koʻrsatish',
+    'phone.block': 'Blok {current}/{total}',
+    'phone.layDown': 'yoki telefonni ekranini pastga qilib qoʻying',
+    'phone.layDownPaused': 'Davom etish: ekranini pastga qoʻying',
+
+    'phone.sound.title': 'Fokus ovozi',
+    'phone.sound.rain': 'Yomgʻir',
+    'phone.sound.brown': 'Jigarrang shovqin',
+    'phone.sound.white': 'Oq shovqin',
+    'phone.sound.volume': 'Balandlik',
+    'phone.sound.hint': 'Fokus bloki davomida yangraydi. Ovoz telefonning oʻzida yaratiladi, internet kerak emas.',
+
+    'phone.breathe.in': 'Nafas oling',
+    'phone.breathe.out': 'Nafas chiqaring',
+
+    'phone.done.title': '{goal}: {time}',
+    'phone.done.titlePlain': 'Fokus: {time}',
+    'phone.done.today': 'Bugun {goal} blokdan {done} tasi',
+    'phone.done.reached': 'Bugungi maqsadga yetdingiz',
+    'phone.done.tick': '“{text}” bajarildi',
+    'phone.done.next': 'Keyingi blok',
+    'phone.done.takeBreak': 'Dam olaman',
+    'phone.done.close': 'Yopish',
+
+    'phone.progress.title': 'Natijalar',
+    'phone.progress.overview': 'Umumiy',
+    'phone.progress.focusedToday': 'bugungi fokus',
+    'phone.progress.streak': { other: 'Ketma-ket {count} kun' },
+    'phone.progress.byGoal': 'Sikl maqsadlari boʻyicha vaqt',
+
+    'phone.focus.title': 'Fokus paytida',
+    'phone.focus.plain': 'Faqat taymer',
+    'phone.faceDown.name': 'Qoʻyib boshlash',
+    'phone.faceDown.short': 'Qoʻyilsa boshlanadi',
+    'phone.faceDown.desc': 'Fokus ekranida telefonni ekranini pastga qilib qoʻysangiz, blok boshlanadi. Koʻtarsangiz, blok pauza qilinadi.',
+    'phone.silence.name': 'Bildirishnomalarsiz',
+    'phone.silence.desc': 'Blok davomida “Bezovta qilinmasin” rejimi yoqiladi, pauza va blok oxirida oʻchadi. Budilniklar jiringlaydi.',
+    'phone.silence.needed': 'Android bunga bir marta ruxsat soʻraydi: ochilgan roʻyxatda FocusFlow ilovasini yoqing va qaytib keling.',
+    'phone.rhythm.now': '{focus}, {short} va {long} daq',
+    'phone.breaks.name': 'Butun ekranli tanaffus',
+    'phone.breaks.desc': 'Tanaffus butun ekranni egallaydi va nafas olish maromini koʻrsatadi.',
+  },
+};
+
+export default messages;

@@ -2,9 +2,9 @@ import { useMemo, useState } from 'react';
 import { localDayKey, formatMinutes } from '../core/format';
 import { recentGoals, sanitizeGoal } from '../core/goals';
 import type { SessionRecord } from '../core/types';
-import { PHASE_COLOR, dayTitle, phaseLabel, timeOfDay } from './phaseStyle';
-import { IconTrash } from './Icons';
-import { useApp, useController } from './context';
+import { SessionRow } from './SessionRow';
+import { useApp } from './context';
+import { dayTitle } from './phaseStyle';
 import { useLang, useT } from './useT';
 
 const PAGE = 60;
@@ -14,10 +14,8 @@ type Group = { key: string; title: string; items: SessionRecord[] };
 export function HistoryView() {
   const t = useT();
   const lang = useLang();
-  const c = useController();
   const records = useApp((s) => s.records);
   const [limit, setLimit] = useState(PAGE);
-  const [confirm, setConfirm] = useState<string | null>(null);
   const [by, setBy] = useState<'day' | 'goal'>('day');
   const [goal, setGoal] = useState('');
 
@@ -78,28 +76,7 @@ export function HistoryView() {
                   {by === 'goal' && <span className="muted"> · {formatMinutes(minutes, lang)} · {t('common.blocks', { count: focus.filter((r) => r.completed).length })}</span>}
                 </div>
                 {g.items.map((r) => (
-                  <div className={`session${!r.completed && r.kind !== 'focus' ? ' skipped' : ''}`} key={r.id}>
-                    <div className="swatch" style={{ background: PHASE_COLOR[r.kind], opacity: r.completed ? 1 : 0.4 }} />
-                    <div className="main">
-                      <b>{phaseLabel(r.kind, lang)}{r.blockGoal ? <span className="goal-title"> · {r.blockGoal}</span> : null}</b>
-                      <span className="tnum">
-                        {by === 'goal' ? `${dayTitle(localDayKey(r.startedAt), Date.now(), lang)} · ` : r.cycleGoal ? `${r.cycleGoal} · ` : ''}
-                        {t('insights.history.rowTime', {
-                          from: timeOfDay(r.startedAt, lang),
-                          to: timeOfDay(r.endedAt, lang),
-                          actual: Math.round(r.actualSeconds / 60),
-                          planned: Math.round(r.plannedSeconds / 60),
-                        })}
-                        {!r.completed && r.kind !== 'focus' ? ` · ${t('insights.history.missedRest')}` : ''}
-                      </span>
-                    </div>
-                    <span className={`chip ${r.completed ? 'ok' : r.kind === 'focus' ? 'warn' : 'skip'}`}>{r.completed ? t('common.completed') : r.kind === 'focus' ? t('common.interrupted') : t('insights.history.breakSkipped')}</span>
-                    {confirm === r.id ? (
-                      <button className="btn sm danger" onClick={() => { c.deleteSession(r.id); setConfirm(null); }}>{t('insights.history.confirmDelete')}</button>
-                    ) : (
-                      <button className="btn sm ghost" aria-label={t('insights.history.deleteAria')} onClick={() => setConfirm(r.id)}><IconTrash /></button>
-                    )}
-                  </div>
+                  <SessionRow key={r.id} session={r} context={by === 'goal' ? dayTitle(localDayKey(r.startedAt), Date.now(), lang) : r.cycleGoal ?? ''} />
                 ))}
               </div>
             );

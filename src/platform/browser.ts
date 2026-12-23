@@ -1,5 +1,6 @@
 import type { KeyValueStore } from '../storage/kv';
 import { NetworkError, type HttpClient, type HttpRequest, type HttpResponse } from '../sync/http';
+import { noPhonePorts } from './noPhone';
 import type { Platform } from './ports';
 import { MemoryVault } from '../sync/vault';
 import { WebAudioSound } from './sound';
@@ -41,7 +42,7 @@ export function createBrowserPlatform(): Platform {
   const noop = async () => undefined;
   return {
     name: 'browser',
-    features: { desktopShell: true, focusControl: true, obsidian: true, backgroundAlerts: false, mobileLayout: false, calendar: false },
+    features: { desktopShell: true, focusControl: true, obsidian: true, backgroundAlerts: false, mobileLayout: false, calendar: false, faceDown: false, ambience: false },
     kv: new LocalStorageKv(),
     http: new BrowserHttp(),
     sound: new WebAudioSound(),
@@ -70,6 +71,7 @@ export function createBrowserPlatform(): Platform {
     widgets: { available: false, pin: async () => false },
     calendar: { status: async () => 'unavailable', requestAccess: async () => false, calendars: async () => [], upcoming: async () => [], logSession: async () => '' },
     overlay: { show: noop, hide: noop },
+    ...noPhonePorts(),
     tray: { setTitle: noop, setClickMode: noop, setLanguage: noop, setHiddenWithNotch: noop },
     island: { configure: async () => 'browser', update: noop },
     vault: new MemoryVault(), // preview only: nothing is written to disk in a browser

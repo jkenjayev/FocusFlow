@@ -1,7 +1,7 @@
 import { parseYouTubeLink } from '../core/youtube';
 import { t } from '../i18n';
 import '../i18n/messages';
-import type { FocusFeatures, FocusPort, PlayerPort } from '../platform/ports';
+import type { AmbiencePort, FocusFeatures, FocusPort, PlayerPort } from '../platform/ports';
 
 export interface IntervalApi {
   setInterval(fn: () => void, ms: number): unknown;
@@ -33,6 +33,7 @@ export class FocusEnvironment {
     private readonly port: FocusPort,
     private readonly timers: IntervalApi = realInterval,
     private readonly player?: PlayerPort,
+    private readonly ambience?: AmbiencePort,
   ) {}
 
   get isActive(): boolean {
@@ -47,7 +48,8 @@ export class FocusEnvironment {
     this.musicOn = false;
   }
 
-  async enter(f: FocusFeatures): Promise<string[]> {
+  /** `until` (epoch ms): when this focus block ends. */
+  async enter(f: FocusFeatures, until?: number): Promise<string[]> {
     if (this.active) return [];
     this.active = true;
     const warnings: string[] = [];
@@ -61,7 +63,7 @@ export class FocusEnvironment {
 
     if (f.dndDuringFocus) {
       await attempt(t('runtime.focus.dnd'), async () => {
-        await this.port.dndEnable(f.dndShortcutOn, f.dndShortcutOff);
+        await this.port.dndEnable(f.dndShortcutOn, f.dndShortcutOff, until);
         this.dndOn = true;
       });
     }
@@ -87,6 +89,8 @@ export class FocusEnvironment {
         this.musicOn = true;
       });
     }
+    const { ambience } = f;
+    if (ambience !== 'off') await attempt(t('runtime.focus.ambience'), async () => this.ambience?.start(ambience, f.ambienceVolume));
     if (f.blockedApps.length > 0) {
       const hide = () => this.port.appsHide(f.blockedApps, f.blockedAppsAction === 'quit');
       await attempt(t('runtime.focus.hideApps'), hide);
@@ -122,6 +126,8 @@ export class FocusEnvironment {
     } catch (e) {
       warnings.push(`${t('runtime.focus.restoreSound')}: ${e instanceof Error ? e.message : String(e)}`);
     }
+    // Always: it may have been switched on in the middle of the block.
+    await this.ambience?.stop().catch(() => undefined);
     if (this.musicOn && this.player) {
       this.musicOn = false;
       try {

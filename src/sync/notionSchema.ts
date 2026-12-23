@@ -1,14 +1,16 @@
 import { sanitizeGoal } from '../core/goals';
 import { sanitizeLikes, type QuoteLikes } from '../core/quotes';
 import { sanitizeShared } from '../core/settings';
+import { sanitizeTodos, type Todos } from '../core/todos';
 import { PHASE_LABEL, type SessionRecord, type SharedSettings } from '../core/types';
 import type { NotionPage } from './notionApi';
 
 export const SESSIONS_DB_TITLE = 'FocusFlow Sessions';
 export const SETTINGS_DB_TITLE = 'FocusFlow Settings';
-/** Rows in the settings database: one for shared settings, one for liked quotes. */
+/** Rows in the settings database: shared settings, liked quotes, the to-do checklist. */
 export const SETTINGS_ROW_PREFIX = 'Settings';
 export const LIKES_ROW_TITLE = 'Liked quotes';
+export const TODOS_ROW_TITLE = 'To-do list';
 
 /** Property names as they appear in Notion (users see these as column headers). */
 export const P = {
@@ -207,6 +209,22 @@ export function pageToLikes(page: NotionPage): QuoteLikes | null {
   try {
     const v = JSON.parse(richTextOf(page.properties, P.data)) as { likes?: unknown };
     return typeof v === 'object' && v !== null ? sanitizeLikes(v.likes) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function todosToProperties(todos: Todos) {
+  return {
+    [P.name]: { title: text(TODOS_ROW_TITLE) },
+    [P.data]: { rich_text: textChunks(JSON.stringify({ todos: Object.values(todos) })) },
+  };
+}
+
+export function pageToTodos(page: NotionPage): Todos | null {
+  try {
+    const v = JSON.parse(richTextOf(page.properties, P.data)) as { todos?: unknown };
+    return typeof v === 'object' && v !== null ? sanitizeTodos(v.todos) : null;
   } catch {
     return null;
   }

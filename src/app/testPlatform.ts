@@ -1,6 +1,6 @@
 import { FakeNotion } from '../sync/fakeNotion';
 import { MemoryKv } from '../storage/kv';
-import type { Platform, PlatformFeatures, TimerNotice } from '../platform/ports';
+import type { Platform, PlatformFeatures, Posture, SilenceAccess, TimerNotice } from '../platform/ports';
 import type { IslandState } from '../core/island';
 import { MemoryVault } from '../sync/vault';
 import type { CalendarAccess, CalendarEvent, CalendarInfo } from '../core/calendar';
@@ -33,6 +33,9 @@ export interface FakeEnv {
   trayHandlers: Array<(id: string, at?: number) => void>;
   skipHandlers: Array<() => void>;
   playerHandlers: Array<(s: import('../platform/ports').PlayerStatus) => void>;
+  /** Lay the phone down / pick it up. */
+  postureHandlers: Array<(p: Posture, at?: number) => void>;
+  silence: { access: SilenceAccess };
   /** The fake Mac calendar store. `logged` holds one entry per distinct session uid (like the real marker check). */
   cal: {
     access: CalendarAccess;
@@ -46,7 +49,7 @@ export interface FakeEnv {
 }
 
 /** A complete in-memory Platform: records every OS call so tests can assert on them. */
-export const PHONE_FEATURES: PlatformFeatures = { desktopShell: false, focusControl: false, obsidian: false, backgroundAlerts: true, mobileLayout: true, calendar: false };
+export const PHONE_FEATURES: PlatformFeatures = { desktopShell: false, focusControl: false, obsidian: false, backgroundAlerts: true, mobileLayout: true, calendar: false, faceDown: true, ambience: true };
 
 export function fakePlatform(features?: PlatformFeatures): FakeEnv {
   const calls: string[] = [];
@@ -71,6 +74,8 @@ export function fakePlatform(features?: PlatformFeatures): FakeEnv {
   const hiddenWithNotch: boolean[] = [];
   const trayHandlers: Array<(id: string, at?: number) => void> = [];
   const skipHandlers: Array<() => void> = [];
+  const postureHandlers: FakeEnv['postureHandlers'] = [];
+  const silence: FakeEnv['silence'] = { access: features?.mobileLayout ? 'needed' : 'unavailable' };
   const playerHandlers: Array<(s: import('../platform/ports').PlayerStatus) => void> = [];
 
   const cal: FakeEnv['cal'] = {
@@ -94,7 +99,7 @@ export function fakePlatform(features?: PlatformFeatures): FakeEnv {
 
   const platform: Platform = {
     name: features?.mobileLayout ? 'android' : 'browser',
-    features: features ?? { desktopShell: true, focusControl: true, obsidian: true, backgroundAlerts: false, mobileLayout: false, calendar: true },
+    features: features ?? { desktopShell: true, focusControl: true, obsidian: true, backgroundAlerts: false, mobileLayout: false, calendar: true, faceDown: false, ambience: false },
     kv,
     http: notion,
     sound: {
@@ -184,6 +189,19 @@ export function fakePlatform(features?: PlatformFeatures): FakeEnv {
       },
       hide: async () => void calls.push('overlay:hide'),
     },
+    posture: {
+      watch: async (on) => void calls.push(`posture:watch(${on})`),
+      hold: async (until) => void calls.push(`posture:hold(${until})`),
+      onChange: async (h) => {
+        postureHandlers.push(h);
+        return () => undefined;
+      },
+    },
+    ambience: {
+      start: async (kind, vol) => void calls.push(`ambience:start(${kind}@${vol})`),
+      stop: rec('ambience:stop'),
+    },
+    silence: { access: async () => silence.access, openSettings: rec('silence:settings') },
     tray: { setTitle: async (t) => void tray.push(t), setClickMode: async (m) => void clickModes.push(m), setLanguage: async (l) => void trayLanguages.push(l), setHiddenWithNotch: async (h) => void hiddenWithNotch.push(h) },
     vault,
     pickFolder: async () => picked.path,
@@ -218,5 +236,5 @@ export function fakePlatform(features?: PlatformFeatures): FakeEnv {
     },
     openNotion: async (id) => void calls.push(`open:${id}`),
   };
-  return { platform, calls, kv, notion, secret, failing, chimes, notifications, scheduled, notices, cancels, overlays, clickModes, dock, vault, picked, islandModes, islandStates, tray, trayLanguages, hiddenWithNotch, trayHandlers, skipHandlers, playerHandlers, cal };
+  return { platform, calls, kv, notion, secret, failing, chimes, notifications, scheduled, notices, cancels, overlays, clickModes, dock, vault, picked, islandModes, islandStates, tray, trayLanguages, hiddenWithNotch, trayHandlers, skipHandlers, playerHandlers, postureHandlers, silence, cal };
 }
